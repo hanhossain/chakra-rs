@@ -19,6 +19,7 @@ public:
 #endif
 
     ThreadContext *GetThreadContext();
+
 private:
     ThreadContext *thread_context_;
 };
