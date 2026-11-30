@@ -10,6 +10,7 @@ class ThreadContext;
 class FfiThreadContext {
 public:
     FfiThreadContext(std::unique_ptr<AllocationPolicyManager> policyManager, bool enableExperimentalFeatures);
+    explicit FfiThreadContext(ThreadContext *threadContext);
     ~FfiThreadContext();
 
     void SetJSRTRuntime(bool isJsrtRuntime);

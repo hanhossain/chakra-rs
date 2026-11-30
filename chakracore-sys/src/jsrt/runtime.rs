@@ -17,61 +17,56 @@ impl JsRuntime {
         let enable_experimental_features =
             attributes.contains(JsRuntimeAttributes::JsRuntimeAttributeEnableExperimentalFeatures);
 
-        unsafe {
-            let mut thread_context =
-                bridge::JsCreateRuntime(enable_experimental_features, policy_manager);
-            {
-                let mut thread_context = thread_context.pin_mut();
+        let mut thread_context =
+            bridge::JsCreateRuntime(enable_experimental_features, policy_manager);
+        {
+            let mut thread_context = thread_context.pin_mut();
 
-                if attributes.contains(JsRuntimeAttributes::JsRuntimeAttributeDisableBackgroundWork)
-                {
-                    thread_context.as_mut().OptimizeForManyInstances(true);
-                    // TODO (hanhossain): this should follow ENABLE_NATIVE_CODEGEN
-                    #[cfg(target_arch = "x86_64")]
-                    thread_context.as_mut().EnableBgJit(false);
-                }
-
-                if attributes.contains(JsRuntimeAttributes::JsRuntimeAttributeAllowScriptInterrupt)
-                {
-                    thread_context.as_mut().SetThreadContextFlag(
-                        ThreadContextFlags::ThreadContextFlagCanDisableExecution,
-                    );
-                }
-
-                if attributes.contains(JsRuntimeAttributes::JsRuntimeAttributeDisableEval) {
-                    thread_context
-                        .as_mut()
-                        .SetThreadContextFlag(ThreadContextFlags::ThreadContextFlagEvalDisabled);
-                }
-
-                if attributes
-                    .contains(JsRuntimeAttributes::JsRuntimeAttributeDisableNativeCodeGeneration)
-                {
-                    thread_context
-                        .as_mut()
-                        .SetThreadContextFlag(ThreadContextFlags::ThreadContextFlagNoJIT);
-                }
-
-                if attributes.contains(
-                    JsRuntimeAttributes::JsRuntimeAttributeDisableExecutablePageAllocation,
-                ) {
-                    thread_context.as_mut().SetThreadContextFlag(
-                        ThreadContextFlags::ThreadContextFlagNoJIT
-                            | ThreadContextFlags::ThreadContextFlagNoDynamicThunks,
-                    );
-                }
-
-                if attributes.contains(JsRuntimeAttributes::JsRuntimeAttributeDisableFatalOnOOM) {
-                    thread_context.as_mut().SetThreadContextFlag(
-                        ThreadContextFlags::ThreadContextFlagDisableFatalOnOOM,
-                    );
-                }
+            if attributes.contains(JsRuntimeAttributes::JsRuntimeAttributeDisableBackgroundWork) {
+                thread_context.as_mut().OptimizeForManyInstances(true);
+                // TODO (hanhossain): this should follow ENABLE_NATIVE_CODEGEN
+                #[cfg(target_arch = "x86_64")]
+                thread_context.as_mut().EnableBgJit(false);
             }
 
-            let handle = JsrtRuntime::FfiNew(thread_context);
+            if attributes.contains(JsRuntimeAttributes::JsRuntimeAttributeAllowScriptInterrupt) {
+                thread_context
+                    .as_mut()
+                    .SetThreadContextFlag(ThreadContextFlags::ThreadContextFlagCanDisableExecution);
+            }
 
-            Ok(Self { handle })
+            if attributes.contains(JsRuntimeAttributes::JsRuntimeAttributeDisableEval) {
+                thread_context
+                    .as_mut()
+                    .SetThreadContextFlag(ThreadContextFlags::ThreadContextFlagEvalDisabled);
+            }
+
+            if attributes
+                .contains(JsRuntimeAttributes::JsRuntimeAttributeDisableNativeCodeGeneration)
+            {
+                thread_context
+                    .as_mut()
+                    .SetThreadContextFlag(ThreadContextFlags::ThreadContextFlagNoJIT);
+            }
+
+            if attributes
+                .contains(JsRuntimeAttributes::JsRuntimeAttributeDisableExecutablePageAllocation)
+            {
+                thread_context.as_mut().SetThreadContextFlag(
+                    ThreadContextFlags::ThreadContextFlagNoJIT
+                        | ThreadContextFlags::ThreadContextFlagNoDynamicThunks,
+                );
+            }
+
+            if attributes.contains(JsRuntimeAttributes::JsRuntimeAttributeDisableFatalOnOOM) {
+                thread_context
+                    .as_mut()
+                    .SetThreadContextFlag(ThreadContextFlags::ThreadContextFlagDisableFatalOnOOM);
+            }
         }
+
+        let handle = JsrtRuntime::FfiNew(thread_context);
+        Ok(Self { handle })
     }
 
     pub fn create_context(&self) -> Result<JsContext, JsError> {
