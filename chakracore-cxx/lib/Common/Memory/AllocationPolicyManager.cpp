@@ -2,7 +2,7 @@
 
 AllocationPolicyManager::AllocationPolicyManager(bool needConcurrencySupport)
     : memoryLimit(static_cast<size_t>(-1)), currentMemory(0), supportConcurrency(needConcurrencySupport),
-      context(nullptr), memoryAllocationCallback(nullptr) {}
+      cs(std::make_unique<std::recursive_mutex>()), context(nullptr), memoryAllocationCallback(nullptr) {}
 AllocationPolicyManager::~AllocationPolicyManager() { assert(currentMemory == 0); }
 std::unique_ptr<AllocationPolicyManager> AllocationPolicyManager::FfiNew(bool needConcurrencySupport) {
     return std::make_unique<AllocationPolicyManager>(needConcurrencySupport);
@@ -12,7 +12,7 @@ size_t AllocationPolicyManager::GetLimit() { return memoryLimit; }
 void AllocationPolicyManager::SetLimit(size_t newLimit) { memoryLimit = newLimit; }
 bool AllocationPolicyManager::RequestAlloc(size_t byteCount, bool externalAlloc) {
     if (supportConcurrency) {
-        std::unique_lock auto_cs(cs);
+        std::unique_lock auto_cs(*cs);
         return RequestAllocImpl(byteCount, externalAlloc);
     } else {
         return RequestAllocImpl(byteCount, externalAlloc);
@@ -20,7 +20,7 @@ bool AllocationPolicyManager::RequestAlloc(size_t byteCount, bool externalAlloc)
 }
 void AllocationPolicyManager::ReportFailure(size_t byteCount) {
     if (supportConcurrency) {
-        std::unique_lock auto_cs(cs);
+        std::unique_lock auto_cs(*cs);
         ReportFreeImpl(MemoryAllocateEvent::MemoryFailure, byteCount);
     } else {
         ReportFreeImpl(MemoryAllocateEvent::MemoryFailure, byteCount);
@@ -28,7 +28,7 @@ void AllocationPolicyManager::ReportFailure(size_t byteCount) {
 }
 void AllocationPolicyManager::ReportFree(size_t byteCount) {
     if (supportConcurrency) {
-        std::unique_lock auto_cs(cs);
+        std::unique_lock auto_cs(*cs);
         ReportFreeImpl(MemoryAllocateEvent::MemoryFree, byteCount);
     } else {
         ReportFreeImpl(MemoryAllocateEvent::MemoryFree, byteCount);
