@@ -14,10 +14,12 @@ impl JsRuntime {
         let disable_background_work =
             attributes.contains(JsRuntimeAttributes::JsRuntimeAttributeDisableBackgroundWork);
         let policy_manager = AllocationPolicyManager::FfiNew(!disable_background_work);
+        let enable_experimental_features =
+            attributes.contains(JsRuntimeAttributes::JsRuntimeAttributeEnableExperimentalFeatures);
 
         unsafe {
-            let mut thread_context = UniquePtr::null();
-            bridge::JsCreateRuntime(attributes, policy_manager, &mut thread_context).as_result()?;
+            let mut thread_context =
+                bridge::JsCreateRuntime(enable_experimental_features, policy_manager);
             {
                 let mut thread_context = thread_context.pin_mut();
 
