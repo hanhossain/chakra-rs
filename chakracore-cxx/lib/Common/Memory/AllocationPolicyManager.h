@@ -30,14 +30,32 @@ private:
     size_t memoryLimit;
     size_t currentMemory;
     bool supportConcurrency;
-    std::recursive_mutex cs;
+    std::unique_ptr<std::recursive_mutex> cs;
     void *context;
     PageAllocatorMemoryAllocationCallback memoryAllocationCallback;
 
 public:
     AllocationPolicyManager(bool needConcurrencySupport);
-
     ~AllocationPolicyManager();
+
+    AllocationPolicyManager(const AllocationPolicyManager &other) = delete;
+    AllocationPolicyManager(AllocationPolicyManager &&other) noexcept
+        : memoryLimit(other.memoryLimit), currentMemory(other.currentMemory),
+          supportConcurrency(other.supportConcurrency), cs(std::move(other.cs)), context(other.context),
+          memoryAllocationCallback(other.memoryAllocationCallback) {}
+    AllocationPolicyManager &operator=(const AllocationPolicyManager &other) = delete;
+    AllocationPolicyManager &operator=(AllocationPolicyManager &&other) noexcept {
+        if (this == &other)
+            return *this;
+        memoryLimit = other.memoryLimit;
+        currentMemory = other.currentMemory;
+        supportConcurrency = other.supportConcurrency;
+        cs = std::move(other.cs);
+        context = other.context;
+        memoryAllocationCallback = other.memoryAllocationCallback;
+        return *this;
+    }
+
     static std::unique_ptr<AllocationPolicyManager> FfiNew(bool needConcurrencySupport);
 
     size_t GetUsage();
