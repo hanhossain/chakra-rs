@@ -134,33 +134,18 @@ JsErrorCode CreateContextCore(_In_ JsrtRuntime *runtime, _In_ bool inRecordMode,
     return JsNoError;
 }
 
-JsErrorCode chakracore::jsrt::JsCreateRuntime(JsRuntimeAttributes attributes,
-                                              std::unique_ptr<AllocationPolicyManager> policyManager, std::unique_ptr<FfiThreadContext> &ffiThreadContext) {
-    JsErrorCode runtimeResult = GlobalAPIWrapper_NoRecord([&]() -> JsErrorCode {
-        const JsRuntimeAttributes JsRuntimeAttributesAll =
-            (JsRuntimeAttributes)(
-            JsRuntimeAttributeDisableBackgroundWork |
-            JsRuntimeAttributeAllowScriptInterrupt |
-            JsRuntimeAttributeDisableEval |
-            JsRuntimeAttributeDisableNativeCodeGeneration |
-            JsRuntimeAttributeDisableExecutablePageAllocation |
-            JsRuntimeAttributeEnableExperimentalFeatures |
-            JsRuntimeAttributeDisableFatalOnOOM
-            | JsRuntimeAttributeSerializeLibraryByteCode
-        );
+std::unique_ptr<FfiThreadContext> chakracore::jsrt::JsCreateRuntime(bool enableExperimentalFeatures, std::unique_ptr<AllocationPolicyManager> policyManager) {
+    std::unique_ptr<FfiThreadContext> ffiThreadContext;
 
-        Assert((attributes & ~JsRuntimeAttributesAll) == 0);
-        if ((attributes & ~JsRuntimeAttributesAll) != 0)
-        {
-            return JsErrorInvalidArgument;
-        }
-        bool enableExperimentalFeatures = (attributes & JsRuntimeAttributeEnableExperimentalFeatures) != 0;
-
+    auto err = GlobalAPIWrapper_NoRecord([&]() -> JsErrorCode {
         ffiThreadContext = std::make_unique<FfiThreadContext>(std::move(policyManager), enableExperimentalFeatures);
         return JsNoError;
     });
+    if (err != JsErrorCode::JsNoError) {
+        throw std::runtime_error("Failed to create JsrtRuntime");
+    }
 
-    return runtimeResult;
+    return ffiThreadContext;
 }
 
 JsErrorCode JsPrivateDetachArrayBuffer(_In_ JsValueRef ref, _Out_ void** detachedState)
