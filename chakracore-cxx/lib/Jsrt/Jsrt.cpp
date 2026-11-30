@@ -135,16 +135,17 @@ JsErrorCode CreateContextCore(_In_ JsrtRuntime *runtime, _In_ bool inRecordMode,
 }
 
 std::unique_ptr<FfiThreadContext> chakracore::jsrt::JsCreateRuntime(bool enableExperimentalFeatures, std::unique_ptr<AllocationPolicyManager> policyManager) {
-    std::unique_ptr<FfiThreadContext> ffiThreadContext;
+    ThreadContext *threadContext = nullptr;
 
     auto err = GlobalAPIWrapper_NoRecord([&]() -> JsErrorCode {
-        ffiThreadContext = std::make_unique<FfiThreadContext>(std::move(policyManager), enableExperimentalFeatures);
+        threadContext = new ThreadContext(std::move(policyManager), enableExperimentalFeatures);
         return JsNoError;
     });
     if (err != JsErrorCode::JsNoError) {
-        throw std::runtime_error("Failed to create JsrtRuntime");
+        throw std::runtime_error("Failed to create ThreadContext");
     }
 
+    auto ffiThreadContext = std::make_unique<FfiThreadContext>(threadContext);
     return ffiThreadContext;
 }
 

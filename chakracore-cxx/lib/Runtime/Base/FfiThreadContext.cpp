@@ -5,6 +5,7 @@
 FfiThreadContext::FfiThreadContext(std::unique_ptr<AllocationPolicyManager> policyManager,
                                    bool enableExperimentalFeatures)
     : thread_context_(new ThreadContext(std::move(policyManager), enableExperimentalFeatures)) {}
+FfiThreadContext::FfiThreadContext(ThreadContext *threadContext) : thread_context_(threadContext) {}
 
 FfiThreadContext::~FfiThreadContext() { delete thread_context_; }
 void FfiThreadContext::SetJSRTRuntime(bool isJsrtRuntime) { thread_context_->SetJSRTRuntime(isJsrtRuntime); }

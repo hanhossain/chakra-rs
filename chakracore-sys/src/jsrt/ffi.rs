@@ -238,12 +238,12 @@ pub(super) mod bridge {
         type JsrtRuntime;
 
         #[Self = JsrtRuntime]
-        unsafe fn FfiNew(thread_context: UniquePtr<FfiThreadContext>) -> UniquePtr<JsrtRuntime>;
+        fn FfiNew(thread_context: UniquePtr<FfiThreadContext>) -> UniquePtr<JsrtRuntime>;
     }
 
     #[namespace = "chakracore::jsrt"]
     unsafe extern "C++" {
-        unsafe fn JsCreateRuntime(
+        fn JsCreateRuntime(
             enableExperimentalFeatures: bool,
             policyManager: UniquePtr<AllocationPolicyManager>,
         ) -> UniquePtr<FfiThreadContext>;
