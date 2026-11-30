@@ -155,9 +155,8 @@ JsErrorCode chakracore::jsrt::JsCreateRuntime(JsRuntimeAttributes attributes,
             return JsErrorInvalidArgument;
         }
         bool enableExperimentalFeatures = (attributes & JsRuntimeAttributeEnableExperimentalFeatures) != 0;
-        auto threadContext = std::make_unique<ThreadContext>(std::move(policyManager), enableExperimentalFeatures);
 
-        ffiThreadContext = std::make_unique<FfiThreadContext>(threadContext.release());
+        ffiThreadContext = std::make_unique<FfiThreadContext>(std::move(policyManager), enableExperimentalFeatures);
         return JsNoError;
     });
 

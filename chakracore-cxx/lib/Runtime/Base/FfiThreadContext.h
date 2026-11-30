@@ -2,11 +2,14 @@
 
 #include "Base/ThreadContextFlags.h"
 
+#include <memory>
+
+class AllocationPolicyManager;
 class ThreadContext;
 
 class FfiThreadContext {
 public:
-    explicit FfiThreadContext(ThreadContext *thread_context);
+    FfiThreadContext(std::unique_ptr<AllocationPolicyManager> policyManager, bool enableExperimentalFeatures);
     ~FfiThreadContext();
 
     void SetJSRTRuntime(bool isJsrtRuntime);
