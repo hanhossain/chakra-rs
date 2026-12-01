@@ -207,6 +207,8 @@ pub(super) mod bridge {
         // TODO (hanhossain): this should follow ENABLE_NATIVE_CODEGEN
         #[cfg(target_arch = "x86_64")]
         fn EnableBgJit(self: Pin<&mut FfiThreadContext>, enableBgJit: bool);
+        fn ResetCurrentThread(self: Pin<&mut FfiThreadContext>);
+        fn SetJSRTRuntime(self: Pin<&mut FfiThreadContext>, isJsrtRuntime: bool);
         type ThreadContextFlags;
     }
 

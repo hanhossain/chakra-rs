@@ -10,6 +10,7 @@ FfiThreadContext::FfiThreadContext(ThreadContext *threadContext) : thread_contex
 FfiThreadContext::~FfiThreadContext() { delete thread_context_; }
 void FfiThreadContext::SetJSRTRuntime(bool isJsrtRuntime) { thread_context_->SetJSRTRuntime(isJsrtRuntime); }
 void FfiThreadContext::SetCurrentThreadId(uint32_t threadId) { thread_context_->SetCurrentThreadId(threadId); }
+void FfiThreadContext::ResetCurrentThread() { thread_context_->SetCurrentThreadId(ThreadContext::NoThread); }
 void FfiThreadContext::SetThreadContextFlag(ThreadContextFlags threadContextFlag) {
     thread_context_->SetThreadContextFlag(threadContextFlag);
 }

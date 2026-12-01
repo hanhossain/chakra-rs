@@ -15,6 +15,7 @@ public:
 
     void SetJSRTRuntime(bool isJsrtRuntime);
     void SetCurrentThreadId(uint32_t threadId);
+    void ResetCurrentThread();
     void SetThreadContextFlag(ThreadContextFlags threadContextFlag);
     void OptimizeForManyInstances(bool optimizeForManyInstances);
 
