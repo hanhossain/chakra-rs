@@ -22,4 +22,4 @@ void FfiThreadContext::OptimizeForManyInstances(bool optimizeForManyInstances) {
 void FfiThreadContext::EnableBgJit(bool enableBgJit) { thread_context_->EnableBgJit(enableBgJit); }
 #endif
 
-ThreadContext *FfiThreadContext::GetThreadContext() { return thread_context_; }
+ThreadContext *FfiThreadContext::get_thread_context() { return thread_context_; }
