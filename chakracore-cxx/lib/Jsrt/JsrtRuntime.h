@@ -41,7 +41,6 @@ public:
     void Unlink(JsrtContext *context);
 
 private:
-    void CloseContexts();
     FfiThreadContext *thread_context_;
     std::list<JsrtContext *> contextList{};
 };

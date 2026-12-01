@@ -4,38 +4,38 @@
 //-------------------------------------------------------------------------------------------------------
 #pragma once
 
-class ThreadContextTLSEntry
-{
+class FfiThreadContext;
+
+class ThreadContextTLSEntry {
 public:
     static bool InitializeProcess();
     static void CleanupProcess();
     static bool IsProcessInitialized();
     static void InitializeThread();
     static void CleanupThread();
-    static void Delete(ThreadContextTLSEntry * entry);
-    static bool TrySetThreadContext(ThreadContext * threadContext);
-    static void SetThreadContext(ThreadContextTLSEntry * entry, ThreadContext * threadContext);
+    static void Delete(ThreadContextTLSEntry *entry);
+    static bool TrySetThreadContext(ThreadContext *threadContext);
+    static void SetThreadContext(ThreadContextTLSEntry *entry, ThreadContext *threadContext);
     static bool ClearThreadContext(bool isValid);
-    static bool ClearThreadContext(ThreadContextTLSEntry * entry, bool isThreadContextValid, bool force = true);
-    static ThreadContextTLSEntry * GetEntryForCurrentThread();
-    static ThreadContextTLSEntry * CreateEntryForCurrentThread();
-    static ThreadContextId GetThreadContextId(ThreadContext * threadContext);
-    ThreadContext * GetThreadContext();
+    static bool ClearThreadContext(ThreadContextTLSEntry *entry, bool isThreadContextValid, bool force = true);
+    static ThreadContextTLSEntry *GetEntryForCurrentThread();
+    static ThreadContextTLSEntry *CreateEntryForCurrentThread();
+    static ThreadContextId GetThreadContextId(ThreadContext *threadContext);
+    ThreadContext *GetThreadContext();
 
 private:
     friend JsUtil::ExternalApi;
     static ThreadContextId GetCurrentThreadContextId();
 
 private:
-    ThreadContext * threadContext;
+    ThreadContext *threadContext;
     StackProber prober;
-
 };
 
-class ThreadContextScope
-{
+class ThreadContextScope {
 public:
-    ThreadContextScope(ThreadContext * threadContext);
+    ThreadContextScope(ThreadContext *threadContext);
+    explicit ThreadContextScope(FfiThreadContext *threadContext);
     ~ThreadContextScope();
 
     void Invalidate();
@@ -46,5 +46,5 @@ private:
     bool doCleanup;
     bool isValid;
     bool wasInUse;
-    ThreadContext* originalContext;
+    ThreadContext *originalContext;
 };

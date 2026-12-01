@@ -17,6 +17,8 @@ void FfiThreadContext::SetThreadContextFlag(ThreadContextFlags threadContextFlag
 void FfiThreadContext::OptimizeForManyInstances(bool optimizeForManyInstances) {
     thread_context_->OptimizeForManyInstances(optimizeForManyInstances);
 }
+Memory::Recycler *FfiThreadContext::GetRecycler() { return thread_context_->GetRecycler(); }
+void FfiThreadContext::MarkContextsForClose() { thread_context_->MarkContextsForClose(); }
 
 #if ENABLE_NATIVE_CODEGEN
 void FfiThreadContext::EnableBgJit(bool enableBgJit) { thread_context_->EnableBgJit(enableBgJit); }

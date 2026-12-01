@@ -4,6 +4,10 @@
 
 #include <memory>
 
+namespace Memory {
+class Recycler;
+}
+
 class AllocationPolicyManager;
 class ThreadContext;
 
@@ -18,6 +22,8 @@ public:
     void ResetCurrentThread();
     void SetThreadContextFlag(ThreadContextFlags threadContextFlag);
     void OptimizeForManyInstances(bool optimizeForManyInstances);
+    Memory::Recycler *GetRecycler();
+    void MarkContextsForClose();
 
 #if ENABLE_NATIVE_CODEGEN
     void EnableBgJit(bool enableBgJit);
