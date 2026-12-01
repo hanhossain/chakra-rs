@@ -18,7 +18,7 @@ impl JsRuntime {
             attributes.contains(JsRuntimeAttributes::JsRuntimeAttributeEnableExperimentalFeatures);
 
         let mut thread_context =
-            bridge::JsCreateRuntime(enable_experimental_features, policy_manager);
+            bridge::JsCreateThreadContext(enable_experimental_features, policy_manager);
         {
             let mut thread_context = thread_context.pin_mut();
 
