@@ -11,21 +11,25 @@
 JsrtRuntime::JsrtRuntime(FfiThreadContext *thread_context) : thread_context_(thread_context) {}
 
 JsrtRuntime::~JsrtRuntime() {
-    ThreadContextScope scope{thread_context_->get_thread_context()};
+    ThreadContextScope scope{thread_context_};
 
     // Invoke and clear the callbacks while the contexts and runtime are still available
     {
-        Recycler *recycler = thread_context_->get_thread_context()->GetRecycler();
+        Recycler *recycler = thread_context_->GetRecycler();
         if (recycler != nullptr) {
             recycler->ClearObjectBeforeCollectCallbacks();
         }
     }
 
-    thread_context_->get_thread_context()->MarkContextsForClose();
+    thread_context_->MarkContextsForClose();
 
     // Close any open Contexts.
     // We need to do this before recycler shutdown, because ScriptEngine->Close won't work then.
-    CloseContexts();
+    for (auto *context : contextList) {
+        context->DisposeNoUnlink();
+    }
+    contextList.clear();
+
     delete thread_context_;
     scope.Invalidate();
 }
@@ -64,12 +68,4 @@ void JsrtRuntime::Link(JsrtContext *context) {
 }
 void JsrtRuntime::Unlink(JsrtContext *context) {
     contextList.remove(context);
-}
-
-void JsrtRuntime::CloseContexts()
-{
-    for (auto *context : contextList) {
-        context->DisposeNoUnlink();
-    }
-    contextList.clear();
 }
