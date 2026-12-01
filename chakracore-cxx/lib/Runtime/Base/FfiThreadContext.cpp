@@ -24,4 +24,4 @@ void FfiThreadContext::MarkContextsForClose() { thread_context_->MarkContextsFor
 void FfiThreadContext::EnableBgJit(bool enableBgJit) { thread_context_->EnableBgJit(enableBgJit); }
 #endif
 
-ThreadContext *FfiThreadContext::get_thread_context() { return thread_context_; }
+ThreadContext *FfiThreadContext::get_thread_context() const { return thread_context_; }

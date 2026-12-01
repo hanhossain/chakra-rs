@@ -5,15 +5,12 @@
 #include "JsrtRuntime.h"
 #include "jsrtHelper.h"
 #include "Base/ThreadContextTlsEntry.h"
-#include "Base/ThreadContextScope.h"
 #include "Base/ThreadBoundThreadContextManager.h"
 #include "Base/FfiThreadContext.h"
 
 JsrtRuntime::JsrtRuntime(FfiThreadContext *thread_context) : thread_context_(thread_context) {}
 
 JsrtRuntime::~JsrtRuntime() {
-    ThreadContextScope scope{thread_context_};
-
     // Invoke and clear the callbacks while the contexts and runtime are still available
     {
         Recycler *recycler = thread_context_->GetRecycler();
@@ -30,13 +27,10 @@ JsrtRuntime::~JsrtRuntime() {
         context->DisposeNoUnlink();
     }
     contextList.clear();
-
-    delete thread_context_;
-    scope.Invalidate();
 }
 
-std::unique_ptr<JsrtRuntime> JsrtRuntime::FfiNew(std::unique_ptr<FfiThreadContext> thread_context) {
-    return std::make_unique<JsrtRuntime>(thread_context.release());
+std::unique_ptr<JsrtRuntime> JsrtRuntime::FfiNew(const std::unique_ptr<FfiThreadContext> &thread_context) {
+    return std::make_unique<JsrtRuntime>(thread_context.get());
 }
 
 ThreadContext *JsrtRuntime::GetThreadContext() { return thread_context_->get_thread_context(); }

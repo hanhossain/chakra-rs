@@ -212,6 +212,14 @@ pub(super) mod bridge {
         type ThreadContextFlags;
     }
 
+    unsafe extern "C++" {
+        include!("Base/ThreadContextScope.h");
+        type ThreadContextScope;
+        #[Self = ThreadContextScope]
+        fn FfiNew(thread_context: &FfiThreadContext) -> UniquePtr<ThreadContextScope>;
+        fn Invalidate(self: Pin<&mut ThreadContextScope>);
+    }
+
     extern "C++" {
         include!("ChakraCore.h");
         type JsContextRef = super::JsContextRef;
@@ -240,7 +248,7 @@ pub(super) mod bridge {
         type JsrtRuntime;
 
         #[Self = JsrtRuntime]
-        fn FfiNew(thread_context: UniquePtr<FfiThreadContext>) -> UniquePtr<JsrtRuntime>;
+        fn FfiNew(thread_context: &UniquePtr<FfiThreadContext>) -> UniquePtr<JsrtRuntime>;
     }
 
     #[namespace = "chakracore::jsrt"]

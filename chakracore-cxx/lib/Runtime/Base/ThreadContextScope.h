@@ -8,10 +8,9 @@ class ThreadContext;
 class ThreadContextScope {
 public:
     ThreadContextScope(ThreadContext *threadContext);
-    explicit ThreadContextScope(FfiThreadContext *threadContext);
     ~ThreadContextScope();
 
-    static std::unique_ptr<ThreadContextScope> FfiNew(FfiThreadContext *threadContext);
+    static std::unique_ptr<ThreadContextScope> FfiNew(const FfiThreadContext &threadContext);
 
     void Invalidate();
     bool IsValid() const;
