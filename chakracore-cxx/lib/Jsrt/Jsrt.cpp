@@ -134,7 +134,7 @@ JsErrorCode CreateContextCore(_In_ JsrtRuntime *runtime, _In_ bool inRecordMode,
     return JsNoError;
 }
 
-std::unique_ptr<FfiThreadContext> chakracore::jsrt::JsCreateRuntime(bool enableExperimentalFeatures, std::unique_ptr<AllocationPolicyManager> policyManager) {
+std::unique_ptr<FfiThreadContext> chakracore::jsrt::JsCreateThreadContext(bool enableExperimentalFeatures, std::unique_ptr<AllocationPolicyManager> policyManager) {
     ThreadContext *threadContext = nullptr;
 
     auto err = GlobalAPIWrapper_NoRecord([&]() -> JsErrorCode {

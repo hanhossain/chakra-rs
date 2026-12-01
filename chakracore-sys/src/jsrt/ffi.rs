@@ -243,7 +243,7 @@ pub(super) mod bridge {
 
     #[namespace = "chakracore::jsrt"]
     unsafe extern "C++" {
-        fn JsCreateRuntime(
+        fn JsCreateThreadContext(
             enableExperimentalFeatures: bool,
             policyManager: UniquePtr<AllocationPolicyManager>,
         ) -> UniquePtr<FfiThreadContext>;

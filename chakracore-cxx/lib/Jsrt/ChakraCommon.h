@@ -685,19 +685,7 @@ class FfiThreadContext;
 namespace chakracore::jsrt
 {
 
-    /// <summary>
-    ///     Creates a new runtime.
-    /// </summary>
-    /// <param name="attributes">The attributes of the runtime to be created.</param>
-    /// <param name="runtime">The runtime created.</param>
-    /// <remarks>
-    ///     In the edge-mode binary, chakra.dll, this function lacks the <c>runtimeVersion</c>
-    ///     parameter (compare to jsrt9.h).
-    /// </remarks>
-    /// <returns>
-    ///     The code <c>JsNoError</c> if the operation succeeded, a failure code otherwise.
-    /// </returns>
-std::unique_ptr<FfiThreadContext> JsCreateRuntime(bool enableExperimentalFeatures, std::unique_ptr<AllocationPolicyManager> policyManager);
+    std::unique_ptr<FfiThreadContext> JsCreateThreadContext(bool enableExperimentalFeatures, std::unique_ptr<AllocationPolicyManager> policyManager);
 
     /// <summary>
     ///     Adds a reference to a garbage collected object.
