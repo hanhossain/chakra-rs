@@ -2,6 +2,7 @@ set (CCM_SOURCE_FILES ${CCM_SOURCE_FILES}
     AllocationPolicyManager.cpp
     ArenaAllocator.cpp
     CustomHeap.cpp
+    FfiRecycler.cpp
     ForcedMemoryConstraints.cpp
     HeapAllocator.cpp
     HeapBlock.cpp

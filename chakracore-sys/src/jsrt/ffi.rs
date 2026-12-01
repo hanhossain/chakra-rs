@@ -194,6 +194,14 @@ pub(super) mod bridge {
     }
 
     unsafe extern "C++" {
+        include!("Memory/FfiRecycler.h");
+        #[namespace = "Memory"]
+        type FfiRecycler;
+
+        fn ClearObjectBeforeCollectCallbacks(self: &FfiRecycler);
+    }
+
+    unsafe extern "C++" {
         include!("Base/FfiThreadContext.h");
         type FfiThreadContext;
         fn SetThreadContextFlag(
@@ -209,6 +217,8 @@ pub(super) mod bridge {
         fn EnableBgJit(self: Pin<&mut FfiThreadContext>, enableBgJit: bool);
         fn ResetCurrentThread(self: Pin<&mut FfiThreadContext>);
         fn SetJSRTRuntime(self: Pin<&mut FfiThreadContext>, isJsrtRuntime: bool);
+        fn get_recycler(self: &FfiThreadContext) -> UniquePtr<FfiRecycler>;
+        fn MarkContextsForClose(self: &FfiThreadContext);
         type ThreadContextFlags;
     }
 

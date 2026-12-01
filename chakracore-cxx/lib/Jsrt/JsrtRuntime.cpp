@@ -7,20 +7,11 @@
 #include "Base/ThreadContextTlsEntry.h"
 #include "Base/ThreadBoundThreadContextManager.h"
 #include "Base/FfiThreadContext.h"
+#include "Memory/FfiRecycler.h"
 
 JsrtRuntime::JsrtRuntime(FfiThreadContext *thread_context) : thread_context_(thread_context) {}
 
 JsrtRuntime::~JsrtRuntime() {
-    // Invoke and clear the callbacks while the contexts and runtime are still available
-    {
-        Recycler *recycler = thread_context_->GetRecycler();
-        if (recycler != nullptr) {
-            recycler->ClearObjectBeforeCollectCallbacks();
-        }
-    }
-
-    thread_context_->MarkContextsForClose();
-
     // Close any open Contexts.
     // We need to do this before recycler shutdown, because ScriptEngine->Close won't work then.
     for (auto *context : contextList) {
