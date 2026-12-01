@@ -35,60 +35,12 @@ private:
 class ThreadContextScope
 {
 public:
-    ThreadContextScope(ThreadContext * threadContext)
-    {
-        if (!threadContext->IsThreadBound())
-        {
-            originalContext = ThreadContextTLSEntry::GetEntryForCurrentThread() ?
-                ThreadContextTLSEntry::GetEntryForCurrentThread()->GetThreadContext() : NULL;
-            wasInUse = threadContext == originalContext;
-            isValid = ThreadContextTLSEntry::TrySetThreadContext(threadContext);
-            doCleanup = !wasInUse && isValid;
-        }
-        else
-        {
-            Assert(ThreadContext::GetContextForCurrentThread() == threadContext);
-            isValid = true;
-            wasInUse = true;
-            doCleanup = false;
-        }
-    }
+    ThreadContextScope(ThreadContext * threadContext);
+    ~ThreadContextScope();
 
-    ~ThreadContextScope()
-    {
-        if (doCleanup)
-        {
-#if DBG
-            bool cleared =
-#endif
-                ThreadContextTLSEntry::ClearThreadContext(this->isValid);
-            Assert(cleared);
-
-            if (originalContext)
-            {
-#if DBG
-                bool canSetback =
-#endif
-                    ThreadContextTLSEntry::TrySetThreadContext(originalContext);
-                Assert(canSetback);
-            }
-        }
-    }
-
-    void Invalidate()
-    {
-        this->isValid = false;
-    }
-
-    bool IsValid() const
-    {
-        return this->isValid;
-    }
-
-    bool WasInUse() const
-    {
-        return this->wasInUse;
-    }
+    void Invalidate();
+    bool IsValid() const;
+    bool WasInUse() const;
 
 private:
     bool doCleanup;
