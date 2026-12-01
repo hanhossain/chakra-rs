@@ -8,10 +8,7 @@
 #include "Base/ThreadBoundThreadContextManager.h"
 #include "Base/FfiThreadContext.h"
 
-JsrtRuntime::JsrtRuntime(FfiThreadContext *thread_context) : thread_context_(thread_context) {
-    thread_context_->SetCurrentThreadId(ThreadContext::NoThread);
-    thread_context_->SetJSRTRuntime(true);
-}
+JsrtRuntime::JsrtRuntime(FfiThreadContext *thread_context) : thread_context_(thread_context) {}
 
 JsrtRuntime::~JsrtRuntime() {
     ThreadContextScope scope{thread_context_->GetThreadContext()};

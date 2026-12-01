@@ -63,6 +63,9 @@ impl JsRuntime {
                     .as_mut()
                     .SetThreadContextFlag(ThreadContextFlags::ThreadContextFlagDisableFatalOnOOM);
             }
+
+            thread_context.as_mut().ResetCurrentThread();
+            thread_context.as_mut().SetJSRTRuntime(true);
         }
 
         let handle = JsrtRuntime::FfiNew(thread_context);
