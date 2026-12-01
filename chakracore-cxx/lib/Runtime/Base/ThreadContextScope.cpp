@@ -18,8 +18,6 @@ ThreadContextScope::ThreadContextScope(ThreadContext *threadContext) {
         doCleanup = false;
     }
 }
-ThreadContextScope::ThreadContextScope(FfiThreadContext *threadContext)
-    : ThreadContextScope(threadContext->get_thread_context()) {}
 ThreadContextScope::~ThreadContextScope() {
     if (doCleanup) {
 #if DBG
@@ -37,8 +35,8 @@ ThreadContextScope::~ThreadContextScope() {
         }
     }
 }
-std::unique_ptr<ThreadContextScope> ThreadContextScope::FfiNew(FfiThreadContext *threadContext) {
-    return std::make_unique<ThreadContextScope>(threadContext);
+std::unique_ptr<ThreadContextScope> ThreadContextScope::FfiNew(const FfiThreadContext &threadContext) {
+    return std::make_unique<ThreadContextScope>(threadContext.get_thread_context());
 }
 void ThreadContextScope::Invalidate() { this->isValid = false; }
 bool ThreadContextScope::IsValid() const { return this->isValid; }

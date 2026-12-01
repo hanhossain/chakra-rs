@@ -29,7 +29,7 @@ public:
     void EnableBgJit(bool enableBgJit);
 #endif
 
-    ThreadContext *get_thread_context();
+    ThreadContext *get_thread_context() const;
 
 private:
     ThreadContext *thread_context_;

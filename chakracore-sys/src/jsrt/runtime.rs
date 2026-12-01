@@ -1,10 +1,13 @@
 use crate::jsrt::ffi::bridge;
-use crate::jsrt::ffi::bridge::{AllocationPolicyManager, FfiThreadContext, ThreadContextFlags};
+use crate::jsrt::ffi::bridge::{
+    AllocationPolicyManager, FfiThreadContext, ThreadContextFlags, ThreadContextScope,
+};
 use crate::jsrt::{JsContext, JsContextRef, JsError, JsRuntimeAttributes, JsrtRuntime};
 use cxx::UniquePtr;
 
 pub struct JsRuntime {
-    handle: UniquePtr<JsrtRuntime>,
+    thread_context: Option<UniquePtr<FfiThreadContext>>,
+    inner_handle: Option<UniquePtr<JsrtRuntime>>,
 }
 
 impl JsRuntime {
@@ -20,16 +23,33 @@ impl JsRuntime {
         let thread_context =
             create_thread_context(attributes, policy_manager, enable_experimental_features);
 
-        let handle = JsrtRuntime::FfiNew(thread_context);
-        Ok(Self { handle })
+        let handle = JsrtRuntime::FfiNew(&thread_context);
+        Ok(Self {
+            thread_context: Some(thread_context),
+            inner_handle: Some(handle),
+        })
     }
 
     pub fn create_context(&self) -> Result<JsContext, JsError> {
         let mut context = JsContextRef::default();
         unsafe {
-            bridge::JsCreateContext(self.handle.as_mut_ptr(), &raw mut context).as_result()?;
+            bridge::JsCreateContext(
+                self.inner_handle.as_ref().unwrap().as_mut_ptr(),
+                &raw mut context,
+            )
+            .as_result()?;
         }
         Ok(JsContext(context))
+    }
+}
+
+impl Drop for JsRuntime {
+    fn drop(&mut self) {
+        let mut scope = ThreadContextScope::FfiNew(self.thread_context.as_ref().unwrap());
+
+        let _ = self.inner_handle.take();
+        let _ = self.thread_context.take();
+        scope.pin_mut().Invalidate();
     }
 }
 
