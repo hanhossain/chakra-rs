@@ -5,6 +5,7 @@
 #include "JsrtRuntime.h"
 #include "jsrtHelper.h"
 #include "Base/ThreadContextTlsEntry.h"
+#include "Base/ThreadContextScope.h"
 #include "Base/ThreadBoundThreadContextManager.h"
 #include "Base/FfiThreadContext.h"
 

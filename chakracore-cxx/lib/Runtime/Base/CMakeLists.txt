@@ -33,6 +33,7 @@ add_library (Chakra.Runtime.Base OBJECT
     AutoReentrancySafeRegion.cpp
     AutoReentrancyHandler.cpp
     AutoDisableInterrupt.cpp
+    ThreadContextScope.cpp
 )
 
 target_include_directories (Chakra.Runtime.Base PUBLIC

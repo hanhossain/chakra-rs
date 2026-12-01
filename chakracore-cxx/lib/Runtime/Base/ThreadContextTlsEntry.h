@@ -4,8 +4,6 @@
 //-------------------------------------------------------------------------------------------------------
 #pragma once
 
-class FfiThreadContext;
-
 class ThreadContextTLSEntry {
 public:
     static bool InitializeProcess();
@@ -30,21 +28,4 @@ private:
 private:
     ThreadContext *threadContext;
     StackProber prober;
-};
-
-class ThreadContextScope {
-public:
-    ThreadContextScope(ThreadContext *threadContext);
-    explicit ThreadContextScope(FfiThreadContext *threadContext);
-    ~ThreadContextScope();
-
-    void Invalidate();
-    bool IsValid() const;
-    bool WasInUse() const;
-
-private:
-    bool doCleanup;
-    bool isValid;
-    bool wasInUse;
-    ThreadContext *originalContext;
 };
