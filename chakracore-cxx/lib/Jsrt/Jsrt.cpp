@@ -13,6 +13,7 @@
 #include "Common/ByteSwap.h"
 #include "Library/DataView.h"
 #include "Base/ThreadContextTlsEntry.h"
+#include "Base/ThreadContextScope.h"
 #include "Codex/Utf8Codex.h"
 
 #include "Library/ScriptFunction.h"
