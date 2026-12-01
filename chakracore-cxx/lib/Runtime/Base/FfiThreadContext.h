@@ -6,6 +6,7 @@
 
 namespace Memory {
 class Recycler;
+class FfiRecycler;
 }
 
 class AllocationPolicyManager;
@@ -22,8 +23,8 @@ public:
     void ResetCurrentThread();
     void SetThreadContextFlag(ThreadContextFlags threadContextFlag);
     void OptimizeForManyInstances(bool optimizeForManyInstances);
-    Memory::Recycler *GetRecycler();
-    void MarkContextsForClose();
+    std::unique_ptr<Memory::FfiRecycler> get_recycler() const;
+    void MarkContextsForClose() const;
 
 #if ENABLE_NATIVE_CODEGEN
     void EnableBgJit(bool enableBgJit);

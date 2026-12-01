@@ -45,10 +45,18 @@ impl JsRuntime {
 
 impl Drop for JsRuntime {
     fn drop(&mut self) {
-        let mut scope = ThreadContextScope::FfiNew(self.thread_context.as_ref().unwrap());
+        let thread_context = self.thread_context.take().unwrap();
+        let mut scope = ThreadContextScope::FfiNew(&thread_context);
+
+        // Invoke and clear the callbacks while the contexts and runtime are still available
+        thread_context
+            .get_recycler()
+            .ClearObjectBeforeCollectCallbacks();
+
+        thread_context.MarkContextsForClose();
 
         let _ = self.inner_handle.take();
-        let _ = self.thread_context.take();
+        drop(thread_context);
         scope.pin_mut().Invalidate();
     }
 }
