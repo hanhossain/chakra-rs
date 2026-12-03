@@ -24,9 +24,9 @@ class ExceptionCheck
 public:
     static void SetHandledExceptionType(ExceptionType e);
     static ExceptionType ClearHandledExceptionType();
-    static BOOL CanHandleOutOfMemory();
-    static BOOL CanHandleStackOverflow(bool isExternal);
-    static BOOL HasStackProbe();
+    static bool CanHandleOutOfMemory();
+    static bool CanHandleStackOverflow(bool isExternal);
+    static bool HasStackProbe();
 
     struct Data
     {
@@ -37,7 +37,7 @@ public:
     static void Restore(ExceptionCheck::Data& savedData);
     static ExceptionCheck::Data GetData();
 private:
-    static BOOL IsEmpty();
+    static bool IsEmpty();
     thread_local static Data data;
 };
 
