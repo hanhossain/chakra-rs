@@ -10,7 +10,7 @@
 
 thread_local ExceptionCheck::Data ExceptionCheck::data;
 
-BOOL ExceptionCheck::IsEmpty()
+bool ExceptionCheck::IsEmpty()
 {
     return (data.handledExceptionType == ExceptionType_None);
 }
@@ -33,20 +33,20 @@ ExceptionCheck::Data ExceptionCheck::GetData()
     return data;
 }
 
-BOOL ExceptionCheck::CanHandleOutOfMemory()
+bool ExceptionCheck::CanHandleOutOfMemory()
 {
     return (data.handledExceptionType == ExceptionType_DisableCheck) ||
         JsUtil::ExternalApi::IsScriptActiveOnCurrentThreadContext() ||
         (data.handledExceptionType & ExceptionType_OutOfMemory);
 }
 
-BOOL ExceptionCheck::HasStackProbe()
+bool ExceptionCheck::HasStackProbe()
 {
     return  (data.handledExceptionType & ExceptionType_HasStackProbe);
 }
 
 
-BOOL ExceptionCheck::CanHandleStackOverflow(bool isExternal)
+bool ExceptionCheck::CanHandleStackOverflow(bool isExternal)
 {
     return (JsUtil::ExternalApi::IsScriptActiveOnCurrentThreadContext() || isExternal) ||
         (data.handledExceptionType & ExceptionType_StackOverflow) ||
