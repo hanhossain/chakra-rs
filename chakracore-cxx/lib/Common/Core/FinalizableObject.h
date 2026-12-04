@@ -5,6 +5,12 @@
 #pragma once
 #include "RecyclerVisitedObject.h"
 
+#include <cassert>
+
+namespace Memory {
+class Recycler;
+}
+
 class FinalizableObject : public IRecyclerVisitedObject
 {
 public:
@@ -12,13 +18,13 @@ public:
 
     void Mark(RecyclerHeapHandle recycler) final
     {
-        Mark(static_cast<Recycler*>(recycler));
+        Mark(static_cast<Memory::Recycler*>(recycler));
     }
 
     void Trace(IRecyclerHeapMarkingContext* markingContext)
     {
-        AssertMsg(false, "Trace called on object that isn't implemented by the host");
+        assert(false && "Trace called on object that isn't implemented by the host");
     }
 
-    virtual void Mark(Recycler* recycler) = 0;
+    virtual void Mark(Memory::Recycler* recycler) = 0;
 };

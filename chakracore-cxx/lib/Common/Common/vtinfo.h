@@ -17,6 +17,8 @@
 
 #pragma once
 
+#include "Core/Assertions.h"
+
 enum VirtualTableInfoCtorEnum
 {
     VirtualTableInfoCtorValue

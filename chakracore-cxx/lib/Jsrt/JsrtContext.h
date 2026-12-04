@@ -4,7 +4,14 @@
 //-------------------------------------------------------------------------------------------------------
 #pragma once
 
+#include "Core/FinalizableObject.h"
 #include "JsrtRuntime.h"
+#include "Common/vtinfo.h"
+
+namespace Js {
+class ScriptContext;
+class JavascriptLibrary;
+}
 
 class JsrtContext : public FinalizableObject
 {
@@ -21,7 +28,7 @@ public:
     static bool TrySetCurrent(JsrtContext * context);
     static bool Is(void * ref);
 
-    virtual void Mark(Recycler * recycler) override;
+    virtual void Mark(Memory::Recycler * recycler) override;
 
     void DisposeNoUnlink();
 
