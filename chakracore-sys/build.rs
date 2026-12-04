@@ -10,6 +10,7 @@ fn main() {
         "src/jsrt/ffi.rs",
         "src/logger.rs",
         "src/pal.rs",
+        "src/runtime/base/thread_context.rs",
         "src/runtime/platform_agnostic.rs",
         "src/str_helper.rs",
     ];
