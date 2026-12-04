@@ -1,4 +1,4 @@
-use crate::jsrt::{JsContext, JsError, JsRefGuard, JsString};
+use crate::jsrt::{JsContext, JsError, JsRefGuard, JsString, JsrtContext};
 pub use bridge::{
     CVoid, JsErrorCode, JsModuleHostInfoKind, JsParseScriptAttributes, JsRuntimeAttributes,
     JsValueType,
@@ -20,6 +20,12 @@ impl JsContextRef {
 unsafe impl cxx::ExternType for JsContextRef {
     type Id = cxx::type_id!("JsContextRef");
     type Kind = cxx::kind::Trivial;
+}
+
+impl From<*mut JsrtContext> for JsContextRef {
+    fn from(value: *mut JsrtContext) -> Self {
+        JsContextRef(value as *mut c_void)
+    }
 }
 
 #[repr(transparent)]
@@ -216,7 +222,6 @@ pub(super) mod bridge {
             context: *mut CVoid,
         ) -> JsErrorCode;
         fn JsSetCurrentContext(context: JsContextRef) -> JsErrorCode;
-        unsafe fn JsGetCurrentContext(context: *mut JsContextRef) -> JsErrorCode;
         unsafe fn JsGetContextOfObject(
             object: JsValueRef,
             context: *mut JsContextRef,

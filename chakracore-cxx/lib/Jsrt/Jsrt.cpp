@@ -237,17 +237,6 @@ JsErrorCode chakracore::jsrt::JsRelease(_In_ JsRef ref, _Out_opt_ unsigned int *
 
 JsErrorCode chakracore::jsrt::JsRelease(const JsRef &ref) { return JsRelease(ref, nullptr); }
 
-JsErrorCode chakracore::jsrt::JsGetCurrentContext(_Out_ JsContextRef *currentContext)
-{
-    PARAM_NOT_NULL(currentContext);
-
-    BEGIN_JSRT_NO_EXCEPTION
-    {
-      *currentContext = (JsContextRef)JsrtContext::GetCurrent();
-    }
-    END_JSRT_NO_EXCEPTION
-}
-
 JsErrorCode chakracore::jsrt::JsSetCurrentContext(_In_opt_ JsContextRef newContext)
 {
     VALIDATE_ENTER_CURRENT_THREAD();

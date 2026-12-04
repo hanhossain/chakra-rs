@@ -10,6 +10,8 @@ mod ffi {
         type JsrtRuntime = crate::jsrt::runtime::JsrtRuntime;
         #[Self = JsrtContext]
         unsafe fn New(runtime: *mut JsrtRuntime) -> *mut JsrtContext;
+        #[Self = JsrtContext]
+        fn GetCurrent() -> *mut JsrtContext;
     }
 }
 
@@ -17,30 +19,20 @@ pub struct JsContext(pub(super) JsContextRef);
 
 impl JsContext {
     pub fn set_current(self) -> Result<JsContextGuard, JsError> {
-        let mut previous = JsContextRef::default();
-        unsafe {
-            bridge::JsGetCurrentContext(&raw mut previous).as_result()?;
-        }
+        let previous = JsrtContext::GetCurrent();
         bridge::JsSetCurrentContext(self.0).as_result()?;
-
-        let previous = if previous.is_null() {
-            None
-        } else {
-            Some(previous)
-        };
 
         Ok(JsContextGuard { previous })
     }
 }
 
 pub struct JsContextGuard {
-    previous: Option<JsContextRef>,
+    previous: *mut JsrtContext,
 }
 
 impl Drop for JsContextGuard {
     fn drop(&mut self) {
-        let previous = self.previous.unwrap_or_default();
-        if let Err(err) = bridge::JsSetCurrentContext(previous).as_result() {
+        if let Err(err) = bridge::JsSetCurrentContext(self.previous.into()).as_result() {
             tracing::warn!(?err, "Failed to reset context");
         }
     }
