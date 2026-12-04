@@ -1,8 +1,8 @@
+use crate::common::memory::allocation_policy_manager::ffi::AllocationPolicyManager;
 use crate::jsrt::ffi::bridge;
-use crate::jsrt::ffi::bridge::{
-    AllocationPolicyManager, FfiThreadContext, ThreadContextFlags, ThreadContextScope,
-};
+use crate::jsrt::ffi::bridge::{FfiThreadContext, ThreadContextScope};
 use crate::jsrt::{ChakraRt, JsContext, JsContextRef, JsError, JsRuntimeAttributes, JsrtRuntime};
+use crate::runtime::base::thread_context::ffi::ThreadContextFlags;
 use cxx::UniquePtr;
 
 pub struct JsRuntime {
