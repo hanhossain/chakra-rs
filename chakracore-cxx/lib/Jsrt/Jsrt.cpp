@@ -108,33 +108,6 @@ JsErrorCode CheckContext(JsrtContext *currentContext, bool verifyRuntimeState,
 
 /////////////////////
 
-// A create context function that we can funnel to for regular and record or debug aware creation
-static JsErrorCode CreateContextCore(_In_ JsrtRuntime *runtime, _Out_ JsContextRef *newContext)
-{
-    ThreadContext * threadContext = runtime->GetThreadContext();
-
-    if(threadContext->GetRecycler() && threadContext->GetRecycler()->IsHeapEnumInProgress())
-    {
-        return JsErrorHeapEnumInProgress;
-    }
-    else if(threadContext->IsInThreadServiceCallback())
-    {
-        return JsErrorInThreadServiceCallback;
-    }
-
-    ThreadContextScope scope(threadContext);
-
-    if(!scope.IsValid())
-    {
-        return JsErrorWrongThread;
-    }
-
-    JsrtContext * context = JsrtContext::New(runtime);
-
-    *newContext = (JsContextRef)context;
-    return JsNoError;
-}
-
 JsErrorCode chakracore::jsrt::GlobalRustWrapper(rust::Fn<JsErrorCode(void *)> callback, void *context) {
     return GlobalAPIWrapper([callback, context]() -> JsErrorCode {
         return callback(context);
@@ -264,13 +237,33 @@ JsErrorCode chakracore::jsrt::JsRelease(_In_ JsRef ref, _Out_opt_ unsigned int *
 
 JsErrorCode chakracore::jsrt::JsRelease(const JsRef &ref) { return JsRelease(ref, nullptr); }
 
-JsErrorCode chakracore::jsrt::JsCreateContext(_In_ JsrtRuntime *runtimeHandle, _Out_ JsContextRef *newContext)
+JsErrorCode chakracore::jsrt::JsCreateContext(_In_ JsrtRuntime *runtime, _Out_ JsContextRef *newContext)
 {
+    PARAM_NOT_NULL(newContext);
+    VALIDATE_INCOMING_RUNTIME_HANDLE(runtime);
     return GlobalAPIWrapper([&]() -> JsErrorCode {
-        PARAM_NOT_NULL(newContext);
-        VALIDATE_INCOMING_RUNTIME_HANDLE(runtimeHandle);
+        ThreadContext * threadContext = runtime->GetThreadContext();
 
-        return CreateContextCore(runtimeHandle, newContext);
+            if(threadContext->GetRecycler() && threadContext->GetRecycler()->IsHeapEnumInProgress())
+            {
+                return JsErrorHeapEnumInProgress;
+            }
+            else if(threadContext->IsInThreadServiceCallback())
+            {
+                return JsErrorInThreadServiceCallback;
+            }
+
+            ThreadContextScope scope(threadContext);
+
+            if(!scope.IsValid())
+            {
+                return JsErrorWrongThread;
+            }
+
+            JsrtContext * context = JsrtContext::New(runtime);
+
+            *newContext = (JsContextRef)context;
+            return JsNoError;
     });
 }
 

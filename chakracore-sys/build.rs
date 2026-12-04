@@ -7,6 +7,7 @@ fn main() {
         "src/common/util.rs",
         "src/config.rs",
         "src/helpers.rs",
+        "src/jsrt/context.rs",
         "src/jsrt/ffi.rs",
         "src/jsrt/runtime.rs",
         "src/logger.rs",

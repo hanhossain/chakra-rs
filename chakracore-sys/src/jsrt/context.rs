@@ -1,6 +1,14 @@
 use crate::jsrt::ffi::bridge;
 use crate::jsrt::{JsContextRef, JsError};
 
+#[cxx::bridge]
+mod ffi {
+    unsafe extern "C++" {
+        include!("JsrtContext.h");
+        type JsrtContext;
+    }
+}
+
 pub struct JsContext(pub(super) JsContextRef);
 
 impl JsContext {
