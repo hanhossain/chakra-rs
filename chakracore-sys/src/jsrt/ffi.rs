@@ -210,7 +210,7 @@ pub(super) mod bridge {
     }
 
     extern "C++" {
-        type JsrtRuntime = crate::jsrt::runtime::ffi::JsrtRuntime;
+        type JsrtRuntime = crate::jsrt::runtime::JsrtRuntime;
     }
 
     #[namespace = "chakracore::jsrt"]

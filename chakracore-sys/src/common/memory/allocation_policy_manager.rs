@@ -1,5 +1,7 @@
+pub use ffi::AllocationPolicyManager;
+
 #[cxx::bridge]
-pub mod ffi {
+mod ffi {
     unsafe extern "C++" {
         include!("Memory/AllocationPolicyManager.h");
         type AllocationPolicyManager;
