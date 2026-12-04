@@ -187,13 +187,6 @@ pub(super) mod bridge {
     }
 
     unsafe extern "C++" {
-        include!("Memory/AllocationPolicyManager.h");
-        type AllocationPolicyManager;
-        #[Self = AllocationPolicyManager]
-        fn FfiNew(needConcurrencySupport: bool) -> UniquePtr<AllocationPolicyManager>;
-    }
-
-    unsafe extern "C++" {
         include!("Memory/FfiRecycler.h");
         #[namespace = "Memory"]
         type FfiRecycler;
@@ -204,6 +197,8 @@ pub(super) mod bridge {
     unsafe extern "C++" {
         include!("Base/FfiThreadContext.h");
         type FfiThreadContext;
+        type AllocationPolicyManager =
+            crate::common::memory::allocation_policy_manager::ffi::AllocationPolicyManager;
         #[Self = FfiThreadContext]
         fn FfiNew(
             policyManager: UniquePtr<AllocationPolicyManager>,
