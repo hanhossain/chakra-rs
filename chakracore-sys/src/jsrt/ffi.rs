@@ -204,6 +204,11 @@ pub(super) mod bridge {
     unsafe extern "C++" {
         include!("Base/FfiThreadContext.h");
         type FfiThreadContext;
+        #[Self = FfiThreadContext]
+        fn FfiNew(
+            policyManager: UniquePtr<AllocationPolicyManager>,
+            enableExperimentalFeatures: bool,
+        ) -> UniquePtr<FfiThreadContext>;
         fn SetThreadContextFlag(
             self: Pin<&mut FfiThreadContext>,
             threadContextFlag: ThreadContextFlags,
@@ -263,10 +268,10 @@ pub(super) mod bridge {
 
     #[namespace = "chakracore::jsrt"]
     unsafe extern "C++" {
-        fn JsCreateThreadContext(
-            enableExperimentalFeatures: bool,
-            policyManager: UniquePtr<AllocationPolicyManager>,
-        ) -> UniquePtr<FfiThreadContext>;
+        unsafe fn GlobalRustWrapper(
+            func: unsafe fn(context: *mut CVoid) -> JsErrorCode,
+            context: *mut CVoid,
+        ) -> JsErrorCode;
         unsafe fn JsCreateContext(
             runtime: *mut JsrtRuntime,
             context: *mut JsContextRef,

@@ -2,7 +2,7 @@ use crate::jsrt::ffi::bridge;
 use crate::jsrt::ffi::bridge::{
     AllocationPolicyManager, FfiThreadContext, ThreadContextFlags, ThreadContextScope,
 };
-use crate::jsrt::{JsContext, JsContextRef, JsError, JsRuntimeAttributes, JsrtRuntime};
+use crate::jsrt::{ChakraRt, JsContext, JsContextRef, JsError, JsRuntimeAttributes, JsrtRuntime};
 use cxx::UniquePtr;
 
 pub struct JsRuntime {
@@ -21,7 +21,7 @@ impl JsRuntime {
             attributes.contains(JsRuntimeAttributes::JsRuntimeAttributeEnableExperimentalFeatures);
 
         let thread_context =
-            create_thread_context(attributes, policy_manager, enable_experimental_features);
+            create_thread_context(attributes, policy_manager, enable_experimental_features)?;
 
         let handle = JsrtRuntime::FfiNew(&thread_context);
         Ok(Self {
@@ -65,9 +65,12 @@ fn create_thread_context(
     attributes: JsRuntimeAttributes,
     policy_manager: UniquePtr<AllocationPolicyManager>,
     enable_experimental_features: bool,
-) -> UniquePtr<FfiThreadContext> {
-    let mut thread_context =
-        bridge::JsCreateThreadContext(enable_experimental_features, policy_manager);
+) -> Result<UniquePtr<FfiThreadContext>, JsError> {
+    let mut thread_context = UniquePtr::null();
+    ChakraRt::global_api_wrapper(|| {
+        thread_context = FfiThreadContext::FfiNew(policy_manager, enable_experimental_features);
+    })?;
+
     {
         let mut thread_context = thread_context.pin_mut();
 
@@ -114,5 +117,5 @@ fn create_thread_context(
         thread_context.as_mut().ResetCurrentThread();
         thread_context.as_mut().SetJSRTRuntime(true);
     }
-    thread_context
+    Ok(thread_context)
 }

@@ -135,19 +135,10 @@ JsErrorCode CreateContextCore(_In_ JsrtRuntime *runtime, _In_ bool inRecordMode,
     return JsNoError;
 }
 
-std::unique_ptr<FfiThreadContext> chakracore::jsrt::JsCreateThreadContext(bool enableExperimentalFeatures, std::unique_ptr<AllocationPolicyManager> policyManager) {
-    ThreadContext *threadContext = nullptr;
-
-    auto err = GlobalAPIWrapper_NoRecord([&]() -> JsErrorCode {
-        threadContext = new ThreadContext(std::move(policyManager), enableExperimentalFeatures);
-        return JsNoError;
+JsErrorCode chakracore::jsrt::GlobalRustWrapper(rust::Fn<JsErrorCode(void *)> callback, void *context) {
+    return GlobalAPIWrapper([callback, context]() -> JsErrorCode {
+        return callback(context);
     });
-    if (err != JsErrorCode::JsNoError) {
-        throw std::runtime_error("Failed to create ThreadContext");
-    }
-
-    auto ffiThreadContext = std::make_unique<FfiThreadContext>(threadContext);
-    return ffiThreadContext;
 }
 
 JsErrorCode JsPrivateDetachArrayBuffer(_In_ JsValueRef ref, _Out_ void** detachedState)

@@ -680,12 +680,8 @@ class JsrtRuntime;
     /// <param name="callbackState">The data argument to be passed to the callback.</param>
     using JsPromiseContinuationCallback = std::function<void(JsValueRef task, void *callbackState)>;
 
-class FfiThreadContext;
-
-namespace chakracore::jsrt
-{
-
-    std::unique_ptr<FfiThreadContext> JsCreateThreadContext(bool enableExperimentalFeatures, std::unique_ptr<AllocationPolicyManager> policyManager);
+namespace chakracore::jsrt {
+    JsErrorCode GlobalRustWrapper(rust::Fn<JsErrorCode(void *)> callback, void *context);
 
     /// <summary>
     ///     Adds a reference to a garbage collected object.
