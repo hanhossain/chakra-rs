@@ -237,36 +237,6 @@ JsErrorCode chakracore::jsrt::JsRelease(_In_ JsRef ref, _Out_opt_ unsigned int *
 
 JsErrorCode chakracore::jsrt::JsRelease(const JsRef &ref) { return JsRelease(ref, nullptr); }
 
-JsErrorCode chakracore::jsrt::JsCreateContext(_In_ JsrtRuntime *runtime, _Out_ JsContextRef *newContext)
-{
-    PARAM_NOT_NULL(newContext);
-    VALIDATE_INCOMING_RUNTIME_HANDLE(runtime);
-    return GlobalAPIWrapper([&]() -> JsErrorCode {
-        ThreadContext * threadContext = runtime->GetThreadContext();
-
-            if(threadContext->GetRecycler() && threadContext->GetRecycler()->IsHeapEnumInProgress())
-            {
-                return JsErrorHeapEnumInProgress;
-            }
-            else if(threadContext->IsInThreadServiceCallback())
-            {
-                return JsErrorInThreadServiceCallback;
-            }
-
-            ThreadContextScope scope(threadContext);
-
-            if(!scope.IsValid())
-            {
-                return JsErrorWrongThread;
-            }
-
-            JsrtContext * context = JsrtContext::New(runtime);
-
-            *newContext = (JsContextRef)context;
-            return JsNoError;
-    });
-}
-
 JsErrorCode chakracore::jsrt::JsGetCurrentContext(_Out_ JsContextRef *currentContext)
 {
     PARAM_NOT_NULL(currentContext);
