@@ -186,15 +186,6 @@ pub(super) mod bridge {
         type CVoid;
     }
 
-    unsafe extern "C++" {
-        include!("Base/ThreadContextScope.h");
-        type ThreadContextScope;
-        type FfiThreadContext = crate::runtime::base::thread_context::ffi::FfiThreadContext;
-        #[Self = ThreadContextScope]
-        fn FfiNew(thread_context: &FfiThreadContext) -> UniquePtr<ThreadContextScope>;
-        fn Invalidate(self: Pin<&mut ThreadContextScope>);
-    }
-
     extern "C++" {
         include!("ChakraCore.h");
         type JsContextRef = super::JsContextRef;
@@ -221,6 +212,7 @@ pub(super) mod bridge {
     unsafe extern "C++" {
         include!("JsrtRuntime.h");
         type JsrtRuntime;
+        type FfiThreadContext = crate::runtime::base::thread_context::ffi::FfiThreadContext;
 
         #[Self = JsrtRuntime]
         fn FfiNew(thread_context: &UniquePtr<FfiThreadContext>) -> UniquePtr<JsrtRuntime>;

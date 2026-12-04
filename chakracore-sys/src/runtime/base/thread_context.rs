@@ -1,5 +1,5 @@
 #[cxx::bridge]
-pub mod ffi {
+pub(crate) mod ffi {
     unsafe extern "C++" {
         include!("Base/FfiThreadContext.h");
         type FfiThreadContext;
@@ -28,6 +28,14 @@ pub mod ffi {
         fn get_recycler(self: &FfiThreadContext) -> UniquePtr<FfiRecycler>;
         fn MarkContextsForClose(self: &FfiThreadContext);
         type ThreadContextFlags;
+    }
+
+    unsafe extern "C++" {
+        include!("Base/ThreadContextScope.h");
+        type ThreadContextScope;
+        #[Self = ThreadContextScope]
+        fn FfiNew(thread_context: &FfiThreadContext) -> UniquePtr<ThreadContextScope>;
+        fn Invalidate(self: Pin<&mut ThreadContextScope>);
     }
 
     #[repr(i32)]
