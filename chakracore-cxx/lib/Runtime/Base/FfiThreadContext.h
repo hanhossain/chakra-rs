@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Base/ThreadContextFlags.h"
+#include "Memory/AllocationPolicyManager.h"
 
 #include <memory>
 
@@ -9,7 +10,6 @@ class Recycler;
 class FfiRecycler;
 } // namespace Memory
 
-class AllocationPolicyManager;
 class ThreadContext;
 
 class FfiThreadContext {
