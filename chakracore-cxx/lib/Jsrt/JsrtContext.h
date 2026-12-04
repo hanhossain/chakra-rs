@@ -11,11 +11,11 @@ class JsrtContext : public FinalizableObject
 public:
     static JsrtContext *New(JsrtRuntime * runtime);
 
-    Js::ScriptContext * GetScriptContext() const { return this->javascriptLibrary->scriptContext; }
-    Js::JavascriptLibrary* GetJavascriptLibrary() const { return this->javascriptLibrary; }
-    JsrtRuntime * GetRuntime() const { return this->runtime; }
-    void* GetExternalData() const { return this->externalData; }
-    void SetExternalData(void * data) { this->externalData = data; }
+    Js::ScriptContext * GetScriptContext() const;
+    Js::JavascriptLibrary* GetJavascriptLibrary() const;
+    JsrtRuntime * GetRuntime() const;
+    void * GetExternalData() const;
+    void SetExternalData(void * data);
 
     static JsrtContext * GetCurrent();
     static bool TrySetCurrent(JsrtContext * context);
@@ -32,11 +32,8 @@ protected:
     void Unlink();
     void SetJavascriptLibrary(Js::JavascriptLibrary * library);
 private:
-    typename WriteBarrierFieldTypeTraits<Js::JavascriptLibrary *>::Type javascriptLibrary;
-
-    typename WriteBarrierFieldTypeTraits<JsrtRuntime *>::Type runtime;
-    typename WriteBarrierFieldTypeTraits<void*>::Type externalData = nullptr;
-    typename WriteBarrierFieldTypeTraits<TaggedPointer<JsrtContext>>::Type previous;
-    typename WriteBarrierFieldTypeTraits<TaggedPointer<JsrtContext>>::Type next;
+    Js::JavascriptLibrary *javascriptLibrary;
+    JsrtRuntime *runtime;
+    void *externalData = nullptr;
 };
 
