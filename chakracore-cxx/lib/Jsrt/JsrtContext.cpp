@@ -92,3 +92,9 @@ void JsrtContext::Mark(Recycler * recycler)
 {
     AssertMsg(false, "Mark called on object that isn't TrackableObject");
 }
+
+Js::ScriptContext *JsrtContext::GetScriptContext() const { return this->javascriptLibrary->scriptContext; }
+Js::JavascriptLibrary *JsrtContext::GetJavascriptLibrary() const { return this->javascriptLibrary; }
+JsrtRuntime *JsrtContext::GetRuntime() const { return this->runtime; }
+void *JsrtContext::GetExternalData() const { return this->externalData; }
+void JsrtContext::SetExternalData(void *data) { this->externalData = data; }

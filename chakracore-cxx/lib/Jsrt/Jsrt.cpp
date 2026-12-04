@@ -108,8 +108,8 @@ JsErrorCode CheckContext(JsrtContext *currentContext, bool verifyRuntimeState,
 
 /////////////////////
 
-//A create context function that we can funnel to for regular and record or debug aware creation
-JsErrorCode CreateContextCore(_In_ JsrtRuntime *runtime, _In_ bool inRecordMode, _In_ bool activelyRecording, _In_ bool inReplayMode, _Out_ JsContextRef *newContext)
+// A create context function that we can funnel to for regular and record or debug aware creation
+static JsErrorCode CreateContextCore(_In_ JsrtRuntime *runtime, _Out_ JsContextRef *newContext)
 {
     ThreadContext * threadContext = runtime->GetThreadContext();
 
@@ -270,11 +270,7 @@ JsErrorCode chakracore::jsrt::JsCreateContext(_In_ JsrtRuntime *runtimeHandle, _
         PARAM_NOT_NULL(newContext);
         VALIDATE_INCOMING_RUNTIME_HANDLE(runtimeHandle);
 
-        bool inRecord = false;
-        bool activelyRecording = false;
-        bool inReplay = false;
-
-        return CreateContextCore(runtimeHandle, inRecord, activelyRecording, inReplay, newContext);
+        return CreateContextCore(runtimeHandle, newContext);
     });
 }
 
