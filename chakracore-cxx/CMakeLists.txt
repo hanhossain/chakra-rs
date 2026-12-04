@@ -24,8 +24,7 @@ endif ()
 if (CC_TARGETS_AMD64)
     add_compile_definitions(STACK_BACK_TRACE ENABLE_DEBUG_STACK_BACK_TRACE=1)
 elseif (CC_TARGETS_ARM64)
-    add_definitions(-D_ARM64_=1)
-    add_definitions(-D__arm64__=1)
+    add_compile_definitions(_ARM64_=1 __arm64__=1)
     set(CMAKE_SYSTEM_PROCESSOr "arm64")
 else ()
     message(FATAL_ERROR "Unsupported target processor: ${CMAKE_SYSTEM_PROCESSOR}")
@@ -76,16 +75,13 @@ if (SYSTEM_ICU OR (NOT ICU_INCLUDE_PATH))
 endif ()
 
 if (CC_TARGETS_AMD64)
-    add_definitions(-DTARGET_64)
     add_compile_options(-msse4.2)
 
     if (NOT CMAKE_BUILD_TYPE STREQUAL Release)
         set(CAN_BUILD_WABT 1)
     endif ()
 elseif (CC_TARGETS_ARM64)
-    add_definitions(-D__aarch64__)
-    add_definitions(-DTARGET_64)
-    add_definitions(-D_M_ARM32_OR_ARM64)
+    add_compile_definitions(__aarch64__ _M_ARM32_OR_ARM64)
     if (CC_TARGET_OS_OSX)
         add_compile_options(-arch arm64)
     endif ()
@@ -93,8 +89,10 @@ else ()
     message(FATAL_ERROR "Only AMD64, ARM, and ARM64 are supported")
 endif ()
 
+add_compile_definitions(TARGET_64)
+
 if (CAN_BUILD_WABT)
-    add_definitions(-DCAN_BUILD_WABT)
+    add_compile_definitions(CAN_BUILD_WABT)
 endif ()
 
 if (CMAKE_CXX_COMPILER_ID STREQUAL AppleClang
@@ -104,16 +102,16 @@ endif ()
 
 if (CC_TARGETS_AMD64)
     set(IS_64BIT_BUILD 1)
-    add_definitions(-D_M_X64 -D_M_AMD64 -D_AMD64_)
+    add_compile_definitions(_M_X64 _M_AMD64 _AMD64_)
 elseif (CC_TARGETS_ARM64)
     set(IS_64BIT_BUILD 1)
-    add_definitions(-D_M_ARM64 -D_ARM64_)
+    add_compile_definitions(_M_ARM64)
 endif ()
 
-add_definitions(
-    -DUNICODE
-    -D_SAFECRT_USE_CPP_OVERLOADS=1
-    -D__STDC_WANT_LIB_EXT1__=1
+add_compile_definitions(
+    UNICODE
+    _SAFECRT_USE_CPP_OVERLOADS=1
+    __STDC_WANT_LIB_EXT1__=1
 )
 
 # todo: fix general visibility of the interface
@@ -203,8 +201,8 @@ else ()
 endif (CMAKE_BUILD_TYPE STREQUAL Debug)
 
 if (IS_64BIT_BUILD)
-    add_definitions(
-        -DBIT64=1
+    add_compile_definitions(
+        BIT64=1
     )
 endif (IS_64BIT_BUILD)
 

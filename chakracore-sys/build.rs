@@ -28,6 +28,13 @@ fn main() {
 
     let target_os = std::env::var("CARGO_CFG_TARGET_OS").unwrap();
     let target_arch = std::env::var("CARGO_CFG_TARGET_ARCH").unwrap();
+    let debug: bool = std::env::var("DEBUG").unwrap().parse::<bool>().unwrap();
+    let optimized = std::env::var("CARGO_FEATURE_OPTIMIZED_TESTS").is_ok();
+    let build_type = match (optimized, debug) {
+        (false, true) => "Debug",
+        (true, true) => "RelWithDebInfo",
+        (_, false) => "Release",
+    };
 
     cxx_bridge
         .std("c++23")
@@ -36,6 +43,41 @@ fn main() {
         .warnings(false)
         .flag("-fms-extensions")
         .define("PAL_STDCPP_COMPAT", None)
+        .define("PROFILE_EXEC", None)
+        .define("TARGET_64", None)
+        .define("UNICODE", None)
+        .define("BIT64", Some("1"));
+
+    if target_arch == "x86_64" {
+        cxx_bridge.define("ENABLE_NATIVE_CODEGEN", Some("1"));
+        cxx_bridge.define("STACK_BACK_TRACE", None);
+        cxx_bridge.define("ENABLE_DEBUG_STACK_BACK_TRACE", Some("1"));
+        cxx_bridge.define("_M_X64", None);
+        cxx_bridge.define("_M_AMD64", None);
+        cxx_bridge.define("_AMD64_", None);
+
+        if build_type != "Release" {
+            cxx_bridge.define("CAN_BUILD_WABT", None);
+        }
+    } else {
+        cxx_bridge.define("ENABLE_NATIVE_CODEGEN", Some("0"));
+        cxx_bridge.define("DISABLE_JIT", Some("1"));
+        cxx_bridge.define("_ARM64_", Some("1"));
+        cxx_bridge.define("__arm64__", Some("1"));
+        cxx_bridge.define("__aarch64__", None);
+        cxx_bridge.define("_M_ARM32_OR_ARM64", None);
+        cxx_bridge.define("_M_ARM64", None);
+    }
+
+    if build_type == "Debug" {
+        cxx_bridge.define("DBG", Some("1"));
+        cxx_bridge.define("DEBUG", Some("1"));
+        cxx_bridge.define("_DEBUG", Some("1"));
+        cxx_bridge.define("DBG_DUMP", Some("1"));
+        cxx_bridge.define("EXCEPTION_CHECK", None);
+    }
+
+    cxx_bridge
         .include("../chakracore-cxx/ffi/include")
         .include("../chakracore-cxx/lib/Common")
         .include("../chakracore-cxx/lib/Common/Interface/include")
@@ -46,13 +88,6 @@ fn main() {
 
     if target_os == "macos" {
         cxx_bridge.include(icu_path.join("include"));
-    }
-
-    if target_arch == "x86_64" {
-        cxx_bridge.define("ENABLE_NATIVE_CODEGEN", Some("1"));
-    } else {
-        cxx_bridge.define("ENABLE_NATIVE_CODEGEN", Some("0"));
-        cxx_bridge.define("DISABLE_JIT", Some("1"));
     }
 
     cxx_bridge.compile("binding");
@@ -81,14 +116,6 @@ fn main() {
             update_local_link_search(&chakra_build, "chakracore-cxx/ffi");
             println!("cargo::rerun-if-changed={chakra_build}/chakracore-cxx/ffi");
         } else {
-            let debug: bool = std::env::var("DEBUG").unwrap().parse::<bool>().unwrap();
-            let optimized = std::env::var("CARGO_FEATURE_OPTIMIZED_TESTS").is_ok();
-            let build_type = match (optimized, debug) {
-                (false, true) => "Debug",
-                (true, true) => "RelWithDebInfo",
-                (_, false) => "Release",
-            };
-
             let mut config = cmake::Config::new("..");
             config
                 .init_c_cfg(c_compiler.clone())
