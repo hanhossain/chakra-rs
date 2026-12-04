@@ -187,18 +187,12 @@ pub(super) mod bridge {
     }
 
     unsafe extern "C++" {
-        include!("Memory/FfiRecycler.h");
-        #[namespace = "Memory"]
-        type FfiRecycler;
-
-        fn ClearObjectBeforeCollectCallbacks(self: &FfiRecycler);
-    }
-
-    unsafe extern "C++" {
         include!("Base/FfiThreadContext.h");
         type FfiThreadContext;
         type AllocationPolicyManager =
             crate::common::memory::allocation_policy_manager::ffi::AllocationPolicyManager;
+        #[namespace = "Memory"]
+        type FfiRecycler = crate::common::memory::recycler::ffi::FfiRecycler;
         #[Self = FfiThreadContext]
         fn FfiNew(
             policyManager: UniquePtr<AllocationPolicyManager>,

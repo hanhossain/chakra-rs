@@ -2,13 +2,9 @@
 
 #include "Base/ThreadContextFlags.h"
 #include "Memory/AllocationPolicyManager.h"
+#include "Memory/FfiRecycler.h"
 
 #include <memory>
-
-namespace Memory {
-class Recycler;
-class FfiRecycler;
-} // namespace Memory
 
 class ThreadContext;
 
