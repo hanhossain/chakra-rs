@@ -3,6 +3,7 @@ use std::path::{Path, PathBuf};
 fn main() {
     let bridges = [
         "src/common/memory/allocation_policy_manager.rs",
+        "src/common/memory/recycler.rs",
         "src/common/util.rs",
         "src/config.rs",
         "src/helpers.rs",
