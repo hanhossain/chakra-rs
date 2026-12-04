@@ -9,7 +9,7 @@ use std::ops::Deref;
 
 #[repr(transparent)]
 #[derive(Default, Copy, Clone)]
-pub struct JsContextRef(*mut c_void);
+pub struct JsContextRef(pub(crate) *mut c_void);
 
 impl JsContextRef {
     pub fn is_null(&self) -> bool {
@@ -209,19 +209,11 @@ pub(super) mod bridge {
         type OptionalStr<'a> = crate::str_helper::OptionalStr<'a>;
     }
 
-    extern "C++" {
-        type JsrtRuntime = crate::jsrt::runtime::JsrtRuntime;
-    }
-
     #[namespace = "chakracore::jsrt"]
     unsafe extern "C++" {
         unsafe fn GlobalRustWrapper(
             func: unsafe fn(context: *mut CVoid) -> JsErrorCode,
             context: *mut CVoid,
-        ) -> JsErrorCode;
-        unsafe fn JsCreateContext(
-            runtime: *mut JsrtRuntime,
-            context: *mut JsContextRef,
         ) -> JsErrorCode;
         fn JsSetCurrentContext(context: JsContextRef) -> JsErrorCode;
         unsafe fn JsGetCurrentContext(context: *mut JsContextRef) -> JsErrorCode;

@@ -1,11 +1,15 @@
 use crate::jsrt::ffi::bridge;
 use crate::jsrt::{JsContextRef, JsError};
+pub use ffi::JsrtContext;
 
 #[cxx::bridge]
 mod ffi {
     unsafe extern "C++" {
         include!("JsrtContext.h");
         type JsrtContext;
+        type JsrtRuntime = crate::jsrt::runtime::JsrtRuntime;
+        #[Self = JsrtContext]
+        unsafe fn New(runtime: *mut JsrtRuntime) -> *mut JsrtContext;
     }
 }
 

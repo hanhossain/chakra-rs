@@ -1,11 +1,12 @@
 use crate::common::memory::allocation_policy_manager::AllocationPolicyManager;
 use crate::jsrt::ffi::bridge;
-use crate::jsrt::{ChakraRt, JsContext, JsContextRef, JsError, JsRuntimeAttributes};
+use crate::jsrt::{ChakraRt, JsContext, JsContextRef, JsError, JsRuntimeAttributes, JsrtContext};
 use crate::runtime::base::thread_context::{
     FfiThreadContext, ThreadContextFlags, ThreadContextScope,
 };
 use cxx::UniquePtr;
 pub use ffi::JsrtRuntime;
+use std::ffi::c_void;
 
 #[cxx::bridge]
 mod ffi {
@@ -43,16 +44,24 @@ impl JsRuntime {
         })
     }
 
+    /// Creates a script context for running scripts.
+    ///
+    /// Each script context has its own global object that is isolated from all other script
+    /// contexts.
     pub fn create_context(&self) -> Result<JsContext, JsError> {
-        let mut context = JsContextRef::default();
-        unsafe {
-            bridge::JsCreateContext(
-                self.inner_handle.as_ref().unwrap().as_mut_ptr(),
-                &raw mut context,
-            )
-            .as_result()?;
-        }
-        Ok(JsContext(context))
+        let mut context: *mut JsrtContext = std::ptr::null_mut();
+        ChakraRt::global_api_wrapper(|| {
+            let thread_context = self.thread_context.as_ref().unwrap();
+            let scope = ThreadContextScope::FfiNew(&thread_context);
+            if !scope.IsValid() {
+                return Err(JsError::JsErrorWrongThread);
+            }
+
+            let runtime = self.inner_handle.as_ref().unwrap().as_mut_ptr();
+            unsafe { context = JsrtContext::New(runtime) };
+            Ok(())
+        })?;
+        Ok(JsContext(JsContextRef(context as *mut c_void)))
     }
 }
 

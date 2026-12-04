@@ -37,6 +37,7 @@ mod ffi {
         #[Self = ThreadContextScope]
         fn FfiNew(thread_context: &FfiThreadContext) -> UniquePtr<ThreadContextScope>;
         fn Invalidate(self: Pin<&mut ThreadContextScope>);
+        fn IsValid(self: &ThreadContextScope) -> bool;
     }
 
     #[repr(i32)]

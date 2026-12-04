@@ -744,23 +744,6 @@ JsErrorCode JsAddRef(const JsRef &ref);
 JsErrorCode JsRelease(const JsRef &ref);
 
     /// <summary>
-    ///     Creates a script context for running scripts.
-    /// </summary>
-    /// <remarks>
-    ///     Each script context has its own global object that is isolated from all other script
-    ///     contexts.
-    /// </remarks>
-    /// <param name="runtime">The runtime the script context is being created in.</param>
-    /// <param name="newContext">The created script context.</param>
-    /// <returns>
-    ///     The code <c>JsNoError</c> if the operation succeeded, a failure code otherwise.
-    /// </returns>
-    JsErrorCode 
-        JsCreateContext(
-            _In_ JsrtRuntime *runtime,
-            _Out_ JsContextRef *newContext);
-
-    /// <summary>
     ///     Gets the current script context on the thread.
     /// </summary>
     /// <param name="currentContext">
