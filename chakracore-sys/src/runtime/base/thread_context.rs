@@ -1,12 +1,13 @@
+pub use ffi::{FfiThreadContext, ThreadContextFlags, ThreadContextScope};
 #[cxx::bridge]
-pub(crate) mod ffi {
+mod ffi {
     unsafe extern "C++" {
         include!("Base/FfiThreadContext.h");
         type FfiThreadContext;
         type AllocationPolicyManager =
-            crate::common::memory::allocation_policy_manager::ffi::AllocationPolicyManager;
+            crate::common::memory::allocation_policy_manager::AllocationPolicyManager;
         #[namespace = "Memory"]
-        type FfiRecycler = crate::common::memory::recycler::ffi::FfiRecycler;
+        type FfiRecycler = crate::common::memory::recycler::FfiRecycler;
         #[Self = FfiThreadContext]
         fn FfiNew(
             policyManager: UniquePtr<AllocationPolicyManager>,

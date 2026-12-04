@@ -1,13 +1,14 @@
-use crate::common::memory::allocation_policy_manager::ffi::AllocationPolicyManager;
+use crate::common::memory::allocation_policy_manager::AllocationPolicyManager;
 use crate::jsrt::ffi::bridge;
 use crate::jsrt::{ChakraRt, JsContext, JsContextRef, JsError, JsRuntimeAttributes};
-use crate::runtime::base::thread_context::ffi::{
+use crate::runtime::base::thread_context::{
     FfiThreadContext, ThreadContextFlags, ThreadContextScope,
 };
 use cxx::UniquePtr;
+pub use ffi::JsrtRuntime;
 
 #[cxx::bridge]
-pub mod ffi {
+mod ffi {
     unsafe extern "C++" {
         include!("JsrtRuntime.h");
         type JsrtRuntime;

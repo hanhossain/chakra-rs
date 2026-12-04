@@ -1,5 +1,7 @@
+pub use ffi::FfiRecycler;
+
 #[cxx::bridge]
-pub mod ffi {
+mod ffi {
     unsafe extern "C++" {
         include!("Memory/FfiRecycler.h");
         #[namespace = "Memory"]
