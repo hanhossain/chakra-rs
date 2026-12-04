@@ -8,6 +8,7 @@ fn main() {
         "src/config.rs",
         "src/helpers.rs",
         "src/jsrt/ffi.rs",
+        "src/jsrt/runtime.rs",
         "src/logger.rs",
         "src/pal.rs",
         "src/runtime/base/thread_context.rs",

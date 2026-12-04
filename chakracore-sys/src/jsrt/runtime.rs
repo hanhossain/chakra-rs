@@ -1,14 +1,25 @@
 use crate::common::memory::allocation_policy_manager::ffi::AllocationPolicyManager;
 use crate::jsrt::ffi::bridge;
-use crate::jsrt::{ChakraRt, JsContext, JsContextRef, JsError, JsRuntimeAttributes, JsrtRuntime};
+use crate::jsrt::{ChakraRt, JsContext, JsContextRef, JsError, JsRuntimeAttributes};
 use crate::runtime::base::thread_context::ffi::{
     FfiThreadContext, ThreadContextFlags, ThreadContextScope,
 };
 use cxx::UniquePtr;
 
+#[cxx::bridge]
+pub mod ffi {
+    unsafe extern "C++" {
+        include!("JsrtRuntime.h");
+        type JsrtRuntime;
+        type FfiThreadContext = super::FfiThreadContext;
+        #[Self = JsrtRuntime]
+        fn FfiNew(thread_context: &UniquePtr<FfiThreadContext>) -> UniquePtr<JsrtRuntime>;
+    }
+}
+
 pub struct JsRuntime {
     thread_context: Option<UniquePtr<FfiThreadContext>>,
-    inner_handle: Option<UniquePtr<JsrtRuntime>>,
+    inner_handle: Option<UniquePtr<ffi::JsrtRuntime>>,
 }
 
 impl JsRuntime {
@@ -24,7 +35,7 @@ impl JsRuntime {
         let thread_context =
             create_thread_context(attributes, policy_manager, enable_experimental_features)?;
 
-        let handle = JsrtRuntime::FfiNew(&thread_context);
+        let handle = ffi::JsrtRuntime::FfiNew(&thread_context);
         Ok(Self {
             thread_context: Some(thread_context),
             inner_handle: Some(handle),
