@@ -1,7 +1,7 @@
 use crate::jsrt::{JsContext, JsError, JsRefGuard, JsString};
 pub use bridge::{
     CVoid, JsErrorCode, JsModuleHostInfoKind, JsParseScriptAttributes, JsRuntimeAttributes,
-    JsValueType, JsrtRuntime,
+    JsValueType,
 };
 use std::ffi::c_void;
 use std::fmt::Formatter;
@@ -209,13 +209,8 @@ pub(super) mod bridge {
         type OptionalStr<'a> = crate::str_helper::OptionalStr<'a>;
     }
 
-    unsafe extern "C++" {
-        include!("JsrtRuntime.h");
-        type JsrtRuntime;
-        type FfiThreadContext = crate::runtime::base::thread_context::ffi::FfiThreadContext;
-
-        #[Self = JsrtRuntime]
-        fn FfiNew(thread_context: &UniquePtr<FfiThreadContext>) -> UniquePtr<JsrtRuntime>;
+    extern "C++" {
+        type JsrtRuntime = crate::jsrt::runtime::ffi::JsrtRuntime;
     }
 
     #[namespace = "chakracore::jsrt"]
