@@ -7,7 +7,7 @@
 namespace Memory {
 class Recycler;
 class FfiRecycler;
-}
+} // namespace Memory
 
 class AllocationPolicyManager;
 class ThreadContext;
@@ -15,8 +15,11 @@ class ThreadContext;
 class FfiThreadContext {
 public:
     FfiThreadContext(std::unique_ptr<AllocationPolicyManager> policyManager, bool enableExperimentalFeatures);
-    explicit FfiThreadContext(ThreadContext *threadContext);
     ~FfiThreadContext();
+    // TODO (hanhossain): delete copy ctor
+
+    static std::unique_ptr<FfiThreadContext> FfiNew(std::unique_ptr<AllocationPolicyManager> policyManager,
+                                                    bool enableExperimentalFeatures);
 
     void SetJSRTRuntime(bool isJsrtRuntime);
     void SetCurrentThreadId(uint32_t threadId);

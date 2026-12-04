@@ -6,9 +6,13 @@
 FfiThreadContext::FfiThreadContext(std::unique_ptr<AllocationPolicyManager> policyManager,
                                    bool enableExperimentalFeatures)
     : thread_context_(new ThreadContext(std::move(policyManager), enableExperimentalFeatures)) {}
-FfiThreadContext::FfiThreadContext(ThreadContext *threadContext) : thread_context_(threadContext) {}
-
 FfiThreadContext::~FfiThreadContext() { delete thread_context_; }
+
+std::unique_ptr<FfiThreadContext> FfiThreadContext::FfiNew(std::unique_ptr<AllocationPolicyManager> policyManager,
+                                                           bool enableExperimentalFeatures) {
+    return std::make_unique<FfiThreadContext>(std::move(policyManager), enableExperimentalFeatures);
+}
+
 void FfiThreadContext::SetJSRTRuntime(bool isJsrtRuntime) { thread_context_->SetJSRTRuntime(isJsrtRuntime); }
 void FfiThreadContext::SetCurrentThreadId(uint32_t threadId) { thread_context_->SetCurrentThreadId(threadId); }
 void FfiThreadContext::ResetCurrentThread() { thread_context_->SetCurrentThreadId(ThreadContext::NoThread); }

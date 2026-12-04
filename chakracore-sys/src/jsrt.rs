@@ -385,6 +385,25 @@ impl ChakraRt {
 
         Ok(Some(JsProxyProperties { target, handler }))
     }
+
+    #[tracing::instrument(skip(callback), err)]
+    fn global_api_wrapper<T, E>(callback: T) -> Result<(), JsError>
+    where
+        T: FnOnce() -> E,
+        E: Into<JsErrorCode>,
+    {
+        unsafe {
+            bridge::GlobalRustWrapper(
+                |context: *mut CVoid| {
+                    let func = std::mem::transmute::<*mut CVoid, *mut T>(context);
+                    let func = Box::from_raw(func);
+                    func().into()
+                },
+                Box::into_raw(Box::new(callback)) as _,
+            )
+            .as_result()
+        }
+    }
 }
 
 pub struct JsProxyProperties {
