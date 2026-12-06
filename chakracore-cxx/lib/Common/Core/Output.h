@@ -63,24 +63,6 @@ public:
     static size_t TraceWithPrefix(Js::Phase phase, const char16_t prefix[], const char16_t *form, ...);
     static size_t TraceWithFlush(Js::Phase phase, const char16_t *form, ...);
     static size_t TraceWithFlush(Js::Flag flag, const char16_t *form, ...);
-    template<class Fn>
-    static size_t
-    TraceWithCallback(Js::Phase phase, Fn callback, const char16_t *form, ...)
-    {
-        size_t retValue = 0;
-
-        if(Js::Configuration::Global.flags.Trace.IsEnabled(phase))
-        {
-            va_list argptr;
-            va_start(argptr, form);
-            retValue = Output::Print(u"%s:", Js::PhaseNames[static_cast<int>(phase)]);
-            retValue += Output::VPrint(form, argptr);
-            retValue += Output::Print(u"%s", callback());
-            va_end(argptr);
-        }
-
-        return retValue;
-    }
     static size_t Print(const char16_t *form, ...);
     static size_t Print(int column, const char16_t *form, ...);
     static size_t PrintBuffer(const char16_t * buffer, size_t size);
