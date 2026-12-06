@@ -4,6 +4,11 @@
 //-------------------------------------------------------------------------------------------------------
 
 #pragma once
+#include "Common/VTableValue.h"
+#include "Library/RuntimeCommon.h"
+#include "Memory/WriteBarrierFieldTypeTraits.h"
+
+#include <cstdint>
 
 class ScriptContextInfo
 {
@@ -46,11 +51,11 @@ public:
     virtual intptr_t GetVTableAddress(VTableValue vtableType) const = 0;
 
     virtual bool IsRecyclerVerifyEnabled() const = 0;
-    virtual uint GetRecyclerVerifyPad() const = 0;
+    virtual uint32_t GetRecyclerVerifyPad() const = 0;
 
     virtual bool IsClosed() const = 0;
 
-    virtual typename WriteBarrierFieldTypeTraits<Js::Var>::Type* GetModuleExportSlotArrayAddress(uint moduleIndex, uint slotIndex) = 0;
+    virtual typename Memory::WriteBarrierFieldTypeTraits<Js::Var>::Type* GetModuleExportSlotArrayAddress(uint32_t moduleIndex, uint32_t slotIndex) = 0;
 
     virtual intptr_t GetChakraLibAddr() const = 0;
 

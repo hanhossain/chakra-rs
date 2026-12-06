@@ -972,12 +972,7 @@ public:
     //  wellKnownType:  The well known type which we should register
     //  typeId:   The type id to match
     //  returns:  true if the typeid is the wellKnownType
-    template<WellKnownHostType wellKnownType>
-    bool IsWellKnownHostType(Js::TypeId typeId)
-    {
-        static_assert(wellKnownType <= WellKnownHostType_Last);
-        return wellKnownHostTypeIds[wellKnownType] == typeId;
-    }
+    bool IsWellKnownHostType(Js::TypeId typeId, WellKnownHostType wellKnownType) const;
 
     uint32_t GetNextPolymorphicCacheState();
 

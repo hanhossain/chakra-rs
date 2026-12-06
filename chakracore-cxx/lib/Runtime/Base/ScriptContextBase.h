@@ -9,6 +9,7 @@
 // if the size changed here.
 /////////////////////////////////////////////////////////
 #pragma once
+#include "rt/palrt.h"
 interface IActiveScriptDirect;
 
 namespace Js

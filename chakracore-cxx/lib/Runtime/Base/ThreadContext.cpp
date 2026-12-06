@@ -2040,6 +2040,10 @@ Js::TypeId ThreadContext::CreateTypeId()
 }
 Js::TypeId ThreadContext::GetNextTypeId() const { return nextTypeId; }
 
+bool ThreadContext::IsWellKnownHostType(Js::TypeId typeId, WellKnownHostType wellKnownType) const {
+    return wellKnownHostTypeIds[wellKnownType] == typeId;
+}
+
 Js::TempArenaAllocatorObject *
 ThreadContext::GetTemporaryAllocator(const char16_t* name)
 {

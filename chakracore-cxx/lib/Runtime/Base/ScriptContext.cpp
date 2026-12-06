@@ -679,6 +679,7 @@ namespace Js
     {
         return GetLibrary()->GetUndefined();
     }
+    bool ScriptContext::HasRecordedException() const { return threadContext->GetRecordedException() != nullptr; }
 
     SRCINFO *ScriptContext::AddHostSrcInfo(SRCINFO const *pSrcInfo)
     {
@@ -713,6 +714,9 @@ namespace Js
     }
 #endif
 
+    bool ScriptContext::IsRegistered() {
+        return next != nullptr || prev != nullptr || threadContext->GetScriptContextList() == this;
+    }
     void ScriptContext::RedeferFunctionBodies(ActiveFunctionSet *pActiveFuncs, uint inactiveThreshold)
     {
         Assert(!this->IsClosed());
@@ -1944,6 +1948,10 @@ namespace Js
         }
     }
 
+    bool ScriptContext::IsWellKnownHostType(Js::TypeId typeId, WellKnownHostType wellKnownType) const {
+        return threadContext->IsWellKnownHostType(typeId, wellKnownType);
+    }
+
     template <bool stackProbe, bool leaveForHost>
     bool ScriptContext::LeaveScriptStart(void * frameAddress)
     {
@@ -2047,6 +2055,11 @@ namespace Js
     bool ScriptContext::IsItemValidInSourceList(int index)
     {
         return (index < this->sourceList->Count()) && this->sourceList->IsItemValid(index);
+    }
+    void ScriptContext::EnforceEERHasCaller() { threadContext->GetScriptEntryExit()->hasCaller = true; }
+    void ScriptContext::AddSourceSize(size_t sourceSize) {
+        this->sourceSize += sourceSize;
+        this->threadContext->AddSourceSize(sourceSize);
     }
 
     void ScriptContext::RecordException(JavascriptExceptionObject * exceptionObject, bool propagateToDebugger)
@@ -2491,6 +2504,7 @@ namespace Js
         javascriptLibrary->BindReference(addr);
     }
 
+    Js::PropertyId ScriptContext::GetEmptyStringPropertyId() { return threadContext->GetEmptyStringPropertyId(); }
     void ScriptContext::FreeFunctionEntryPoint(Js::JavascriptMethod codeAddress, Js::JavascriptMethod thunkAddress)
     {
 #if ENABLE_NATIVE_CODEGEN
@@ -3231,6 +3245,7 @@ ScriptContext::GetJitFuncRangeCache()
             this->scriptContextPrivilegeLevel = ScriptContextPrivilegeLevel::Low;
         }
     }
+    bool ScriptContext::IsRunningScript() const { return this->threadContext->GetScriptEntryExit() != nullptr; }
 
     bool ScriptContext::IsIntlEnabled()
     {
@@ -3471,5 +3486,13 @@ ScriptContext::GetJitFuncRangeCache()
     }
 
 #endif
+
+#define FORWARD_THREAD_CONFIG(flag) bool ScriptConfiguration::flag() const { return threadConfig->flag(); }
+#define FLAG(threadFlag, globalFlag) FORWARD_THREAD_CONFIG(threadFlag)
+#define FLAG_RELEASE(threadFlag, globalFlag) FORWARD_THREAD_CONFIG(threadFlag)
+#include "Base/ThreadConfigFlagsList.h"
+#undef FLAG_RELEASE
+#undef FLAG
+#undef FORWARD_THREAD_CONFIG
 
 } // End namespace Js
