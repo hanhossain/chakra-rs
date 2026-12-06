@@ -9,11 +9,14 @@ use std::ops::Deref;
 
 #[repr(transparent)]
 #[derive(Default, Copy, Clone)]
-pub struct JsContextRef(pub(crate) *mut c_void);
+pub struct JsContextRef(*mut c_void);
 
 impl JsContextRef {
     pub fn is_null(&self) -> bool {
         self.0.is_null()
+    }
+    pub fn jsrt_context(&self) -> *mut JsrtContext {
+        self.0.cast()
     }
 }
 
@@ -221,7 +224,6 @@ pub(super) mod bridge {
             func: unsafe fn(context: *mut CVoid) -> JsErrorCode,
             context: *mut CVoid,
         ) -> JsErrorCode;
-        fn JsSetCurrentContext(context: JsContextRef) -> JsErrorCode;
         unsafe fn JsGetContextOfObject(
             object: JsValueRef,
             context: *mut JsContextRef,

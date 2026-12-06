@@ -221,7 +221,6 @@ Recycler::Recycler(AllocationPolicyManager * policyManager, IdleDecommitPageAllo
 #if DBG_DUMP
     forceTraceMark = false;
 #endif
-    isHeapEnumInProgress = false;
     isCollectionDisabled = false;
 #if DBG
     allowAllocationDuringRenentrance = false;
@@ -1591,7 +1590,6 @@ Recycler::TryExternalMarkNonInterior(void* candidate)
 void
 Recycler::TryMarkNonInterior(void* candidate, void* parentReference)
 {
-    Assert(!isHeapEnumInProgress);
     Assert(this->collectionState != CollectionStateParallelMark);
     markContext.Mark</*parallel */ false, /* interior */ false, /* doSpecialMark */ false>(candidate, parentReference);
 }
@@ -1599,7 +1597,6 @@ Recycler::TryMarkNonInterior(void* candidate, void* parentReference)
 void
 Recycler::TryMarkInterior(void* candidate, void* parentReference)
 {
-    Assert(!isHeapEnumInProgress);
     Assert(this->collectionState != CollectionStateParallelMark);
     markContext.Mark</*parallel */ false, /* interior */ true, /* doSpecialMark */ false>(candidate, parentReference);
 }
@@ -2312,7 +2309,7 @@ bool
 Recycler::FindHeapObjectWithClearedAllocators(void* candidate, RecyclerHeapObjectInfo& heapObject)
 {
     // Heap enum has some case where it allocates, so we can't assert
-    Assert(autoHeap.AllocatorsAreEmpty() || this->isHeapEnumInProgress);
+    Assert(autoHeap.AllocatorsAreEmpty());
     return FindHeapObject(candidate, FindHeapObjectFlags_ClearedAllocators, heapObject);
 }
 
@@ -2478,7 +2475,6 @@ void
 Recycler::SweepHeap(bool concurrent, RecyclerSweepManager& recyclerSweepManager)
 {
     Assert(!this->hasPendingDeleteGuestArena);
-    Assert(!this->isHeapEnumInProgress);
 
     Assert(!this->DoQueueTrackedObject());
     if (concurrent)
@@ -2521,7 +2517,6 @@ void
 Recycler::DisposeObjects()
 {
     Assert(this->allowDispose && this->hasDisposableObject && !this->inDispose);
-    Assert(!isHeapEnumInProgress);
     ASYNC_HOST_OPERATION_START(collectionWrapper);
 
     this->inDispose = true;
@@ -6024,18 +6019,6 @@ void Recycler::AutoSetupRecyclerForNonCollectingMark::DoCommonSetup()
     m_setupDone = true;
 }
 
-void Recycler::AutoSetupRecyclerForNonCollectingMark::SetupForHeapEnumeration()
-{
-    Assert(!m_recycler.isHeapEnumInProgress);
-    Assert(!m_recycler.allowAllocationDuringHeapEnum);
-    m_recycler.EnsureNotCollecting();
-    DoCommonSetup();
-    m_recycler.ResetMarks(ResetMarkFlags_HeapEnumeration);
-    m_recycler.SetCollectionState(CollectionStateNotCollecting);
-    m_recycler.isHeapEnumInProgress = true;
-    m_recycler.isCollectionDisabled = true;
-}
-
 Recycler::AutoSetupRecyclerForNonCollectingMark::~AutoSetupRecyclerForNonCollectingMark()
 {
     Assert(m_setupDone);
@@ -6044,7 +6027,6 @@ Recycler::AutoSetupRecyclerForNonCollectingMark::~AutoSetupRecyclerForNonCollect
     m_recycler.collectionStats = m_previousCollectionStats;
 #endif
     m_recycler.SetCollectionState(m_previousCollectionState);
-    m_recycler.isHeapEnumInProgress = false;
     m_recycler.isCollectionDisabled = false;
 }
 

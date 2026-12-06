@@ -6,7 +6,6 @@ use crate::runtime::base::thread_context::{
 };
 use cxx::UniquePtr;
 pub use ffi::JsrtRuntime;
-use std::ffi::c_void;
 
 #[cxx::bridge]
 mod ffi {
@@ -61,7 +60,7 @@ impl JsRuntime {
             unsafe { context = JsrtContext::New(runtime) };
             Ok(())
         })?;
-        Ok(JsContext(JsContextRef(context as *mut c_void)))
+        Ok(JsContext(JsContextRef::from(context)))
     }
 }
 

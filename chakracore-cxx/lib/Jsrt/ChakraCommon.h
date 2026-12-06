@@ -744,17 +744,6 @@ JsErrorCode JsAddRef(const JsRef &ref);
 JsErrorCode JsRelease(const JsRef &ref);
 
     /// <summary>
-    ///     Sets the current script context on the thread.
-    /// </summary>
-    /// <param name="context">The script context to make current.</param>
-    /// <returns>
-    ///     The code <c>JsNoError</c> if the operation succeeded, a failure code otherwise.
-    /// </returns>
-    JsErrorCode 
-        JsSetCurrentContext(
-            _In_opt_ JsContextRef context);
-
-    /// <summary>
     ///     Gets the script context that the object belongs to.
     /// </summary>
     /// <param name="object">The object to get the context from.</param>

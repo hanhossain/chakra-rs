@@ -56,9 +56,6 @@ Recycler::AllocWithAttributesInlined(size_t size)
     // We shouldn't be allocating memory when we are running GC in thread, including finalizers
     Assert(this->IsConcurrentState() || !this->CollectionInProgress() || this->IsAllocatableCallbackState());
 
-    // There are some cases where we allow allocation during heap enum that doesn't affect the enumeration
-    // Those should be really rare and not rely upon.
-    Assert(!isHeapEnumInProgress || allowAllocationDuringHeapEnum);
     size_t allocSize = size;
 #ifdef RECYCLER_MEMORY_VERIFY
     if (this->VerifyEnabled())
