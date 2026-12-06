@@ -29,6 +29,7 @@ class JavascriptStaticEnumerator;
 struct EnumeratorCache;
 struct PropertyDescriptor;
 struct IsInstInlineCache;
+class DynamicObject;
 
     // Cache property index and IsWritable info for UpdatePatch
     class PropertyValueInfo
@@ -294,9 +295,9 @@ struct IsInstInlineCache;
         BOOL GetItem(Var originalInstance, uint32_t index, Var* value, ScriptContext * requestContext);
         BOOL GetItemReference(Var originalInstance, uint32_t index, Var* value, ScriptContext * requestContext);
 
-        virtual PropertyId GetPropertyId(PropertyIndex index) { return Constants::NoProperty; }
-        virtual PropertyId GetPropertyId(BigPropertyIndex index) { return Constants::NoProperty; }
-        virtual PropertyIndex GetPropertyIndex(PropertyId propertyId) { return Constants::NoSlot; }
+        virtual PropertyId GetPropertyId(PropertyIndex index);
+        virtual PropertyId GetPropertyId(BigPropertyIndex index);
+        virtual PropertyIndex GetPropertyIndex(PropertyId propertyId);
         virtual int GetPropertyCount() { return 0; }
         virtual PropertyQueryFlags HasPropertyQuery(PropertyId propertyId, _Inout_opt_ PropertyValueInfo* info);
         virtual BOOL HasOwnProperty( PropertyId propertyId);
@@ -409,7 +410,7 @@ struct IsInstInlineCache;
         // to the base class', so we can't assert.
         void Finalize(bool isShutdown) override {}
         void Dispose(bool isShutdown) override {}
-        void Mark(Recycler *recycler) override { AssertMsg(false, "Mark called on object that isn't TrackableObject"); }
+        void Mark(Memory::Recycler *recycler) override { AssertMsg(false, "Mark called on object that isn't TrackableObject"); }
 
         static uint32_t GetOffsetOfType() { return offsetof(RecyclableObject, type); }
 
@@ -469,7 +470,7 @@ struct IsInstInlineCache;
     {
         return VarIsImpl<T>(obj);
     }
-    template <typename T> bool VarIsCorrectType(WriteBarrierPtr<T> obj)
+    template <typename T> bool VarIsCorrectType(Memory::WriteBarrierPtr<T> obj)
     {
         return VarIsImpl<T>(obj);
     }

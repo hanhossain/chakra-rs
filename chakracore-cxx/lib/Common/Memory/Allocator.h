@@ -8,6 +8,8 @@
 #include "Exceptions/Throw.h"
 #include "Exceptions/ExceptionCheck.h"
 #include "Core/Api.h"
+#include "Memory/AllocatorInfo.h"
+#include "Memory/TypeAllocatorFunc.h"
 
 // Disable the warning about no matching operator delete found, we don't need those for the Arena and Recycler
 #pragma warning(disable:4291)
@@ -127,30 +129,6 @@ namespace Memory
 #define AllocatorFree(alloc, freeFunc, obj, size) \
         (alloc->*freeFunc)(obj, size)
 
-// default type allocator implementation
-template <typename TAllocator, typename T>
-class TypeAllocatorFunc
-{
-public:
-    typedef char * (TAllocator::*AllocFuncType)(size_t);
-    typedef void(TAllocator::*FreeFuncType)(void*, size_t);
-
-    static AllocFuncType GetAllocFunc()
-    {
-        return &TAllocator::Alloc;
-    }
-
-    static AllocFuncType GetAllocZeroFunc()
-    {
-        return &TAllocator::AllocZero;
-    }
-
-    static FreeFuncType GetFreeFunc()
-    {
-        return &TAllocator::Free;
-    }
-};
-
 // List specific allocator info
 template <typename TAllocator, bool isLeaf>
 class ListTypeAllocatorFunc
@@ -168,16 +146,6 @@ public:
     {
         return &TAllocator::Free;
     }
-};
-
-// Default allocation policy
-template <typename TAllocator, typename TAllocType>
-struct AllocatorInfo
-{
-    typedef TAllocator AllocatorType;
-    typedef TAllocator TemplateAllocatorType;
-    typedef TypeAllocatorFunc<TAllocator, TAllocType> AllocatorFunc;    // allocate/free an array of given type
-    typedef TypeAllocatorFunc<TAllocator, TAllocType> InstAllocatorFunc;// allocate/free an object instance itself of given type
 };
 
 // Allocator doesn't change for by default for forcing non leaf

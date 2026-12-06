@@ -63,4 +63,7 @@ namespace Js
     {
         return JavascriptConversion::PropertyQueryFlagsToBoolean(GetItemReferenceQuery(originalInstance, index, value, requestContext));
     }
-};
+    inline PropertyId RecyclableObject::GetPropertyId(PropertyIndex index) { return Constants::NoProperty; }
+    inline PropertyId RecyclableObject::GetPropertyId(BigPropertyIndex index) { return Constants::NoProperty; }
+    inline PropertyIndex RecyclableObject::GetPropertyIndex(PropertyId propertyId) { return Constants::NoSlot; }
+    };

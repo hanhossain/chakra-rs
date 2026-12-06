@@ -1,8 +1,9 @@
 #pragma once
+#include "Memory/AllocatorInfo.h"
 #include "Memory/AndWriteBarrierPolicy.h"
 #include "Memory/AllocatorTypeWriteBarrierPolicy.h"
 #include "Memory/TypeWriteBarrierPolicy.h"
-#include "Memory/WRiteBarrierPolicy.h"
+#include "Memory/WriteBarrierPolicy.h"
 
 namespace Memory {
 class RecyclerNonLeafAllocator;
