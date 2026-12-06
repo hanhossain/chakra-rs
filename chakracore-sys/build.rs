@@ -14,6 +14,7 @@ fn main() {
         "src/pal.rs",
         "src/runtime/base/thread_context.rs",
         "src/runtime/platform_agnostic.rs",
+        "src/runtime/types/recyclable_object.rs",
         "src/str_helper.rs",
     ];
     let mut cxx_bridge = cxx_build::bridges(bridges);

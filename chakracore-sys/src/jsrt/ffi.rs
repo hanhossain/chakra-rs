@@ -76,9 +76,10 @@ impl JsValueRef {
             return Err(JsError::JsErrorArgumentNotObject);
         }
         let obj = bridge::VarTo_RecyclableObject(&self);
+        let script_context = obj.GetScriptContext();
         let mut context = JsContextRef::default();
         unsafe {
-            bridge::JsGetContextOfObject(obj, &raw mut context).as_result()?;
+            bridge::JsGetContextOfObject(script_context, &raw mut context).as_result()?;
         }
         Ok(JsContext(context))
     }
@@ -229,12 +230,14 @@ pub(super) mod bridge {
             context: *mut CVoid,
         ) -> JsErrorCode;
         unsafe fn JsGetContextOfObject(
-            object: &RecyclableObject,
+            script_context: *mut ScriptContext,
             context: *mut JsContextRef,
         ) -> JsErrorCode;
         fn VarIs_RecyclableObject(object: &JsValueRef) -> bool;
         #[namespace = "Js"]
-        type RecyclableObject;
+        type RecyclableObject = crate::runtime::types::recyclable_object::RecyclableObject;
+        #[namespace = "Js"]
+        type ScriptContext = crate::runtime::types::recyclable_object::ScriptContext;
         fn VarTo_RecyclableObject(object: &JsValueRef) -> &RecyclableObject;
         unsafe fn JsCreateString(content: &str, value: *mut JsValueRef) -> JsErrorCode;
         unsafe fn JsCreateObject(object: *mut JsValueRef) -> JsErrorCode;

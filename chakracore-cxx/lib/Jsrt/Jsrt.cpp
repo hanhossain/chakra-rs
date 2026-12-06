@@ -237,13 +237,13 @@ JsErrorCode chakracore::jsrt::JsRelease(_In_ JsRef ref, _Out_opt_ unsigned int *
 
 JsErrorCode chakracore::jsrt::JsRelease(const JsRef &ref) { return JsRelease(ref, nullptr); }
 
-JsErrorCode chakracore::jsrt::JsGetContextOfObject(_In_ const Js::RecyclableObject &object, _Out_ JsContextRef *context)
+JsErrorCode chakracore::jsrt::JsGetContextOfObject(_In_ Js::ScriptContext *scriptContext, _Out_ JsContextRef *context)
 {
     PARAM_NOT_NULL(context);
 
     BEGIN_JSRT_NO_EXCEPTION
     {
-        *context = (JsContextRef)object.GetScriptContext()->GetLibrary()->GetJsrtContext();
+        *context = (JsContextRef)scriptContext->GetLibrary()->GetJsrtContext();
     }
     END_JSRT_NO_EXCEPTION
 }

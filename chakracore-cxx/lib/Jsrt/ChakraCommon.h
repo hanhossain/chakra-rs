@@ -682,6 +682,7 @@ class JsrtRuntime;
 
 namespace Js {
 class RecyclableObject;
+class ScriptContext;
 }
 
 namespace chakracore::jsrt {
@@ -757,7 +758,7 @@ JsErrorCode JsRelease(const JsRef &ref);
     /// </returns>
     JsErrorCode 
         JsGetContextOfObject(
-            _In_ const Js::RecyclableObject &object,
+            _In_ Js::ScriptContext *scriptContext,
             _Out_ JsContextRef *context);
 
 bool VarIs_RecyclableObject(const JsValueRef &object);
