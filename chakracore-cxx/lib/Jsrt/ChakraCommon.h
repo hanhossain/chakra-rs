@@ -680,6 +680,10 @@ class JsrtRuntime;
     /// <param name="callbackState">The data argument to be passed to the callback.</param>
     using JsPromiseContinuationCallback = std::function<void(JsValueRef task, void *callbackState)>;
 
+namespace Js {
+class RecyclableObject;
+}
+
 namespace chakracore::jsrt {
     JsErrorCode GlobalRustWrapper(rust::Fn<JsErrorCode(void *)> callback, void *context);
 
@@ -753,8 +757,11 @@ JsErrorCode JsRelease(const JsRef &ref);
     /// </returns>
     JsErrorCode 
         JsGetContextOfObject(
-            _In_ JsValueRef object,
+            _In_ const Js::RecyclableObject &object,
             _Out_ JsContextRef *context);
+
+bool VarIs_RecyclableObject(const JsValueRef &object);
+const Js::RecyclableObject &VarTo_RecyclableObject(const JsValueRef &object);
 
     /// <summary>
     ///     Gets the internal data set on JsrtContext.

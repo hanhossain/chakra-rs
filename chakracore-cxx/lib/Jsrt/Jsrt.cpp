@@ -237,21 +237,21 @@ JsErrorCode chakracore::jsrt::JsRelease(_In_ JsRef ref, _Out_opt_ unsigned int *
 
 JsErrorCode chakracore::jsrt::JsRelease(const JsRef &ref) { return JsRelease(ref, nullptr); }
 
-JsErrorCode chakracore::jsrt::JsGetContextOfObject(_In_ JsValueRef object, _Out_ JsContextRef *context)
+JsErrorCode chakracore::jsrt::JsGetContextOfObject(_In_ const Js::RecyclableObject &object, _Out_ JsContextRef *context)
 {
-    VALIDATE_JSREF(object);
     PARAM_NOT_NULL(context);
 
     BEGIN_JSRT_NO_EXCEPTION
     {
-        if (!Js::VarIs<Js::RecyclableObject>(object))
-        {
-            RETURN_NO_EXCEPTION(JsErrorArgumentNotObject);
-        }
-        Js::RecyclableObject* obj = Js::VarTo<Js::RecyclableObject>(object);
-        *context = (JsContextRef)obj->GetScriptContext()->GetLibrary()->GetJsrtContext();
+        *context = (JsContextRef)object.GetScriptContext()->GetLibrary()->GetJsrtContext();
     }
     END_JSRT_NO_EXCEPTION
+}
+
+bool chakracore::jsrt::VarIs_RecyclableObject(const JsValueRef &object) { return Js::VarIs<Js::RecyclableObject>(object); }
+
+const Js::RecyclableObject &chakracore::jsrt::VarTo_RecyclableObject(const JsValueRef &object) {
+    return *Js::VarTo<Js::RecyclableObject>(object);
 }
 
 JsErrorCode chakracore::jsrt::JsGetContextData(_In_ JsContextRef context, _Out_ void **data)
