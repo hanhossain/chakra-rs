@@ -42,6 +42,7 @@ namespace UnifiedRegex
 //========================
 
 #include "Library/RuntimeCommon.h"
+#include "Language/SimdUtils.h"
 
 #include <intsafe.h>
 
@@ -365,6 +366,7 @@ enum tagDEBUG_EVENT_INFO_TYPE
 #include "ByteCode/OpCodeUtil.h"
 #include "Language/Arguments.h"
 
+#include "DataStructures/StringBuilder.h"
 #include "Types/RecyclableObject.h"
 #include "Base/ExpirableObject.h"
 #include "Types/Type.h"

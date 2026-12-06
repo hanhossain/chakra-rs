@@ -119,9 +119,9 @@ namespace Js
         //  - scriptdirect.idl
         //  - LowererMDArch::LoadInputParamCount
         //
-        typename WriteBarrierFieldTypeTraits<unsigned>::Type  Count : 24;
-        typename WriteBarrierFieldTypeTraits<CallFlags>::Type Flags : 8;
-        typename WriteBarrierFieldTypeTraits<unsigned>::Type unused : 32;
+        unsigned  Count : 24;
+        CallFlags Flags : 8;
+        unsigned unused : 32;
 
 #if DBG
         bool operator==(CallInfo other) const

@@ -4,12 +4,19 @@
 //-------------------------------------------------------------------------------------------------------
 #pragma once
 
+#include "Common/Common.h"
+#include "Interface/EnumHelp.h"
+
 // Runtime.h has both definitions and #include other runtime files.
 // Definitions here are extracted definitions (not #include's) from Runtime.h that core Runtime .h's can be used without #including full Runtime.h
 
 const extern int TotalNumberOfBuiltInProperties;
 
 #define PolymorphicInlineCacheShift 6 // On 64 bit architectures, the least 6 significant bits of a DynamicTypePointer is 0
+
+namespace Memory {
+template <typename T> class WriteBarrierPtr;
+}
 
 namespace Js
 {
@@ -141,7 +148,7 @@ namespace Js
     END_ENUM_BYTE()
 
     typedef void * Var;
-    typedef WriteBarrierPtr<void> WriteBarrierVar;
+    typedef Memory::WriteBarrierPtr<void> WriteBarrierVar;
 
     typedef Var(*JavascriptMethod)(RecyclableObject*, CallInfo, ...);
     typedef Var(*ExternalMethod)(RecyclableObject*, CallInfo, Var*);
@@ -241,6 +248,3 @@ namespace JSON
 
 #define JS_DIAG_VALUE_JavascriptRegExpConstructor   u"{...}"
 #define JS_DIAG_TYPE_JavascriptRegExpConstructor    u"Object, (RegExp constructor)"
-
-#include "Language/SimdUtils.h"
-

@@ -3,9 +3,32 @@
 // Licensed under the MIT license. See LICENSE.txt file in the project root for full license information.
 //-------------------------------------------------------------------------------------------------------
 #pragma once
-#include "DataStructures/StringBuilder.h"
+
+#include "Library/RuntimeCommon.h"
+#include "Core/FinalizableObject.h"
+#include "Common/vtinfo.h"
+#include "Types/EnumeratorFlags.h"
+#include "Types/TypeId.h"
+#include "Language/Arguments.h"
+
+namespace Memory {
+class ArenaAllocator;
+}
 
 namespace Js {
+template <typename TAllocator> class StringBuilder;
+struct InlineCache;
+class PolymorphicInlineCache;
+class FunctionBody;
+class PropertyRecordUsageCache;
+class DynamicType;
+class ScriptContext;
+class Type;
+class JavascriptLibrary;
+class JavascriptStaticEnumerator;
+struct EnumeratorCache;
+struct PropertyDescriptor;
+struct IsInstInlineCache;
 
     // Cache property index and IsWritable info for UpdatePatch
     class PropertyValueInfo
@@ -48,19 +71,13 @@ namespace Js {
         BOOL IsInfoFlagSet(CacheInfoFlag checkFlag) const { return (cacheInfoFlag & checkFlag) == checkFlag; }
 
     public:
-        PropertyValueInfo()
-            : m_instance(NULL), m_propertyIndex(Constants::NoSlot), m_attributes(PropertyNone), flags(InlineCacheNoFlags),
-            cacheInfoFlag(CacheInfoFlag::defaultInfoFlags), inlineCache(nullptr), polymorphicInlineCache(nullptr),
-            prop(nullptr), propertyRecordUsageCache(nullptr), functionBody(nullptr),
-            inlineCacheIndex(Constants::NoInlineCacheIndex), allowResizingPolymorphicInlineCache(true)
-        {
-        }
+        PropertyValueInfo();
 
-        RecyclableObject* GetInstance() const       { return m_instance; }
+        RecyclableObject * GetInstance() const       { return m_instance; }
         PropertyIndex GetPropertyIndex() const      { return m_propertyIndex; }
         bool IsWritable() const                     { return (m_attributes & PropertyWritable) != 0; }
         bool IsEnumerable() const                   { return (m_attributes & PropertyEnumerable) != 0; }
-        bool IsNoCache() const                      { return m_instance && m_propertyIndex == Constants::NoSlot; }
+        bool IsNoCache() const;
         void AddFlags(InlineCacheFlags newFlag)     { flags = (InlineCacheFlags)(flags | newFlag); }
         InlineCacheFlags GetFlags() const           { return flags; }
         PropertyAttributes GetAttributes() const    { return m_attributes; }
@@ -131,10 +148,7 @@ namespace Js {
         }
 
         // Set to indicate the instance can't cache property index / IsWritable
-        static void SetNoCache(PropertyValueInfo* info, RecyclableObject* instance)
-        {
-            Set(info, instance, Constants::NoSlot, PropertyNone, InlineCacheNoFlags);
-        }
+        static void SetNoCache(PropertyValueInfo* info, RecyclableObject* instance);
 
         static void DisablePrototypeCache(PropertyValueInfo* info, RecyclableObject* instance)
         {
@@ -241,7 +255,7 @@ namespace Js {
         RecyclableObject(DynamicType * type, ScriptContext * scriptContext);
 #endif
     protected:
-        typename WriteBarrierFieldTypeTraits<Type *>::Type type;
+        Type * type;
         DEFINE_VTABLE_CTOR_NOBASE(RecyclableObject);
 
         virtual RecyclableObject* GetPrototypeSpecial();
@@ -253,7 +267,7 @@ namespace Js {
         RecyclableObject* GetPrototype() const;
         JavascriptMethod GetEntryPoint() const;
         JavascriptLibrary* GetLibrary() const;
-        Recycler* GetRecycler() const;
+        Memory::Recycler* GetRecycler() const;
         void SetIsPrototype();
 
         // Is this object known to have only writable data properties
@@ -371,8 +385,8 @@ namespace Js {
         virtual Var GetNamespaceParent(Js::Var aChild) { return nullptr; }
         virtual int32_t QueryObjectInterface(REFIID riid, void **ppvObj);
 
-        virtual BOOL GetDiagValueString(StringBuilder<ArenaAllocator>* stringBuilder, ScriptContext* requestContext);
-        virtual BOOL GetDiagTypeString(StringBuilder<ArenaAllocator>* stringBuilder, ScriptContext* requestContext);
+        virtual BOOL GetDiagValueString(StringBuilder<Memory::ArenaAllocator>* stringBuilder, ScriptContext* requestContext);
+        virtual BOOL GetDiagTypeString(StringBuilder<Memory::ArenaAllocator>* stringBuilder, ScriptContext* requestContext);
         virtual RecyclableObject* ToObject(ScriptContext * requestContext);
         virtual Var GetTypeOfString(ScriptContext* requestContext);
 

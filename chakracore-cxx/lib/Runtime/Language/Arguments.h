@@ -6,6 +6,7 @@
 #pragma once
 
 #include "Base/JsReentLock.h"
+#include "Base/CallInfo.h"
 
 // To extract variadic args array after known args list:
 //      argx, callInfo, ...

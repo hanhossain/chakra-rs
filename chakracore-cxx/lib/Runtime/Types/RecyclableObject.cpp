@@ -8,7 +8,15 @@ DEFINE_VALIDATE_HAS_VTABLE_CTOR(Js::RecyclableObject);
 
 namespace Js
 {
-    void PropertyValueInfo::SetCacheInfo(PropertyValueInfo* info, InlineCache *const inlineCache)
+PropertyValueInfo::PropertyValueInfo()
+    : m_instance(NULL), m_propertyIndex(Constants::NoSlot), m_attributes(PropertyNone), flags(InlineCacheNoFlags),
+      cacheInfoFlag(CacheInfoFlag::defaultInfoFlags), inlineCache(nullptr), polymorphicInlineCache(nullptr),
+      prop(nullptr), propertyRecordUsageCache(nullptr), functionBody(nullptr),
+      inlineCacheIndex(Constants::NoInlineCacheIndex), allowResizingPolymorphicInlineCache(true) {}
+
+bool PropertyValueInfo::IsNoCache() const { return m_instance && m_propertyIndex == Constants::NoSlot; }
+
+void PropertyValueInfo::SetCacheInfo(PropertyValueInfo* info, InlineCache *const inlineCache)
     {
         Assert(info);
         Assert(inlineCache);
@@ -106,6 +114,10 @@ namespace Js
             info->inlineCacheIndex = Constants::NoInlineCacheIndex;
             info->allowResizingPolymorphicInlineCache = true;
         }
+    }
+
+    void PropertyValueInfo::SetNoCache(PropertyValueInfo *info, RecyclableObject *instance) {
+        Set(info, instance, Constants::NoSlot, PropertyNone, InlineCacheNoFlags);
     }
 
 #if DBG
