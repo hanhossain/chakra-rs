@@ -1,11 +1,15 @@
 use crate::jsrt::ffi::bridge;
-use crate::jsrt::{ChakraRt, JsContextRef, JsError};
-pub use ffi::JsrtContext;
+use crate::jsrt::{ChakraRt, JsError, JsRef};
+pub(crate) use ffi::JsrtContext;
 
 #[cxx::bridge]
 mod ffi {
     unsafe extern "C++" {
         include!("JsrtContext.h");
+        /// Each script context contains its own global object, distinct from the global object in other
+        /// script contexts.
+        ///
+        /// A script context is managed by the Chakra garbage collector.
         type JsrtContext;
         type JsrtRuntime = crate::jsrt::runtime::JsrtRuntime;
         #[Self = JsrtContext]
@@ -17,13 +21,27 @@ mod ffi {
     }
 }
 
-pub struct JsContext(pub(super) JsContextRef);
+impl From<*mut JsrtContext> for JsRef {
+    fn from(value: *mut JsrtContext) -> Self {
+        JsRef(value.cast())
+    }
+}
+
+/// A reference to a script context.
+///
+/// Each script context contains its own global object, distinct from the global object in other
+/// script contexts.
+///
+/// Many Chakra hosting APIs require an 'active' script context, which can be set using
+/// `JsSetCurrentContext`. Chakra hosting APIs that require a current context to be set will note
+/// that explicitly in their documentation.
+pub struct JsContext(pub(super) *mut JsrtContext);
 
 impl JsContext {
     /// Sets the current script context on the thread.
     pub fn set_current(self) -> Result<JsContextGuard, JsError> {
         let previous = JsrtContext::GetCurrent();
-        set_current_context(self.0.jsrt_context())?;
+        set_current_context(self.0)?;
         Ok(JsContextGuard { previous })
     }
 }

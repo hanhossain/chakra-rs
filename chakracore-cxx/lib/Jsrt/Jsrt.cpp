@@ -237,13 +237,13 @@ JsErrorCode chakracore::jsrt::JsRelease(_In_ JsRef ref, _Out_opt_ unsigned int *
 
 JsErrorCode chakracore::jsrt::JsRelease(const JsRef &ref) { return JsRelease(ref, nullptr); }
 
-JsErrorCode chakracore::jsrt::JsGetContextOfObject(_In_ Js::ScriptContext *scriptContext, _Out_ JsContextRef *context)
+JsErrorCode chakracore::jsrt::JsGetContextOfObject(_In_ Js::ScriptContext *scriptContext, _Out_ JsrtContext **context)
 {
     PARAM_NOT_NULL(context);
 
     BEGIN_JSRT_NO_EXCEPTION
     {
-        *context = (JsContextRef)scriptContext->GetLibrary()->GetJsrtContext();
+        *context = (JsrtContext *)scriptContext->GetLibrary()->GetJsrtContext();
     }
     END_JSRT_NO_EXCEPTION
 }
@@ -252,39 +252,6 @@ bool chakracore::jsrt::VarIs_RecyclableObject(const JsValueRef &object) { return
 
 const Js::RecyclableObject &chakracore::jsrt::VarTo_RecyclableObject(const JsValueRef &object) {
     return *Js::VarTo<Js::RecyclableObject>(object);
-}
-
-JsErrorCode chakracore::jsrt::JsGetContextData(_In_ JsContextRef context, _Out_ void **data)
-{
-    VALIDATE_JSREF(context);
-    PARAM_NOT_NULL(data);
-
-    BEGIN_JSRT_NO_EXCEPTION
-    {
-        if (!JsrtContext::Is(context))
-        {
-            RETURN_NO_EXCEPTION(JsErrorInvalidArgument);
-        }
-
-        *data = static_cast<JsrtContext *>(context)->GetExternalData();
-    }
-    END_JSRT_NO_EXCEPTION
-}
-
-JsErrorCode chakracore::jsrt::JsSetContextData(_In_ JsContextRef context, _In_ void *data)
-{
-    VALIDATE_JSREF(context);
-
-    BEGIN_JSRT_NO_EXCEPTION
-    {
-        if (!JsrtContext::Is(context))
-        {
-            RETURN_NO_EXCEPTION(JsErrorInvalidArgument);
-        }
-
-        static_cast<JsrtContext *>(context)->SetExternalData(data);
-    }
-    END_JSRT_NO_EXCEPTION
 }
 
 void HandleScriptCompileError(Js::ScriptContext * scriptContext, CompileScriptException * se, const char16_t * sourceUrl)

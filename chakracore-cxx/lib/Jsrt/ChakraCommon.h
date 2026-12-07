@@ -309,22 +309,6 @@ class JsrtRuntime;
 #endif
 
     /// <summary>
-    ///     A reference to a script context.
-    /// </summary>
-    /// <remarks>
-    ///     <para>
-    ///     Each script context contains its own global object, distinct from the global object in
-    ///     other script contexts.
-    ///     </para>
-    ///     <para>
-    ///     Many Chakra hosting APIs require an "active" script context, which can be set using
-    ///     <c>JsSetCurrentContext</c>. Chakra hosting APIs that require a current context to be set
-    ///     will note that explicitly in their documentation.
-    ///     </para>
-    /// </remarks>
-    typedef JsRef JsContextRef;
-
-    /// <summary>
     ///     A reference to a JavaScript value.
     /// </summary>
     /// <remarks>
@@ -680,10 +664,13 @@ class JsrtRuntime;
     /// <param name="callbackState">The data argument to be passed to the callback.</param>
     using JsPromiseContinuationCallback = std::function<void(JsValueRef task, void *callbackState)>;
 
+// forward declarations
 namespace Js {
 class RecyclableObject;
 class ScriptContext;
 }
+
+class JsrtContext;
 
 namespace chakracore::jsrt {
     JsErrorCode GlobalRustWrapper(rust::Fn<JsErrorCode(void *)> callback, void *context);
@@ -759,36 +746,10 @@ JsErrorCode JsRelease(const JsRef &ref);
     JsErrorCode 
         JsGetContextOfObject(
             _In_ Js::ScriptContext *scriptContext,
-            _Out_ JsContextRef *context);
+            _Out_ JsrtContext **context);
 
 bool VarIs_RecyclableObject(const JsValueRef &object);
 const Js::RecyclableObject &VarTo_RecyclableObject(const JsValueRef &object);
-
-    /// <summary>
-    ///     Gets the internal data set on JsrtContext.
-    /// </summary>
-    /// <param name="context">The context to get the data from.</param>
-    /// <param name="data">The pointer to the data where data will be returned.</param>
-    /// <returns>
-    ///     The code <c>JsNoError</c> if the operation succeeded, a failure code otherwise.
-    /// </returns>
-    JsErrorCode 
-        JsGetContextData(
-            _In_ JsContextRef context,
-            _Out_ void **data);
-
-    /// <summary>
-    ///     Sets the internal data of JsrtContext.
-    /// </summary>
-    /// <param name="context">The context to set the data to.</param>
-    /// <param name="data">The pointer to the data to be set.</param>
-    /// <returns>
-    ///     The code <c>JsNoError</c> if the operation succeeded, a failure code otherwise.
-    /// </returns>
-    JsErrorCode 
-        JsSetContextData(
-            _In_ JsContextRef context,
-            _In_ void *data);
 
     /// <summary>
     ///     Gets the symbol associated with the property ID.

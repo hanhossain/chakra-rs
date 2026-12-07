@@ -1,6 +1,6 @@
 use crate::common::memory::allocation_policy_manager::AllocationPolicyManager;
 use crate::jsrt::ffi::bridge;
-use crate::jsrt::{ChakraRt, JsContext, JsContextRef, JsError, JsRuntimeAttributes, JsrtContext};
+use crate::jsrt::{ChakraRt, JsContext, JsError, JsRuntimeAttributes, JsrtContext};
 use crate::runtime::base::thread_context::{
     FfiThreadContext, ThreadContextFlags, ThreadContextScope,
 };
@@ -60,7 +60,7 @@ impl JsRuntime {
             unsafe { context = JsrtContext::New(runtime) };
             Ok(())
         })?;
-        Ok(JsContext(JsContextRef::from(context)))
+        Ok(JsContext(context))
     }
 }
 
