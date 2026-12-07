@@ -97,7 +97,6 @@ namespace Js
         DispatchProfileInvoke(nullptr),
         m_pBuiltinFunctionIdMap(nullptr),
         hostScriptContext(nullptr),
-        scriptEngineHaltCallback(nullptr),
 #if DYNAMIC_INTERPRETER_THUNK
         interpreterThunkEmitter(nullptr),
 #endif
@@ -509,8 +508,6 @@ namespace Js
         }
 
         builtInLibraryFunctions = nullptr;
-
-        pActiveScriptDirect = nullptr;
 
         isWeakReferenceDictionaryListCleared = true;
         this->weakReferenceDictionaryList.Clear(this->GeneralAllocator());
@@ -1071,17 +1068,6 @@ namespace Js
 #endif
     }
 
-    //
-    // Enables chakradiag to get the HaltCallBack pointer that is implemented by
-    // the ScriptEngine.
-    //
-    void ScriptContext::SetScriptEngineHaltCallback(HaltCallback* scriptEngine)
-    {
-        Assert(this->scriptEngineHaltCallback == NULL);
-        Assert(scriptEngine != NULL);
-        this->scriptEngineHaltCallback = scriptEngine;
-    }
-
     void ScriptContext::ClearHostScriptContext()
     {
         if (this->hostScriptContext != nullptr)
@@ -1091,24 +1077,6 @@ namespace Js
             this->ensureParentInfo = false;
 #endif
         }
-    }
-
-    IActiveScriptProfilerHeapEnum* ScriptContext::GetHeapEnum()
-    {
-        Assert(this->GetThreadContext());
-        return this->GetThreadContext()->GetHeapEnum();
-    }
-
-    void ScriptContext::SetHeapEnum(IActiveScriptProfilerHeapEnum* newHeapEnum)
-    {
-        Assert(this->GetThreadContext());
-        this->GetThreadContext()->SetHeapEnum(newHeapEnum);
-    }
-
-    void ScriptContext::ClearHeapEnum()
-    {
-        Assert(this->GetThreadContext());
-        this->GetThreadContext()->ClearHeapEnum();
     }
 
     BOOL ScriptContext::VerifyAlive(BOOL isJSFunction, ScriptContext* requestScriptContext)

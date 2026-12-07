@@ -189,7 +189,6 @@ ThreadContext::ThreadContext(AllocationPolicyManager * allocationPolicyManager, 
     hasThrownPendingException(false),
     hasBailedOutBitPtr(nullptr),
     noScriptScope(false),
-    heapEnum(nullptr),
     threadContextFlags(ThreadContextFlagNoFlag),
     JsUtil::DoublyLinkedListElement<ThreadContext>(),
     allocationPolicyManager(allocationPolicyManager),
@@ -402,19 +401,6 @@ ThreadContext::GetCRTBaseAddressDifference() const
 }
 
 void *ThreadContext::GetAddressOfStackLimitForCurrentThread() const { return &this->stackLimitForCurrentThread; }
-IActiveScriptProfilerHeapEnum *ThreadContext::GetHeapEnum() { return heapEnum; }
-
-void ThreadContext::SetHeapEnum(IActiveScriptProfilerHeapEnum* newHeapEnum)
-{
-    Assert((newHeapEnum != nullptr && heapEnum == nullptr) || (newHeapEnum == nullptr && heapEnum != nullptr));
-    heapEnum = newHeapEnum;
-}
-
-void ThreadContext::ClearHeapEnum()
-{
-    Assert(heapEnum != nullptr);
-    heapEnum = nullptr;
-}
 
 void ThreadContext::GlobalInitialize()
 {
@@ -525,12 +511,6 @@ ThreadContext::~ThreadContext()
 
     this->registeredInlineCacheCount = 0;
     this->unregisteredInlineCacheCount = 0;
-
-    AssertMsg(this->GetHeapEnum() == nullptr, "Heap enumeration should have been cleared/closed by the ScriptSite.");
-    if (this->GetHeapEnum() != nullptr)
-    {
-        this->ClearHeapEnum();
-    }
 
     if (Js::Configuration::Global.flags.IsEnabled(Js::BailOutByteCodeFlag)
         && Js::Configuration::Global.flags.BailOutByteCode.Empty())

@@ -20,20 +20,15 @@
 using namespace PlatformAgnostic;
 
 class NativeCodeGenerator;
+#if ENABLE_NATIVE_CODEGEN
 class BackgroundParser;
+#endif
 class BGParseManager;
-struct IActiveScriptDirect;
 class ThreadConfiguration;
-struct IActiveScriptProfilerHeapEnum;
 
 namespace Js
 {
     class ScriptContext;
-    class ScriptEditQuery;
-    class StringProfiler;
-    class DebugContext;
-    struct HaltCallback;
-    struct DebuggerOptionsCallback;
     class ModuleRecordBase;
     class SimpleDataCacheWrapper;
 }
@@ -642,7 +637,6 @@ public:
 
 private:
         HostScriptContext * hostScriptContext;
-        HaltCallback* scriptEngineHaltCallback;
         EventHandler scriptStartEventHandler;
         EventHandler scriptEndEventHandler;
 
@@ -1030,12 +1024,7 @@ private:
 
         HostScriptContext * GetHostScriptContext() const { return hostScriptContext; }
         void SetHostScriptContext(HostScriptContext *  hostScriptContext);
-        void SetScriptEngineHaltCallback(HaltCallback* scriptEngine);
         void ClearHostScriptContext();
-
-        IActiveScriptProfilerHeapEnum* GetHeapEnum();
-        void SetHeapEnum(IActiveScriptProfilerHeapEnum* newHeapEnum);
-        void ClearHeapEnum();
 
         void SetScriptStartEventHandler(EventHandler eventHandler);
         void SetScriptEndEventHandler(EventHandler eventHandler);

@@ -23,7 +23,6 @@ struct IAuthorFileContext;
 class HostScriptContext;
 class ScriptSite;
 class ThreadServiceWrapper;
-struct IActiveScriptProfilerHeapEnum;
 class StackProber;
 
 enum DisableImplicitFlags : uint8_t
@@ -631,10 +630,6 @@ public:
 
     void * GetAddressOfStackLimitForCurrentThread() const;
 
-    IActiveScriptProfilerHeapEnum * GetHeapEnum();
-    void SetHeapEnum(IActiveScriptProfilerHeapEnum* newHeapEnum);
-    void ClearHeapEnum();
-
     Js::PropertyRecord const *GetPropertyRecord(Js::PropertyId propertyId);
 
     bool IsNumericProperty(Js::PropertyId propertyId) override;
@@ -662,9 +657,6 @@ private:
     StackProber * GetStackProber() const;
     size_t GetStackLimitForCurrentThread() const;
     void SetStackLimitForCurrentThread(size_t limit);
-
-    // The current heap enumeration object being used during enumeration.
-    IActiveScriptProfilerHeapEnum* heapEnum;
 
 public:
     typedef JsUtil::BaseHashSet<const Js::PropertyRecord *, HeapAllocator, PowerOf2SizePolicy, const Js::PropertyRecord *,
