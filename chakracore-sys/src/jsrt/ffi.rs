@@ -1,4 +1,5 @@
 use crate::jsrt::{JsContext, JsError, JsRefGuard, JsString};
+use crate::runtime::base::script_context::FfiScriptContext;
 pub use bridge::{
     CVoid, JsErrorCode, JsModuleHostInfoKind, JsParseScriptAttributes, JsRuntimeAttributes,
     JsValueType,
@@ -47,17 +48,18 @@ impl JsValueRef {
         Ok(value_type)
     }
 
+    /// Gets the script context that the object belongs to.
     pub fn get_context(&self) -> Result<JsContext, JsError> {
         if !bridge::VarIs_RecyclableObject(&self) {
             return Err(JsError::JsErrorArgumentNotObject);
         }
         let obj = bridge::VarTo_RecyclableObject(&self);
         let script_context = obj.GetScriptContext();
-        let mut context = std::ptr::null_mut();
         unsafe {
-            bridge::JsGetContextOfObject(script_context, &raw mut context).as_result()?;
+            let script_context = FfiScriptContext::FfiNew(script_context);
+            let jsrt_context = script_context.GetJsrtContext();
+            Ok(JsContext(jsrt_context))
         }
-        Ok(JsContext(context))
     }
 }
 
@@ -215,15 +217,9 @@ pub(super) mod bridge {
             func: unsafe fn(context: *mut CVoid) -> JsErrorCode,
             context: *mut CVoid,
         ) -> JsErrorCode;
-        unsafe fn JsGetContextOfObject(
-            script_context: *mut ScriptContext,
-            context: *mut *mut JsrtContext,
-        ) -> JsErrorCode;
         fn VarIs_RecyclableObject(object: &JsValueRef) -> bool;
         #[namespace = "Js"]
         type RecyclableObject = crate::runtime::types::recyclable_object::RecyclableObject;
-        #[namespace = "Js"]
-        type ScriptContext = crate::runtime::types::recyclable_object::ScriptContext;
         fn VarTo_RecyclableObject(object: &JsValueRef) -> &RecyclableObject;
         unsafe fn JsCreateString(content: &str, value: *mut JsValueRef) -> JsErrorCode;
         unsafe fn JsCreateObject(object: *mut JsValueRef) -> JsErrorCode;

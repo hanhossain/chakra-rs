@@ -14,6 +14,7 @@ add_library (Chakra.Runtime.Base OBJECT
     PerfHint.cpp
     PropertyRecord.cpp
     ScriptContext.cpp
+    FfiScriptContext.cpp
     ScriptContextOptimizationOverrideInfo.cpp
     ScriptContextProfiler.cpp
     ScriptMemoryDumper.cpp

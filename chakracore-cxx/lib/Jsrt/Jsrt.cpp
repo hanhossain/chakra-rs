@@ -237,17 +237,6 @@ JsErrorCode chakracore::jsrt::JsRelease(_In_ JsRef ref, _Out_opt_ unsigned int *
 
 JsErrorCode chakracore::jsrt::JsRelease(const JsRef &ref) { return JsRelease(ref, nullptr); }
 
-JsErrorCode chakracore::jsrt::JsGetContextOfObject(_In_ Js::ScriptContext *scriptContext, _Out_ JsrtContext **context)
-{
-    PARAM_NOT_NULL(context);
-
-    BEGIN_JSRT_NO_EXCEPTION
-    {
-        *context = (JsrtContext *)scriptContext->GetLibrary()->GetJsrtContext();
-    }
-    END_JSRT_NO_EXCEPTION
-}
-
 bool chakracore::jsrt::VarIs_RecyclableObject(const JsValueRef &object) { return Js::VarIs<Js::RecyclableObject>(object); }
 
 const Js::RecyclableObject &chakracore::jsrt::VarTo_RecyclableObject(const JsValueRef &object) {
