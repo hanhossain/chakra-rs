@@ -9,6 +9,8 @@
 #include "DataStructures/SList.h"
 #include "Memory/HeapAllocator.h"
 
+#include <unordered_set>
+
 namespace Js
 {
     ///----------------------------------------------------------------------------
@@ -926,12 +928,12 @@ namespace Js
     class NumberSet
     {
     public:
-        NumberSet();
+        NumberSet() = default;
         void Add(uint32_t x);
-        bool Contains(uint32_t x);
-        bool Empty() const { return set.Count() == 0; }
+        bool Contains(uint32_t x) const;
+        bool Empty() const;
     private:
-        JsUtil::BaseHashSet<uint32_t, NoCheckHeapAllocator, PrimeSizePolicy> set;
+        std::unordered_set<uint32_t> set_;
     };
 
     class NumberPair
