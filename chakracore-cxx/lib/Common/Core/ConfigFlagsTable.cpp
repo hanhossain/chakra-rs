@@ -31,17 +31,13 @@ namespace Js
     bool NumberPairSet::Contains(uint32_t x, uint32_t y) const { return set_.contains(std::make_pair(x, y)); }
     bool NumberPairSet::Empty() const { return set_.empty(); }
 
-    NumberTrioSet::NumberTrioSet() : set(&NoCheckHeapAllocator::Instance) {}
-
-    void NumberTrioSet::Add(uint32_t x, uint32_t y, uint32_t z)
-    {
-        set.Item(NumberTrio(x, y, z));
+    void NumberTrioSet::Add(uint32_t x, uint32_t y, uint32_t z) {
+        set_.emplace(x, y, z);
     }
-
-    bool NumberTrioSet::Contains(uint32_t x, uint32_t y, uint32_t z)
-    {
-        return set.Contains(NumberTrio(x, y, z));
+    bool NumberTrioSet::Contains(uint32_t x, uint32_t y, uint32_t z) const {
+        return set_.contains(std::make_tuple(x, y, z));
     }
+    bool NumberTrioSet::Empty() const { return set_.empty(); }
 
     ///----------------------------------------------------------------------------
     ///----------------------------------------------------------------------------

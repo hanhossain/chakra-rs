@@ -952,29 +952,21 @@ namespace Js
         std::unordered_set<std::pair<uint32_t, uint32_t>, pair_hash> set_;
     };
 
-    class NumberTrio
-    {
-    public:
-        NumberTrio(uint32_t x, uint32_t y, uint32_t z) : x(x), y(y), z(z) {}
-        NumberTrio() : x(static_cast<uint32_t>(-1)), y(static_cast<uint32_t>(-1)) {}
-
-        operator hash_t() const { return (x << 20) + (y << 10) + z; }
-        bool operator ==(const NumberTrio &other) const { return x == other.x && y == other.y && z == other.z; }
-    private:
-        uint32_t x;
-        uint32_t y;
-        uint32_t z;
-    };
-
     class NumberTrioSet
     {
     public:
-        NumberTrioSet();
+        NumberTrioSet() = default;
         void Add(uint32_t x, uint32_t y, uint32_t z);
-        bool Contains(uint32_t x, uint32_t y, uint32_t z);
-        bool Empty() const { return set.Count() == 0; }
+        bool Contains(uint32_t x, uint32_t y, uint32_t z) const;
+        bool Empty() const;
     private:
-        JsUtil::BaseHashSet<NumberTrio, NoCheckHeapAllocator, PrimeSizePolicy> set;
+        struct trio_hash {
+            std::size_t operator()(const std::tuple<uint32_t, uint32_t, uint32_t> &t) const {
+                auto [x, y, z] = t;
+                return (x << 20) + (y << 10) + z;
+            }
+        };
+        std::unordered_set<std::tuple<uint32_t, uint32_t, uint32_t>, trio_hash> set_;
     };
 
     struct SourceFunctionNode
