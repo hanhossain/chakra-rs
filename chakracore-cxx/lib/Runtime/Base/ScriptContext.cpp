@@ -130,7 +130,7 @@ namespace Js
 #if DBG
         , isInitialized(false)
         , isCloningGlobal(false)
-        , bindRef(MiscAllocator())
+        , bind_ref_(BindRefSet(Memory::StdArenaAllocator<void *>(MiscAllocator())))
 #endif
 #ifdef REJIT_STATS
         , rejitStatsMap(nullptr)
@@ -2485,8 +2485,8 @@ namespace Js
         Assert(!this->isClosed);
         Assert(recycler->IsValidObject(addr));
 #if DBG
-        Assert(!bindRef.ContainsKey(addr));     // Make sure we don't bind the same pointer twice
-        bindRef.AddNew(addr);
+        Assert(!bind_ref_.contains(addr));     // Make sure we don't bind the same pointer twice
+        bind_ref_.insert(addr);
 #endif
         javascriptLibrary->BindReference(addr);
     }
