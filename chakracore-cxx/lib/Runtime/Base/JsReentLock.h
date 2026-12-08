@@ -1,5 +1,7 @@
 #pragma once
 
+class ThreadContext;
+
 class JsReentLock {
     ThreadContext *m_threadContext;
 #ifndef NDEBUG

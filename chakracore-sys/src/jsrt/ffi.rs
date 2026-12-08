@@ -1,4 +1,5 @@
-use crate::jsrt::{JsContext, JsError, JsRefGuard, JsString, JsrtContext};
+use crate::jsrt::{JsContext, JsError, JsRefGuard, JsString};
+use crate::runtime::base::script_context::FfiScriptContext;
 pub use bridge::{
     CVoid, JsErrorCode, JsModuleHostInfoKind, JsParseScriptAttributes, JsRuntimeAttributes,
     JsValueType,
@@ -6,27 +7,6 @@ pub use bridge::{
 use std::ffi::c_void;
 use std::fmt::Formatter;
 use std::ops::Deref;
-
-#[repr(transparent)]
-#[derive(Default, Copy, Clone)]
-pub struct JsContextRef(pub(crate) *mut c_void);
-
-impl JsContextRef {
-    pub fn is_null(&self) -> bool {
-        self.0.is_null()
-    }
-}
-
-unsafe impl cxx::ExternType for JsContextRef {
-    type Id = cxx::type_id!("JsContextRef");
-    type Kind = cxx::kind::Trivial;
-}
-
-impl From<*mut JsrtContext> for JsContextRef {
-    fn from(value: *mut JsrtContext) -> Self {
-        JsContextRef(value as *mut c_void)
-    }
-}
 
 #[repr(transparent)]
 #[derive(Default, Copy, Clone, Eq, PartialEq)]
@@ -68,12 +48,18 @@ impl JsValueRef {
         Ok(value_type)
     }
 
+    /// Gets the script context that the object belongs to.
     pub fn get_context(&self) -> Result<JsContext, JsError> {
-        let mut context = JsContextRef::default();
-        unsafe {
-            bridge::JsGetContextOfObject(*self, &raw mut context).as_result()?;
+        if !bridge::VarIs_RecyclableObject(&self) {
+            return Err(JsError::JsErrorArgumentNotObject);
         }
-        Ok(JsContext(context))
+        let obj = bridge::VarTo_RecyclableObject(&self);
+        let script_context = obj.GetScriptContext();
+        unsafe {
+            let script_context = FfiScriptContext::FfiNew(script_context);
+            let jsrt_context = script_context.GetJsrtContext();
+            Ok(JsContext(jsrt_context))
+        }
     }
 }
 
@@ -169,9 +155,16 @@ unsafe impl cxx::ExternType for JsSharedArrayBufferContentHandle {
     type Kind = cxx::kind::Trivial;
 }
 
+/// A reference to an object owned by the Chakra garbage collector.
+///
+/// A Chakra runtime will automatically track `JsRef` references as long as they are
+/// stored in local variables or in parameters (i.e. on the stack). Storing a `JsRef`
+/// somewhere other than on the stack requires calling `JsAddRef` and `JsRelease` to
+/// manage the lifetime of the object, otherwise the garbage collector may free the object
+/// while it is still in use.
 #[repr(transparent)]
 #[derive(Eq, PartialEq)]
-pub struct JsRef(*mut c_void);
+pub struct JsRef(pub(super) *mut c_void);
 
 unsafe impl cxx::ExternType for JsRef {
     type Id = cxx::type_id!("JsRef");
@@ -194,7 +187,6 @@ pub(super) mod bridge {
 
     extern "C++" {
         include!("ChakraCore.h");
-        type JsContextRef = super::JsContextRef;
         type JsValueRef = super::JsValueRef;
         type JsPropertyIdRef = super::JsPropertyIdRef;
         type JsSourceContext = super::JsSourceContext;
@@ -211,6 +203,10 @@ pub(super) mod bridge {
     }
 
     extern "C++" {
+        type JsrtContext = crate::jsrt::context::JsrtContext;
+    }
+
+    extern "C++" {
         #[namespace = "chakra_rs"]
         type OptionalStr<'a> = crate::str_helper::OptionalStr<'a>;
     }
@@ -221,11 +217,10 @@ pub(super) mod bridge {
             func: unsafe fn(context: *mut CVoid) -> JsErrorCode,
             context: *mut CVoid,
         ) -> JsErrorCode;
-        fn JsSetCurrentContext(context: JsContextRef) -> JsErrorCode;
-        unsafe fn JsGetContextOfObject(
-            object: JsValueRef,
-            context: *mut JsContextRef,
-        ) -> JsErrorCode;
+        fn VarIs_RecyclableObject(object: &JsValueRef) -> bool;
+        #[namespace = "Js"]
+        type RecyclableObject = crate::runtime::types::recyclable_object::RecyclableObject;
+        fn VarTo_RecyclableObject(object: &JsValueRef) -> &RecyclableObject;
         unsafe fn JsCreateString(content: &str, value: *mut JsValueRef) -> JsErrorCode;
         unsafe fn JsCreateObject(object: *mut JsValueRef) -> JsErrorCode;
         unsafe fn JsCreatePropertyId(name: &str, object: *mut JsPropertyIdRef) -> JsErrorCode;

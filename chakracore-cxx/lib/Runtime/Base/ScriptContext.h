@@ -6,11 +6,11 @@
 #include "ScriptContextBase.h"
 #include "ScriptContextInfo.h"
 #include "ScriptContextOptimizationOverrideInfo.h"
-#include "ThreadContext.h"
 #include "Common/RejitReason.h"
 #include "Core/ProfileInstrument.h"
 #include "DataStructures/Dictionary.h"
-#include "DataStructures/Stack.h"
+
+#include <vector>
 
 #if DBG || ENABLE_REGEX_CONFIG_OPTIONS
 #define NEED_MISC_ALLOCATOR
@@ -21,18 +21,15 @@
 using namespace PlatformAgnostic;
 
 class NativeCodeGenerator;
+#if ENABLE_NATIVE_CODEGEN
 class BackgroundParser;
+#endif
 class BGParseManager;
-struct IActiveScriptDirect;
+class ThreadConfiguration;
 
 namespace Js
 {
     class ScriptContext;
-    class ScriptEditQuery;
-    class StringProfiler;
-    class DebugContext;
-    struct HaltCallback;
-    struct DebuggerOptionsCallback;
     class ModuleRecordBase;
     class SimpleDataCacheWrapper;
 }
@@ -249,7 +246,7 @@ namespace Js
         {
         }
 
-#define FORWARD_THREAD_CONFIG(flag) inline bool flag() const { return threadConfig->flag(); }
+#define FORWARD_THREAD_CONFIG(flag) bool flag() const;
 #define FLAG(threadFlag, globalFlag) FORWARD_THREAD_CONFIG(threadFlag)
 #define FLAG_RELEASE(threadFlag, globalFlag) FORWARD_THREAD_CONFIG(threadFlag)
 #include "Base/ThreadConfigFlagsList.h"
@@ -344,8 +341,7 @@ namespace Js
     };
 #endif
 
-    class ScriptContext : public ScriptContextBase, public ScriptContextInfo
-    {
+    class ScriptContext : public ScriptContextBase, public ScriptContextInfo {
         friend class LowererMD;
         friend class RemoteScriptContext;
         friend class GlobalObject; // InitializeCache
@@ -365,7 +361,7 @@ namespace Js
     public:
         ScriptContext *next;
         ScriptContext *prev;
-        bool IsRegistered() { return next != nullptr || prev != nullptr || threadContext->GetScriptContextList() == this; }
+        bool IsRegistered();
 
         ScriptContextOptimizationOverrideInfo optimizationOverrides;
 
@@ -402,7 +398,7 @@ namespace Js
         void SetIsDiagnosticsScriptContext(bool);
         bool IsDiagnosticsScriptContext() const { return this->isDiagnosticsScriptContext; }
 
-        bool IsRunningScript() const { return this->threadContext->GetScriptEntryExit() != nullptr; }
+        bool IsRunningScript() const;
 
         typedef JsUtil::List<RecyclerWeakReference<Utf8SourceInfo>*, Recycler, false, Js::WeakRefFreeListedRemovePolicy> CalleeSourceList;
         RecyclerRootPtr<CalleeSourceList> calleeUtf8SourceInfoList;
@@ -494,7 +490,7 @@ namespace Js
         Profiler * CreateProfiler();
 #endif
 
-public:
+    public:
 #if DBG_DUMP
         uint byteCodeDataSize;
         uint byteCodeAuxiliaryDataSize;
@@ -592,7 +588,7 @@ public:
         bool IsIntConstPropertyOnGlobalUserObject(Js::PropertyId propertyId);
         void TrackIntConstPropertyOnGlobalUserObject(Js::PropertyId propertyId);
 
-private:
+    private:
         //
         // Regex globals
         //
@@ -603,7 +599,8 @@ private:
         UnifiedRegex::TrigramAlphabet* trigramAlphabet;
         UnifiedRegex::RegexStacks *regexStacks;
 
-        JsUtil::Stack<Var>* operationStack;
+        std::vector<Var> operation_stack_{};
+
         Recycler* recycler;
         RecyclerJavascriptNumberAllocator numberAllocator;
 
@@ -641,7 +638,6 @@ public:
 
 private:
         HostScriptContext * hostScriptContext;
-        HaltCallback* scriptEngineHaltCallback;
         EventHandler scriptStartEventHandler;
         EventHandler scriptEndEventHandler;
 
@@ -908,8 +904,7 @@ private:
         TypeId ReserveTypeIds(int count);
         TypeId CreateTypeId();
 
-        template<WellKnownHostType wellKnownType>
-        bool IsWellKnownHostType(Js::TypeId typeId) { return threadContext->IsWellKnownHostType<wellKnownType>(typeId); }
+        bool IsWellKnownHostType(Js::TypeId typeId, WellKnownHostType wellKnownType) const;
 
         ParseNodeProg * ParseScript(Parser* parser, const byte* script,
             size_t cb, SRCINFO const * pSrcInfo,
@@ -1030,12 +1025,7 @@ private:
 
         HostScriptContext * GetHostScriptContext() const { return hostScriptContext; }
         void SetHostScriptContext(HostScriptContext *  hostScriptContext);
-        void SetScriptEngineHaltCallback(HaltCallback* scriptEngine);
         void ClearHostScriptContext();
-
-        IActiveScriptProfilerHeapEnum* GetHeapEnum();
-        void SetHeapEnum(IActiveScriptProfilerHeapEnum* newHeapEnum);
-        void ClearHeapEnum();
 
         void SetScriptStartEventHandler(EventHandler eventHandler);
         void SetScriptEndEventHandler(EventHandler eventHandler);
@@ -1054,7 +1044,7 @@ private:
         RecyclableObject* GetMissingPropertyResult();
         RecyclableObject* GetMissingItemResult();
 
-        bool HasRecordedException() const { return threadContext->GetRecordedException() != nullptr; }
+        bool HasRecordedException() const;
         Js::JavascriptExceptionObject * GetAndClearRecordedException(bool *considerPassingToDebugger = nullptr);
         void RecordException(Js::JavascriptExceptionObject * exceptionObject, bool propagateToDebugger = false);
         void RethrowRecordedException(JavascriptExceptionObject::HostWrapperCreateFuncType hostWrapperCreateFunc);
@@ -1094,13 +1084,9 @@ private:
         // For debugging scenarios where execution will go to debugging manager and come back to engine again, enforce the current EER to have
         // 'hasCaller' property set, which will enable the stack walking across frames.
         // Do not call this directly, look for ENFORCE_ENTRYEXITRECORD_HASCALLER macro.
-        void EnforceEERHasCaller() { threadContext->GetScriptEntryExit()->hasCaller = true; }
+        void EnforceEERHasCaller();
 
-        void AddSourceSize(size_t sourceSize)
-        {
-            this->sourceSize += sourceSize;
-            this->threadContext->AddSourceSize(sourceSize);
-        }
+        void AddSourceSize(size_t sourceSize);
 
         size_t GetSourceSize()
         {
@@ -1122,10 +1108,7 @@ private:
     private:
         Js::PropertyId emptyStringPropertyId;
     public:
-        Js::PropertyId GetEmptyStringPropertyId()
-        {
-            return threadContext->GetEmptyStringPropertyId();
-        }
+        Js::PropertyId GetEmptyStringPropertyId();
 
         void FreeFunctionEntryPoint(Js::JavascriptMethod codeAddress, Js::JavascriptMethod thunkAddress);
 
@@ -1396,35 +1379,3 @@ private:
         bool isPhaseComplete;
     };
 }
-
-#define BEGIN_TEMP_ALLOCATOR(allocator, scriptContext, name) \
-    Js::TempArenaAllocatorObject *temp##allocator = scriptContext->GetTemporaryAllocator(name); \
-    ArenaAllocator * allocator = temp##allocator->GetAllocator();
-
-#define END_TEMP_ALLOCATOR(allocator, scriptContext) \
-    scriptContext->ReleaseTemporaryAllocator(temp##allocator);
-
-#define DECLARE_TEMP_ALLOCATOR(allocator) \
-    Js::TempArenaAllocatorObject *temp##allocator = nullptr; \
-    ArenaAllocator * allocator = nullptr;
-
-#define ACQUIRE_TEMP_ALLOCATOR(allocator, scriptContext, name) \
-    temp##allocator = scriptContext->GetTemporaryAllocator(name); \
-    allocator = temp##allocator->GetAllocator();
-
-#define RELEASE_TEMP_ALLOCATOR(allocator, scriptContext) \
-    if (temp##allocator) \
-    scriptContext->ReleaseTemporaryAllocator(temp##allocator);
-
-#define DECLARE_TEMP_GUEST_ALLOCATOR(allocator) \
-    Js::TempGuestArenaAllocatorObject *tempGuest##allocator = nullptr; \
-    ArenaAllocator * allocator = nullptr;
-
-#define ACQUIRE_TEMP_GUEST_ALLOCATOR(allocator, scriptContext, name) \
-    tempGuest##allocator = scriptContext->GetTemporaryGuestAllocator(name); \
-    allocator = tempGuest##allocator->GetAllocator();
-
-#define RELEASE_TEMP_GUEST_ALLOCATOR(allocator, scriptContext) \
-    if (tempGuest##allocator) \
-    scriptContext->ReleaseTemporaryGuestAllocator(tempGuest##allocator);
-

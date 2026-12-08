@@ -237,80 +237,10 @@ JsErrorCode chakracore::jsrt::JsRelease(_In_ JsRef ref, _Out_opt_ unsigned int *
 
 JsErrorCode chakracore::jsrt::JsRelease(const JsRef &ref) { return JsRelease(ref, nullptr); }
 
-JsErrorCode chakracore::jsrt::JsSetCurrentContext(_In_opt_ JsContextRef newContext)
-{
-    VALIDATE_ENTER_CURRENT_THREAD();
+bool chakracore::jsrt::VarIs_RecyclableObject(const JsValueRef &object) { return Js::VarIs<Js::RecyclableObject>(object); }
 
-    return GlobalAPIWrapper([&] () -> JsErrorCode {
-        JsrtContext *currentContext = JsrtContext::GetCurrent();
-        Recycler* recycler = currentContext != nullptr ? currentContext->GetScriptContext()->GetRecycler() : nullptr;
-
-        if (currentContext && recycler->IsHeapEnumInProgress())
-        {
-            return JsErrorHeapEnumInProgress;
-        }
-        else if (currentContext && currentContext->GetRuntime()->GetThreadContext()->IsInThreadServiceCallback())
-        {
-            return JsErrorInThreadServiceCallback;
-        }
-
-        if (!JsrtContext::TrySetCurrent((JsrtContext *)newContext))
-        {
-            return JsErrorWrongThread;
-        }
-
-        return JsNoError;
-    });
-}
-
-JsErrorCode chakracore::jsrt::JsGetContextOfObject(_In_ JsValueRef object, _Out_ JsContextRef *context)
-{
-    VALIDATE_JSREF(object);
-    PARAM_NOT_NULL(context);
-
-    BEGIN_JSRT_NO_EXCEPTION
-    {
-        if (!Js::VarIs<Js::RecyclableObject>(object))
-        {
-            RETURN_NO_EXCEPTION(JsErrorArgumentNotObject);
-        }
-        Js::RecyclableObject* obj = Js::VarTo<Js::RecyclableObject>(object);
-        *context = (JsContextRef)obj->GetScriptContext()->GetLibrary()->GetJsrtContext();
-    }
-    END_JSRT_NO_EXCEPTION
-}
-
-JsErrorCode chakracore::jsrt::JsGetContextData(_In_ JsContextRef context, _Out_ void **data)
-{
-    VALIDATE_JSREF(context);
-    PARAM_NOT_NULL(data);
-
-    BEGIN_JSRT_NO_EXCEPTION
-    {
-        if (!JsrtContext::Is(context))
-        {
-            RETURN_NO_EXCEPTION(JsErrorInvalidArgument);
-        }
-
-        *data = static_cast<JsrtContext *>(context)->GetExternalData();
-    }
-    END_JSRT_NO_EXCEPTION
-}
-
-JsErrorCode chakracore::jsrt::JsSetContextData(_In_ JsContextRef context, _In_ void *data)
-{
-    VALIDATE_JSREF(context);
-
-    BEGIN_JSRT_NO_EXCEPTION
-    {
-        if (!JsrtContext::Is(context))
-        {
-            RETURN_NO_EXCEPTION(JsErrorInvalidArgument);
-        }
-
-        static_cast<JsrtContext *>(context)->SetExternalData(data);
-    }
-    END_JSRT_NO_EXCEPTION
+const Js::RecyclableObject &chakracore::jsrt::VarTo_RecyclableObject(const JsValueRef &object) {
+    return *Js::VarTo<Js::RecyclableObject>(object);
 }
 
 void HandleScriptCompileError(Js::ScriptContext * scriptContext, CompileScriptException * se, const char16_t * sourceUrl)
@@ -2902,7 +2832,8 @@ JsErrorCode JsSerializeScriptCore(const byte *script, size_t cb,
 
         LPCUTF8 utf8Code = sourceInfo->GetSource(u"JsSerializeScript");
 
-        BEGIN_TEMP_ALLOCATOR(tempAllocator, scriptContext, u"ByteCodeSerializer");
+        Js::TempArenaAllocatorObject *temptempAllocator = scriptContext->GetTemporaryAllocator(u"ByteCodeSerializer");
+        ArenaAllocator *tempAllocator = temptempAllocator->GetAllocator();
         // We cast buffer size to uint32_t* because on Windows, uint32_t = unsigned long = unsigned int
         // On 64-bit clang on linux, this is not true, unsigned long is larger than unsigned int
         // However, the PAL defines uint32_t for us on linux as unsigned int so the cast is safe here.
@@ -2910,7 +2841,7 @@ JsErrorCode JsSerializeScriptCore(const byte *script, size_t cb,
             tempAllocator, static_cast<uint32_t>(cSourceCodeLength), utf8Code,
             functionBody, functionBody->GetHostSrcInfo(), &buffer,
             (uint32_t*) bufferSize);
-        END_TEMP_ALLOCATOR(tempAllocator, scriptContext);
+        scriptContext->ReleaseTemporaryAllocator(temptempAllocator);;
 
         if (SUCCEEDED(hr))
         {
@@ -3546,13 +3477,14 @@ JsErrorCode JsSerializeParserStateCore(
         Js::Utf8SourceInfo* sourceInfo = nullptr;
         loadScriptFlag = (LoadScriptFlag)(loadScriptFlag | LoadScriptFlag_CreateParserState);
 
-        BEGIN_TEMP_ALLOCATOR(tempAllocator, scriptContext, u"ByteCodeSerializer");
+        Js::TempArenaAllocatorObject *temptempAllocator = scriptContext->GetTemporaryAllocator(u"ByteCodeSerializer");
+        ArenaAllocator *tempAllocator = temptempAllocator->GetAllocator();
         // We cast buffer size to uint32_t* because on Windows, uint32_t = unsigned long = unsigned int
         // On 64-bit clang on linux, this is not true, unsigned long is larger than unsigned int
         // However, the PAL defines uint32_t for us on linux as unsigned int so the cast is safe here.
         int32_t hr = scriptContext->SerializeParserState(script, cb, &si, &se, &sourceInfo,
             Js::Constants::GlobalCode, loadScriptFlag, &buffer, (uint32_t*)bufferSize, tempAllocator, &function, nullptr);
-        END_TEMP_ALLOCATOR(tempAllocator, scriptContext);
+        scriptContext->ReleaseTemporaryAllocator(temptempAllocator);;
 
         if (function == nullptr)
         {

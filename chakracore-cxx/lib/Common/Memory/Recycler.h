@@ -1566,7 +1566,6 @@ private:
 #if DBG_DUMP
     bool forceTraceMark;
 #endif
-    bool isHeapEnumInProgress;
 #if DBG
     bool allowAllocationDuringHeapEnum;
     bool allowAllocationDuringRenentrance;
@@ -1592,7 +1591,6 @@ public:
         AutoSetupRecyclerForNonCollectingMark(Recycler& recycler, bool setupForHeapEnumeration = false);
         ~AutoSetupRecyclerForNonCollectingMark();
         void DoCommonSetup();
-        void SetupForHeapEnumeration();
     };
 
     friend class RecyclerHeapObjectInfo;
@@ -1601,7 +1599,7 @@ public:
     bool FindHeapObject(void* candidate, FindHeapObjectFlags flags, RecyclerHeapObjectInfo& heapObject);
     bool FindHeapObjectWithClearedAllocators(void* candidate, RecyclerHeapObjectInfo& heapObject);
     bool IsCollectionDisabled() const { return isCollectionDisabled; }
-    bool IsHeapEnumInProgress() const { Assert(isHeapEnumInProgress ? isCollectionDisabled : true); return isHeapEnumInProgress; }
+    bool IsHeapEnumInProgress() const { return false; }
 
 #if DBG
     // There are limited cases that we have to allow allocation during heap enumeration. GC is explicitly

@@ -71,14 +71,15 @@ namespace Js
 
         ScriptContext * scriptContext = stackScriptFunction->GetScriptContext();
         ScriptFunction * boxedFunction;
-        BEGIN_TEMP_ALLOCATOR(tempAllocator, scriptContext, u"BoxStackFunction");
+        Js::TempArenaAllocatorObject *temptempAllocator = scriptContext->GetTemporaryAllocator(u"BoxStackFunction");
+        ArenaAllocator *tempAllocator = temptempAllocator->GetAllocator();
         {
             BoxState state(tempAllocator, functionParent, scriptContext, returnAddress);
             state.Box();
             boxedFunction = stackScriptFunction->boxedScriptFunction;
             Assert(boxedFunction != nullptr);
         }
-        END_TEMP_ALLOCATOR(tempAllocator, scriptContext);
+        scriptContext->ReleaseTemporaryAllocator(temptempAllocator);;
 
         return boxedFunction;
     }
@@ -86,7 +87,8 @@ namespace Js
     void StackScriptFunction::Box(Js::FunctionBody * parent, ScriptFunction ** functionRef)
     {
         ScriptContext * scriptContext = parent->GetScriptContext();
-        BEGIN_TEMP_ALLOCATOR(tempAllocator, scriptContext, u"BoxStackFunction");
+        Js::TempArenaAllocatorObject *temptempAllocator = scriptContext->GetTemporaryAllocator(u"BoxStackFunction");
+        ArenaAllocator *tempAllocator = temptempAllocator->GetAllocator();
         {
             BoxState state(tempAllocator, parent, scriptContext);
             state.Box();
@@ -100,7 +102,7 @@ namespace Js
                 }
             }
         }
-        END_TEMP_ALLOCATOR(tempAllocator, scriptContext);
+        scriptContext->ReleaseTemporaryAllocator(temptempAllocator);;
     }
 
     StackScriptFunction::BoxState::BoxState(ArenaAllocator * alloc, FunctionBody * functionBody, ScriptContext * scriptContext, void * returnAddress) :

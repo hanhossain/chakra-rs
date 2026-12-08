@@ -9,7 +9,6 @@
 // if the size changed here.
 /////////////////////////////////////////////////////////
 #pragma once
-interface IActiveScriptDirect;
 
 namespace Js
 {
@@ -22,27 +21,15 @@ namespace Js
         ScriptContextBase():
             javascriptLibrary(nullptr),
             globalObject(nullptr),
-            isClosed(false),
-            pActiveScriptDirect(nullptr) {}
+            isClosed(false) {}
         JavascriptLibrary* GetLibrary() const { return javascriptLibrary; }
         void SetLibrary(JavascriptLibrary* library) { javascriptLibrary = library;}
         void SetGlobalObject(GlobalObject *globalObject);
         GlobalObject* GetGlobalObject() const { return globalObject; }
-        IActiveScriptDirect* GetActiveScriptDirect()
-        {
-            return this->pActiveScriptDirect;
-        }
-
-        void SetActiveScriptDirect(IActiveScriptDirect* pActiveScriptDirect)
-        {
-            this->pActiveScriptDirect = pActiveScriptDirect;
-        }
-
 
     protected:
         JavascriptLibrary* javascriptLibrary;
         GlobalObject* globalObject;
         bool isClosed;
-        IActiveScriptDirect* pActiveScriptDirect;
     };
 }

@@ -589,7 +589,7 @@ SmallHeapBlockT<TBlockAttributes>::FindHeapObjectImpl(void* objectAddress, Recyc
             if (flags & FindHeapObjectFlags_ClearedAllocators)
             {
                 // Heap enum has some case where it allocates, so we can't assert
-                Assert(static_cast<HeapBucketT<TBlockType>*>(this->heapBucket)->AllocatorsAreEmpty() || recycler->isHeapEnumInProgress);
+                Assert(static_cast<HeapBucketT<TBlockType>*>(this->heapBucket)->AllocatorsAreEmpty());
             }
             else if (this->IsInAllocator())
             {

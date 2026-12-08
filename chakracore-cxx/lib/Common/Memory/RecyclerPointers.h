@@ -6,90 +6,18 @@
 
 #include "DataStructures/QuickSort.h"
 #include "Memory/Allocator.h"
+#include "Memory/WriteBarrierFieldTypeTraits.h"
 
 namespace Memory
 {
 class Recycler;
 class RecyclerNonLeafAllocator;
 
-// Dummy tag class to mark no write barrier value
-struct _no_write_barrier_tag {};
-
-// Dummy tag classes to mark yes/no write barrier policy
-//
-struct _write_barrier_policy {};
-struct _no_write_barrier_policy {};
-
 // ----------------------------------------------------------------------------
 // Field write barrier
 //
 //      Determines if a field needs to be wrapped in WriteBarrierPtr
 // ----------------------------------------------------------------------------
-
-// Type write barrier policy
-//
-// By default following potentially contains GC pointers and use write barrier policy:
-//      pointer, WriteBarrierPtr, _write_barrier_policy
-//
-template <class T>
-struct TypeWriteBarrierPolicy { typedef _no_write_barrier_policy Policy; };
-template <class T>
-struct TypeWriteBarrierPolicy<T*> { typedef _write_barrier_policy Policy; };
-template <class T>
-struct TypeWriteBarrierPolicy<T* const> { typedef _write_barrier_policy Policy; };
-template <class T>
-struct TypeWriteBarrierPolicy<WriteBarrierPtr<T>> { typedef _write_barrier_policy Policy; };
-template <>
-struct TypeWriteBarrierPolicy<_write_barrier_policy> { typedef _write_barrier_policy Policy; };
-
-// AllocatorType write barrier policy
-//
-// Recycler allocator type => _write_barrier_policy
-// Note that Recycler allocator type consists of multiple allocators:
-//      Recycler, RecyclerNonLeafAllocator, RecyclerLeafAllocator
-//
-template <class AllocatorType>
-struct _AllocatorTypeWriteBarrierPolicy { typedef _no_write_barrier_policy Policy; };
-template <>
-struct _AllocatorTypeWriteBarrierPolicy<Recycler> { typedef _write_barrier_policy Policy; };
-
-template <class Policy1, class Policy2>
-struct _AndWriteBarrierPolicy { typedef _no_write_barrier_policy Policy; };
-template <>
-struct _AndWriteBarrierPolicy<_write_barrier_policy, _write_barrier_policy>
-{
-    typedef _write_barrier_policy Policy;
-};
-
-// Combine Allocator + Data => write barrier policy
-// Specialize RecyclerNonLeafAllocator
-//
-template <class Allocator, class T>
-struct AllocatorWriteBarrierPolicy
-{
-    typedef typename AllocatorInfo<Allocator, void>::AllocatorType AllocatorType;
-    typedef typename _AndWriteBarrierPolicy<
-        typename _AllocatorTypeWriteBarrierPolicy<AllocatorType>::Policy,
-        typename TypeWriteBarrierPolicy<T>::Policy>::Policy Policy;
-};
-template <class T>
-struct AllocatorWriteBarrierPolicy<RecyclerNonLeafAllocator, T> { typedef _write_barrier_policy Policy; };
-template <>
-struct AllocatorWriteBarrierPolicy<RecyclerNonLeafAllocator, int> { typedef _no_write_barrier_policy Policy; };
-
-// Choose write barrier Field type: T unchanged, or WriteBarrierPtr based on Policy.
-//
-template <class T, class Policy>
-struct _WriteBarrierFieldType { typedef T Type; };
-template <class T>
-struct _WriteBarrierFieldType<T*, _write_barrier_policy> { typedef WriteBarrierPtr<T> Type; };
-template <class T>
-struct _WriteBarrierFieldType<T* const, _write_barrier_policy> { typedef const WriteBarrierPtr<T> Type; };
-
-template <class T,
-          class Allocator = Recycler,
-          class Policy = typename AllocatorWriteBarrierPolicy<Allocator, T>::Policy>
-struct WriteBarrierFieldTypeTraits { typedef typename _WriteBarrierFieldType<T, Policy>::Type Type; };
 
 
 // ----------------------------------------------------------------------------

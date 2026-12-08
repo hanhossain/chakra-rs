@@ -200,7 +200,9 @@ namespace Js
             return pattern;
         }
 
-        BEGIN_TEMP_ALLOCATOR(ctAllocator, scriptContext, u"UnifiedRegexParseAndCompile");
+        Js::TempArenaAllocatorObject *tempctAllocator =
+            scriptContext->GetTemporaryAllocator(u"UnifiedRegexParseAndCompile");
+        ArenaAllocator *ctAllocator = tempctAllocator->GetAllocator();
         UnifiedRegex::StandardChars<char16_t>* standardChars = scriptContext->GetThreadContext()->GetStandardChars((char16_t*)0);
         UnifiedRegex::Node* root = 0;
         UnifiedRegex::Parser<NullTerminatedUnicodeEncodingPolicy, false> parser
@@ -219,7 +221,7 @@ namespace Js
         }
         catch (UnifiedRegex::ParseError e)
         {
-            END_TEMP_ALLOCATOR(ctAllocator, scriptContext);
+            scriptContext->ReleaseTemporaryAllocator(tempctAllocator);;
 #ifdef PROFILE_EXEC
             scriptContext->ProfileEnd(Js::RegexCompilePhase);
 #endif
@@ -248,7 +250,7 @@ namespace Js
 #endif
             );
 
-        END_TEMP_ALLOCATOR(ctAllocator, scriptContext);
+        scriptContext->ReleaseTemporaryAllocator(tempctAllocator);;
 #ifdef PROFILE_EXEC
         scriptContext->ProfileEnd(Js::RegexCompilePhase);
 #endif
@@ -992,7 +994,8 @@ namespace Js
         size_t previousNumberOfCapturesToKeep = 0;
         typename WriteBarrierFieldTypeTraits<Var>::Type* captures = nullptr;
 
-        BEGIN_TEMP_ALLOCATOR(tempAlloc, scriptContext, u"RegexHelper")
+        Js::TempArenaAllocatorObject *temptempAlloc = scriptContext->GetTemporaryAllocator(u"RegexHelper");
+        ArenaAllocator *tempAlloc = temptempAlloc->GetAllocator();
         {
             results->Map([&](int resultIndex, RecyclableObject* resultObj) {
                 long length = JavascriptConversion::ToLength(
@@ -1049,7 +1052,7 @@ namespace Js
                 }
             });
         }
-        END_TEMP_ALLOCATOR(tempAlloc, scriptContext);
+        scriptContext->ReleaseTemporaryAllocator(temptempAlloc);;
 
         if (nextSourcePosition < inputLength)
         {
@@ -1657,14 +1660,15 @@ namespace Js
         const char16_t* flagsString = flags->GetString();
         if (PAL_wcsstr(flagsString, u"y") == nullptr)
         {
-            BEGIN_TEMP_ALLOCATOR(tempAlloc, scriptContext, u"RegexHelper")
+            Js::TempArenaAllocatorObject *temptempAlloc = scriptContext->GetTemporaryAllocator(u"RegexHelper");
+            ArenaAllocator *tempAlloc = temptempAlloc->GetAllocator();
             {
                 StringBuilder<ArenaAllocator> bs(tempAlloc, flags->GetLength() + 1);
                 bs.Append(flagsString, flags->GetLength());
                 bs.Append(u'y');
                 flags = Js::JavascriptString::NewCopyBuffer(bs.Detach(), bs.Count(), scriptContext);
             }
-            END_TEMP_ALLOCATOR(tempAlloc, scriptContext);
+            scriptContext->ReleaseTemporaryAllocator(temptempAlloc);;
         }
 
         return flags;

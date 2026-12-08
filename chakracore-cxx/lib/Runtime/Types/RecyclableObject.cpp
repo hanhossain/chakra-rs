@@ -8,7 +8,15 @@ DEFINE_VALIDATE_HAS_VTABLE_CTOR(Js::RecyclableObject);
 
 namespace Js
 {
-    void PropertyValueInfo::SetCacheInfo(PropertyValueInfo* info, InlineCache *const inlineCache)
+PropertyValueInfo::PropertyValueInfo()
+    : m_instance(NULL), m_propertyIndex(Constants::NoSlot), m_attributes(PropertyNone), flags(InlineCacheNoFlags),
+      cacheInfoFlag(CacheInfoFlag::defaultInfoFlags), inlineCache(nullptr), polymorphicInlineCache(nullptr),
+      prop(nullptr), propertyRecordUsageCache(nullptr), functionBody(nullptr),
+      inlineCacheIndex(Constants::NoInlineCacheIndex), allowResizingPolymorphicInlineCache(true) {}
+
+bool PropertyValueInfo::IsNoCache() const { return m_instance && m_propertyIndex == Constants::NoSlot; }
+
+void PropertyValueInfo::SetCacheInfo(PropertyValueInfo* info, InlineCache *const inlineCache)
     {
         Assert(info);
         Assert(inlineCache);
@@ -106,6 +114,10 @@ namespace Js
             info->inlineCacheIndex = Constants::NoInlineCacheIndex;
             info->allowResizingPolymorphicInlineCache = true;
         }
+    }
+
+    void PropertyValueInfo::SetNoCache(PropertyValueInfo *info, RecyclableObject *instance) {
+        Set(info, instance, Constants::NoSlot, PropertyNone, InlineCacheNoFlags);
     }
 
 #if DBG
@@ -767,4 +779,63 @@ namespace Js
     {
         JavascriptError::ThrowTypeError(scriptContext, JSERR_Operand_Invalid_NeedFunction, u"instanceof" /* TODO-ERROR: get arg name - aClass */);
     }
+
+    TypeId RecyclableObject::GetTypeId() const
+    {
+        return this->GetType()->GetTypeId();
+    }
+
+    JavascriptLibrary* RecyclableObject::GetLibrary() const
+    {
+        return this->GetType()->GetLibrary();
+    }
+
+    ScriptContext* RecyclableObject::GetScriptContext() const
+    {
+        return this->GetLibrary()->GetScriptContext();
+    }
+
+    BOOL RecyclableObject::IsExternal() const
+    {
+        Assert(this->IsExternalVirtual() == this->GetType()->IsExternal());
+        return this->GetType()->IsExternal();
+    }
+
+    BOOL RecyclableObject::HasItem(uint32_t index)
+    {
+        return JavascriptConversion::PropertyQueryFlagsToBoolean(HasItemQuery(index));
+    }
+
+    BOOL RecyclableObject::HasProperty(PropertyId propertyId)
+    {
+        return JavascriptConversion::PropertyQueryFlagsToBoolean(HasPropertyQuery(propertyId, nullptr /*info*/));
+    }
+
+    BOOL RecyclableObject::GetProperty(Var originalInstance, PropertyId propertyId, Var* value, PropertyValueInfo* info, ScriptContext* requestContext)
+    {
+        return JavascriptConversion::PropertyQueryFlagsToBoolean(GetPropertyQuery(originalInstance, propertyId, value, info, requestContext));
+    }
+
+    BOOL RecyclableObject::GetProperty(Var originalInstance, JavascriptString* propertyNameString, Var* value, PropertyValueInfo* info, ScriptContext* requestContext)
+    {
+        return JavascriptConversion::PropertyQueryFlagsToBoolean(GetPropertyQuery(originalInstance, propertyNameString, value, info, requestContext));
+    }
+
+    BOOL RecyclableObject::GetPropertyReference(Var originalInstance, PropertyId propertyId, Var* value, PropertyValueInfo* info, ScriptContext* requestContext)
+    {
+        return JavascriptConversion::PropertyQueryFlagsToBoolean(GetPropertyReferenceQuery(originalInstance, propertyId, value, info, requestContext));
+    }
+
+    BOOL RecyclableObject::GetItem(Var originalInstance, uint32_t index, Var* value, ScriptContext * requestContext)
+    {
+        return JavascriptConversion::PropertyQueryFlagsToBoolean(GetItemQuery(originalInstance, index, value, requestContext));
+    }
+
+    BOOL RecyclableObject::GetItemReference(Var originalInstance, uint32_t index, Var* value, ScriptContext * requestContext)
+    {
+        return JavascriptConversion::PropertyQueryFlagsToBoolean(GetItemReferenceQuery(originalInstance, index, value, requestContext));
+    }
+    PropertyId RecyclableObject::GetPropertyId(PropertyIndex index) { return Constants::NoProperty; }
+    PropertyId RecyclableObject::GetPropertyId(BigPropertyIndex index) { return Constants::NoProperty; }
+    PropertyIndex RecyclableObject::GetPropertyIndex(PropertyId propertyId) { return Constants::NoSlot; }
 } // namespace Js

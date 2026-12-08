@@ -250,7 +250,7 @@ bool WebAssembly::IsResponseObject(Var responseObject, ScriptContext* scriptCont
     TypeId typeId = VarTo<RecyclableObject>(responseObject)->GetTypeId();
     if (!CONFIG_FLAG(WasmIgnoreResponse))
     {
-        return scriptContext->IsWellKnownHostType<WellKnownHostType_Response>(typeId) && typeId != TypeIds_Undefined;
+        return scriptContext->IsWellKnownHostType(typeId, WellKnownHostType_Response) && typeId != TypeIds_Undefined;
     }
     // Consider all object as Response objects under -wasmIgnoreResponse
     return typeId == TypeIds_Object;

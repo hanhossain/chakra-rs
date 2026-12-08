@@ -1254,7 +1254,9 @@ DEFINE_ISXLOCALEAVAILABLE(PR, uloc)
         }
 
         // As of ES2015, String.prototype.localeCompare must compare canonically equivalent strings as equal
-        BEGIN_TEMP_ALLOCATOR(tempAllocator, scriptContext, u"EntryIntl_LocaleCompare");
+        Js::TempArenaAllocatorObject *temptempAllocator =
+            scriptContext->GetTemporaryAllocator(u"EntryIntl_LocaleCompare");
+        ArenaAllocator *tempAllocator = temptempAllocator->GetAllocator();
 
         const char16_t *leftNormalized = nullptr;
         charcount_t leftNormalizedLength = 0;
@@ -1289,7 +1291,7 @@ DEFINE_ISXLOCALEAVAILABLE(PR, uloc)
             rightNormalizedLength
         ), scriptContext);
 
-        END_TEMP_ALLOCATOR(tempAllocator, scriptContext);
+        scriptContext->ReleaseTemporaryAllocator(temptempAllocator);;
 
         return ret;
     }
