@@ -936,28 +936,20 @@ namespace Js
         std::unordered_set<uint32_t> set_;
     };
 
-    class NumberPair
-    {
-    public:
-        NumberPair(uint32_t x, uint32_t y) : x(x), y(y) {}
-        NumberPair() : x(static_cast<uint32_t>(-1)), y(static_cast<uint32_t>(-1)) {}
-
-        operator hash_t() const { return (x << 16) + y; }
-        bool operator ==(const NumberPair &other) const { return x == other.x && y == other.y; }
-    private:
-        uint32_t x;
-        uint32_t y;
-    };
-
     class NumberPairSet
     {
     public:
-        NumberPairSet();
+        NumberPairSet() = default;
         void Add(uint32_t x, uint32_t y);
-        bool Contains(uint32_t x, uint32_t y);
-        bool Empty() const { return set.Count() == 0; }
+        bool Contains(uint32_t x, uint32_t y) const;
+        bool Empty() const;
     private:
-        JsUtil::BaseHashSet<NumberPair, NoCheckHeapAllocator, PrimeSizePolicy> set;
+        struct pair_hash {
+            std::size_t operator()(const std::pair<uint32_t, uint32_t>& p) const {
+                return (p.first << 16) + p.second;
+            }
+        };
+        std::unordered_set<std::pair<uint32_t, uint32_t>, pair_hash> set_;
     };
 
     class NumberTrio
