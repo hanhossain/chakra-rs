@@ -884,8 +884,9 @@ namespace Js {
         size_t numOfDigits = 0;
         double tv = JavascriptNumber::NaN; // Initialized for error handling.
 
-        //Create a copy to analyze
-        BEGIN_TEMP_ALLOCATOR(tempAllocator, scriptContext, u"UtcTimeFromStr");
+        // Create a copy to analyze
+        Js::TempArenaAllocatorObject *temptempAllocator = scriptContext->GetTemporaryAllocator(u"UtcTimeFromStr");
+        ArenaAllocator *tempAllocator = temptempAllocator->GetAllocator();
 
         pszSrc = AnewArray(tempAllocator, char16_t, ulength + 1);
 
@@ -1406,7 +1407,7 @@ namespace Js {
         }
 
 LError:
-        END_TEMP_ALLOCATOR(tempAllocator, scriptContext);
+        scriptContext->ReleaseTemporaryAllocator(temptempAllocator);;
         retVal = tv;
         return true;
     }

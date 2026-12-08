@@ -226,9 +226,8 @@ namespace Js
     {
         TypedArrayBase *newArr = nullptr;
 
-        DECLARE_TEMP_GUEST_ALLOCATOR(tempAlloc);
-
-        ACQUIRE_TEMP_GUEST_ALLOCATOR(tempAlloc, scriptContext, u"Runtime");
+        Js::TempGuestArenaAllocatorObject *tempGuesttempAlloc = scriptContext->GetTemporaryGuestAllocator(u"Runtime");
+        ArenaAllocator *tempAlloc = tempGuesttempAlloc->GetAllocator();
         {
             JsUtil::List<Var, ArenaAllocator>* tempList = IteratorToList(iterator, scriptContext, tempAlloc);
 
@@ -249,7 +248,7 @@ namespace Js
                 newArr->SetItem(k, kValue);
             }
         }
-        RELEASE_TEMP_GUEST_ALLOCATOR(tempAlloc, scriptContext);
+        if (tempGuesttempAlloc) scriptContext->ReleaseTemporaryGuestAllocator(tempGuesttempAlloc);
 
         return newArr;
     }
@@ -1410,9 +1409,10 @@ namespace Js
 
         if (iterator != nullptr)
         {
-            DECLARE_TEMP_GUEST_ALLOCATOR(tempAlloc);
 
-            ACQUIRE_TEMP_GUEST_ALLOCATOR(tempAlloc, scriptContext, u"Runtime");
+            Js::TempGuestArenaAllocatorObject *tempGuesttempAlloc =
+                scriptContext->GetTemporaryGuestAllocator(u"Runtime");
+            ArenaAllocator *tempAlloc = tempGuesttempAlloc->GetAllocator();
             {
                 // Create a temporary list to hold the items returned from the iterator.
                 // We will then iterate over this list and append those items into the object we will return.
@@ -1472,7 +1472,7 @@ namespace Js
                     }
                 }
             }
-            RELEASE_TEMP_GUEST_ALLOCATOR(tempAlloc, scriptContext);
+            if (tempGuesttempAlloc) scriptContext->ReleaseTemporaryGuestAllocator(tempGuesttempAlloc);
         }
         else
         {
@@ -1699,9 +1699,8 @@ namespace Js
         Var selected = nullptr;
         RecyclableObject* newObj = nullptr;
 
-        DECLARE_TEMP_GUEST_ALLOCATOR(tempAlloc);
-
-        ACQUIRE_TEMP_GUEST_ALLOCATOR(tempAlloc, scriptContext, u"Runtime");
+        Js::TempGuestArenaAllocatorObject *tempGuesttempAlloc = scriptContext->GetTemporaryGuestAllocator(u"Runtime");
+        ArenaAllocator *tempAlloc = tempGuesttempAlloc->GetAllocator();
         {
             // Create a temporary list to hold the items selected by the callback function.
             // We will then iterate over this list and append those items into the object we will return.
@@ -1763,7 +1762,7 @@ namespace Js
                 }
             }
         }
-        RELEASE_TEMP_GUEST_ALLOCATOR(tempAlloc, scriptContext);
+        if (tempGuesttempAlloc) scriptContext->ReleaseTemporaryGuestAllocator(tempGuesttempAlloc);
 
         return newObj;
     }
@@ -2199,7 +2198,8 @@ namespace Js
             return typedArrayBase;
         }
 
-        BEGIN_TEMP_ALLOCATOR(tempAlloc, scriptContext, u"Runtime")
+        Js::TempArenaAllocatorObject *temptempAlloc = scriptContext->GetTemporaryAllocator(u"Runtime");
+        ArenaAllocator *tempAlloc = temptempAlloc->GetAllocator();
         {
             byte* buffer = typedArrayBase->GetByteBuffer();
             

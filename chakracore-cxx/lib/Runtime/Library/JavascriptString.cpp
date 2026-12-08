@@ -991,7 +991,8 @@ case_2:
             }
         }
 
-        BEGIN_TEMP_ALLOCATOR(tempAllocator, scriptContext, u"fromCodePoint");
+        Js::TempArenaAllocatorObject *temptempAllocator = scriptContext->GetTemporaryAllocator(u"fromCodePoint");
+        ArenaAllocator *tempAllocator = temptempAllocator->GetAllocator();
         // Create a temporary buffer that is double the arguments count (in case all are surrogate pairs)
         size_t bufferLength = (args.Info.Count - 1) * 2;
         char16_t *tempBuffer = AnewArray(tempAllocator, char16_t, bufferLength);
@@ -1030,7 +1031,7 @@ case_2:
         JavascriptString *toReturn = JavascriptString::NewCopyBuffer(tempBuffer, count, scriptContext);
 
 
-        END_TEMP_ALLOCATOR(tempAllocator, scriptContext);
+        scriptContext->ReleaseTemporaryAllocator(temptempAllocator);;
         return toReturn;
     }
 
@@ -1466,7 +1467,8 @@ case_2:
             return pThis;
         }
 
-        BEGIN_TEMP_ALLOCATOR(tempAllocator, scriptContext, u"normalize");
+        Js::TempArenaAllocatorObject *temptempAllocator = scriptContext->GetTemporaryAllocator(u"normalize");
+        ArenaAllocator *tempAllocator = temptempAllocator->GetAllocator();
 
         charcount_t sizeEstimate = 0;
         char16_t* buffer = pThis->GetNormalizedString(form, tempAllocator, sizeEstimate);
@@ -1481,7 +1483,7 @@ case_2:
             retVal = JavascriptString::NewCopyBuffer(buffer, sizeEstimate, scriptContext);
         }
 
-        END_TEMP_ALLOCATOR(tempAllocator, scriptContext);
+        scriptContext->ReleaseTemporaryAllocator(temptempAllocator);;
         return retVal;
     }
 

@@ -884,7 +884,8 @@ using namespace Js;
         RecyclableObject *thisObj = GetThisObject(args, u"RegExp.prototype.flags", scriptContext);
         Var flags;
 
-        BEGIN_TEMP_ALLOCATOR(tempAlloc, scriptContext, u"JavascriptRegExp")
+        Js::TempArenaAllocatorObject *temptempAlloc = scriptContext->GetTemporaryAllocator(u"JavascriptRegExp");
+        ArenaAllocator *tempAlloc = temptempAlloc->GetAllocator();
         {
             StringBuilder<ArenaAllocator> bs(tempAlloc, 5);
 
@@ -914,7 +915,7 @@ using namespace Js;
 
             flags = Js::JavascriptString::NewCopyBuffer(bs.Detach(), bs.Count(), scriptContext);
         }
-        END_TEMP_ALLOCATOR(tempAlloc, scriptContext);
+        scriptContext->ReleaseTemporaryAllocator(temptempAlloc);;
 
         return flags;
     }
@@ -953,7 +954,8 @@ using namespace Js;
         Var options;
 
         ScriptContext* scriptContext = this->GetLibrary()->GetScriptContext();
-        BEGIN_TEMP_ALLOCATOR(tempAlloc, scriptContext, u"JavascriptRegExp")
+        Js::TempArenaAllocatorObject *temptempAlloc = scriptContext->GetTemporaryAllocator(u"JavascriptRegExp");
+        ArenaAllocator *tempAlloc = temptempAlloc->GetAllocator();
         {
             StringBuilder<ArenaAllocator> bs(tempAlloc, 4);
 
@@ -984,7 +986,7 @@ using namespace Js;
             }
             options = Js::JavascriptString::NewCopyBuffer(bs.Detach(), bs.Count(), scriptContext);
         }
-        END_TEMP_ALLOCATOR(tempAlloc, scriptContext);
+        scriptContext->ReleaseTemporaryAllocator(temptempAlloc);;
 
         return options;
     }

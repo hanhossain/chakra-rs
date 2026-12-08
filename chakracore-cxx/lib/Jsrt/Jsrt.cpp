@@ -2832,7 +2832,8 @@ JsErrorCode JsSerializeScriptCore(const byte *script, size_t cb,
 
         LPCUTF8 utf8Code = sourceInfo->GetSource(u"JsSerializeScript");
 
-        BEGIN_TEMP_ALLOCATOR(tempAllocator, scriptContext, u"ByteCodeSerializer");
+        Js::TempArenaAllocatorObject *temptempAllocator = scriptContext->GetTemporaryAllocator(u"ByteCodeSerializer");
+        ArenaAllocator *tempAllocator = temptempAllocator->GetAllocator();
         // We cast buffer size to uint32_t* because on Windows, uint32_t = unsigned long = unsigned int
         // On 64-bit clang on linux, this is not true, unsigned long is larger than unsigned int
         // However, the PAL defines uint32_t for us on linux as unsigned int so the cast is safe here.
@@ -2840,7 +2841,7 @@ JsErrorCode JsSerializeScriptCore(const byte *script, size_t cb,
             tempAllocator, static_cast<uint32_t>(cSourceCodeLength), utf8Code,
             functionBody, functionBody->GetHostSrcInfo(), &buffer,
             (uint32_t*) bufferSize);
-        END_TEMP_ALLOCATOR(tempAllocator, scriptContext);
+        scriptContext->ReleaseTemporaryAllocator(temptempAllocator);;
 
         if (SUCCEEDED(hr))
         {
@@ -3476,13 +3477,14 @@ JsErrorCode JsSerializeParserStateCore(
         Js::Utf8SourceInfo* sourceInfo = nullptr;
         loadScriptFlag = (LoadScriptFlag)(loadScriptFlag | LoadScriptFlag_CreateParserState);
 
-        BEGIN_TEMP_ALLOCATOR(tempAllocator, scriptContext, u"ByteCodeSerializer");
+        Js::TempArenaAllocatorObject *temptempAllocator = scriptContext->GetTemporaryAllocator(u"ByteCodeSerializer");
+        ArenaAllocator *tempAllocator = temptempAllocator->GetAllocator();
         // We cast buffer size to uint32_t* because on Windows, uint32_t = unsigned long = unsigned int
         // On 64-bit clang on linux, this is not true, unsigned long is larger than unsigned int
         // However, the PAL defines uint32_t for us on linux as unsigned int so the cast is safe here.
         int32_t hr = scriptContext->SerializeParserState(script, cb, &si, &se, &sourceInfo,
             Js::Constants::GlobalCode, loadScriptFlag, &buffer, (uint32_t*)bufferSize, tempAllocator, &function, nullptr);
-        END_TEMP_ALLOCATOR(tempAllocator, scriptContext);
+        scriptContext->ReleaseTemporaryAllocator(temptempAllocator);;
 
         if (function == nullptr)
         {

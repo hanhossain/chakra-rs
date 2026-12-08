@@ -2458,7 +2458,9 @@ NativeCodeGenerator::GatherCodeGenData(Js::FunctionBody *const topFunctionBody, 
         const auto jitTimeData = Js::FunctionCodeGenJitTimeData::New(recycler, functionBody->GetFunctionInfo(), entryPoint);
         InliningDecider inliningDecider(functionBody, workItem->Type() == JsLoopBodyWorkItemType, false, workItem->GetJitMode());
 
-        BEGIN_TEMP_ALLOCATOR(gatherCodeGenDataAllocator, scriptContext, u"GatherCodeGenData");
+        Js::TempArenaAllocatorObject *tempgatherCodeGenDataAllocator =
+            scriptContext->GetTemporaryAllocator(u"GatherCodeGenData");
+        ArenaAllocator *gatherCodeGenDataAllocator = tempgatherCodeGenDataAllocator->GetAllocator();
 
         ObjTypeSpecFldInfoList* objTypeSpecFldInfoList = JitAnew(gatherCodeGenDataAllocator, ObjTypeSpecFldInfoList, gatherCodeGenDataAllocator);
 
@@ -2507,7 +2509,7 @@ NativeCodeGenerator::GatherCodeGenData(Js::FunctionBody *const topFunctionBody, 
         }
         NEXT_SLISTCOUNTED_ENTRY;
 
-        END_TEMP_ALLOCATOR(gatherCodeGenDataAllocator, scriptContext);
+        scriptContext->ReleaseTemporaryAllocator(tempgatherCodeGenDataAllocator);;
 
 
         auto jitData = workItem->GetJITData();

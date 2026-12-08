@@ -6909,7 +6909,8 @@ Case0:
             return obj;
         }
 
-        BEGIN_TEMP_ALLOCATOR(tempAlloc, scriptContext, u"Runtime")
+        Js::TempArenaAllocatorObject *temptempAlloc = scriptContext->GetTemporaryAllocator(u"Runtime");
+        ArenaAllocator *tempAlloc = temptempAlloc->GetAllocator();
         {
             // Spec mandates that we copy the array into a 'list' before sorting
             // This severely limits the potential for sort side-effects to alter the result
@@ -6980,7 +6981,7 @@ Case0:
                 JS_REENTRANT(jsReentLock, JavascriptOperators::DeleteItem(obj, i, PropertyOperation_ThrowOnDeleteIfNotConfig));
             }
         }
-        END_TEMP_ALLOCATOR(tempAlloc, scriptContext);
+        scriptContext->ReleaseTemporaryAllocator(temptempAlloc);;
 
         // if the Array is not just an array-like object but an actual array we clear the Segment map
         // optimised access CC generates for arrays that may have been mangled by sorting

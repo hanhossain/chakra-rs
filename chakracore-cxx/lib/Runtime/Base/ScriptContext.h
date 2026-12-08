@@ -1378,35 +1378,3 @@ private:
         bool isPhaseComplete;
     };
 }
-
-#define BEGIN_TEMP_ALLOCATOR(allocator, scriptContext, name) \
-    Js::TempArenaAllocatorObject *temp##allocator = scriptContext->GetTemporaryAllocator(name); \
-    ArenaAllocator * allocator = temp##allocator->GetAllocator();
-
-#define END_TEMP_ALLOCATOR(allocator, scriptContext) \
-    scriptContext->ReleaseTemporaryAllocator(temp##allocator);
-
-#define DECLARE_TEMP_ALLOCATOR(allocator) \
-    Js::TempArenaAllocatorObject *temp##allocator = nullptr; \
-    ArenaAllocator * allocator = nullptr;
-
-#define ACQUIRE_TEMP_ALLOCATOR(allocator, scriptContext, name) \
-    temp##allocator = scriptContext->GetTemporaryAllocator(name); \
-    allocator = temp##allocator->GetAllocator();
-
-#define RELEASE_TEMP_ALLOCATOR(allocator, scriptContext) \
-    if (temp##allocator) \
-    scriptContext->ReleaseTemporaryAllocator(temp##allocator);
-
-#define DECLARE_TEMP_GUEST_ALLOCATOR(allocator) \
-    Js::TempGuestArenaAllocatorObject *tempGuest##allocator = nullptr; \
-    ArenaAllocator * allocator = nullptr;
-
-#define ACQUIRE_TEMP_GUEST_ALLOCATOR(allocator, scriptContext, name) \
-    tempGuest##allocator = scriptContext->GetTemporaryGuestAllocator(name); \
-    allocator = tempGuest##allocator->GetAllocator();
-
-#define RELEASE_TEMP_GUEST_ALLOCATOR(allocator, scriptContext) \
-    if (tempGuest##allocator) \
-    scriptContext->ReleaseTemporaryGuestAllocator(tempGuest##allocator);
-

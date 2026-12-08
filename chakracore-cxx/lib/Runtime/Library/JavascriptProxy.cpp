@@ -2403,7 +2403,8 @@ namespace Js
         const PropertyRecord* propertyRecord = nullptr;
         BOOL isTargetExtensible = FALSE;
 
-        BEGIN_TEMP_ALLOCATOR(tempAllocator, requestContext, u"Runtime")
+        Js::TempArenaAllocatorObject *temptempAllocator = requestContext->GetTemporaryAllocator(u"Runtime");
+        ArenaAllocator *tempAllocator = temptempAllocator->GetAllocator();
         {
             // Dictionary containing intersection of keys present in targetKeys and trapResult
             Var lenValue = JavascriptOperators::OP_GetLength(trapResultArray, requestContext);
@@ -2485,7 +2486,7 @@ namespace Js
             // Keys that were not found in targetKeys will continue to remain in the map
             isKeyMissingFromTargetResult = targetToTrapResultMap.Count() != 0;
         }
-        END_TEMP_ALLOCATOR(tempAllocator, requestContext)
+        requestContext->ReleaseTemporaryAllocator(temptempAllocator);
 
 
         // 19.

@@ -544,7 +544,8 @@ void BGParseWorkItem::ParseUTF8Core(Js::ScriptContext* scriptContext)
 
     if (this->parseHR == S_OK)
     {
-        BEGIN_TEMP_ALLOCATOR(tempAllocator, scriptContext, u"BGParseWorkItem");
+        Js::TempArenaAllocatorObject *temptempAllocator = scriptContext->GetTemporaryAllocator(u"BGParseWorkItem");
+        ArenaAllocator *tempAllocator = temptempAllocator->GetAllocator();
         Js::FunctionBody *functionBody = func->GetFunctionBody();
         this->parseHR = Js::ByteCodeSerializer::SerializeToBuffer(
             scriptContext,
@@ -557,7 +558,7 @@ void BGParseWorkItem::ParseUTF8Core(Js::ScriptContext* scriptContext)
             &this->bufferReturnBytes,
             GENERATE_BYTE_CODE_PARSER_STATE | GENERATE_BYTE_CODE_COTASKMEMALLOC
         );
-        END_TEMP_ALLOCATOR(tempAllocator, scriptContext);
+        scriptContext->ReleaseTemporaryAllocator(temptempAllocator);;
         Assert(this->parseHR == S_OK);
     }
     else
