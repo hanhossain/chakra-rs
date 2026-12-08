@@ -4,6 +4,8 @@
 //-------------------------------------------------------------------------------------------------------
 #pragma once
 
+#include "DataStructures/Stack.h"
+
 namespace Js
 {
     class WebAssemblySource;

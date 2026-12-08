@@ -901,8 +901,6 @@ namespace Js
 #ifdef PROFILE_EXEC
         this->CreateProfiler();
 #endif
-
-        this->operationStack = Anew(GeneralAllocator(), JsUtil::Stack<Var>, GeneralAllocator());
     }
 
     void ScriptContext::Initialize()
@@ -1046,17 +1044,19 @@ namespace Js
 
     void ScriptContext::PushObject(Var object)
     {
-        operationStack->Push(object);
+        operation_stack_.push_back(object);
     }
 
     Var ScriptContext::PopObject()
     {
-        return operationStack->Pop();
+        auto res = operation_stack_.back();
+        operation_stack_.pop_back();
+        return res;
     }
 
     BOOL ScriptContext::CheckObject(Var object)
     {
-        return operationStack->Contains(object);
+        return std::ranges::find(operation_stack_, object) != operation_stack_.end();
     }
 
     void ScriptContext::SetHostScriptContext(HostScriptContext *  hostScriptContext)

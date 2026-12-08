@@ -5,6 +5,8 @@
 //-------------------------------------------------------------------------------------------------------
 #pragma once
 
+#include "DataStructures/Stack.h"
+
 namespace Js
 {
     struct ByteCodeWriter

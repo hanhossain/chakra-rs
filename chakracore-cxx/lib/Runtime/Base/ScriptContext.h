@@ -9,7 +9,8 @@
 #include "Common/RejitReason.h"
 #include "Core/ProfileInstrument.h"
 #include "DataStructures/Dictionary.h"
-#include "DataStructures/Stack.h"
+
+#include <vector>
 
 #if DBG || ENABLE_REGEX_CONFIG_OPTIONS
 #define NEED_MISC_ALLOCATOR
@@ -340,8 +341,7 @@ namespace Js
     };
 #endif
 
-    class ScriptContext : public ScriptContextBase, public ScriptContextInfo
-    {
+    class ScriptContext : public ScriptContextBase, public ScriptContextInfo {
         friend class LowererMD;
         friend class RemoteScriptContext;
         friend class GlobalObject; // InitializeCache
@@ -490,7 +490,7 @@ namespace Js
         Profiler * CreateProfiler();
 #endif
 
-public:
+    public:
 #if DBG_DUMP
         uint byteCodeDataSize;
         uint byteCodeAuxiliaryDataSize;
@@ -588,7 +588,7 @@ public:
         bool IsIntConstPropertyOnGlobalUserObject(Js::PropertyId propertyId);
         void TrackIntConstPropertyOnGlobalUserObject(Js::PropertyId propertyId);
 
-private:
+    private:
         //
         // Regex globals
         //
@@ -599,7 +599,8 @@ private:
         UnifiedRegex::TrigramAlphabet* trigramAlphabet;
         UnifiedRegex::RegexStacks *regexStacks;
 
-        JsUtil::Stack<Var>* operationStack;
+        std::vector<Var> operation_stack_{};
+
         Recycler* recycler;
         RecyclerJavascriptNumberAllocator numberAllocator;
 
