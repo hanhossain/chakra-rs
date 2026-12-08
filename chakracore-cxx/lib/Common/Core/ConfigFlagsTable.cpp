@@ -23,18 +23,9 @@
 #pragma init_seg(".CRT$XCAM")
 namespace Js
 {
-    NumberSet::NumberSet() : set(&NoCheckHeapAllocator::Instance) {}
-
-    void NumberSet::Add(uint32_t x)
-    {
-        set.Item(x);
-    }
-
-    bool NumberSet::Contains(uint32_t x)
-    {
-        return set.Contains(x);
-    }
-
+    void NumberSet::Add(uint32_t x) { set_.insert(x); }
+    bool NumberSet::Contains(uint32_t x) const { return set_.contains(x); }
+    bool NumberSet::Empty() const { return set_.empty(); }
 
     NumberPairSet::NumberPairSet() : set(&NoCheckHeapAllocator::Instance) {}
 
