@@ -11,6 +11,9 @@
 #include "Core/ProfileInstrument.h"
 #include "DataStructures/Dictionary.h"
 #include "DataStructures/Stack.h"
+#include "Memory/ArenaAllocator.h"
+
+#include <unordered_set>
 
 #if DBG || ENABLE_REGEX_CONFIG_OPTIONS
 #define NEED_MISC_ALLOCATOR
@@ -481,7 +484,8 @@ namespace Js
 #endif
 
 #if DBG
-        JsUtil::BaseHashSet<void *, ArenaAllocator> bindRef;
+        using BindRefSet = std::unordered_set<void *, std::hash<void *>, std::equal_to<void *>, Memory::StdArenaAllocator<void *>>;
+        BindRefSet bind_ref_;
         int m_iProfileSession;
 #endif
 
