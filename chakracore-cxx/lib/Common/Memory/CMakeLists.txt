@@ -4,6 +4,7 @@ set (CCM_SOURCE_FILES ${CCM_SOURCE_FILES}
     Arena/ArenaAllocatorBase.cpp
     Arena/ArenaMemoryBlock.cpp
     Arena/ArenaData.cpp
+    Arena/InlineCacheAllocator.cpp
     Arena/InlineCacheFreeListPolicy.cpp
     Arena/InPlaceFreeListPolicy.cpp
     Arena/StandAloneFreeListPolicy.cpp
