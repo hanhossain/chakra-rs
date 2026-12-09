@@ -17,38 +17,10 @@
 #include "Memory/Arena/StdArenaAllocator.h"
 #include "Memory/Arena/NoRecoverMemoryJitArenaAllocator.h"
 #include "Memory/Arena/NoRecoverMemoryArenaAllocator.h"
+#include "Memory/Arena/InlineCacheAllocatorInfo.h"
 
 namespace Memory
 {
-#define InlineCacheAuxSlotTypeTag 4
-#define MinPropertyStringInlineCacheSize 1
-#define MinPolymorphicInlineCacheSize 4
-#define MaxPolymorphicInlineCacheSize 32
-
-class InlineCacheAllocatorInfo
-{
-public:
-    struct CacheLayout
-    {
-        intptr_t weakRefs[3];
-        intptr_t strongRef;
-    };
-
-    struct FreeObject
-    {
-        intptr_t blankSlots[3];
-        FreeObject * next;
-    };
-
-    static_assert(sizeof(CacheLayout) == sizeof(FreeObject));
-    static_assert(offsetof(CacheLayout, strongRef) == offsetof(FreeObject, next));
-    static_assert(sizeof(CacheLayout) == 32);
-    static const size_t ObjectAlignmentBitShift = 5;
-    static const size_t ObjectAlignment = 1 << ObjectAlignmentBitShift;
-    static const size_t MaxObjectSize = MaxPolymorphicInlineCacheSize * sizeof(CacheLayout);
-};
-
-
 #define InlineCacheFreeListTag 0x01
 #define InlineCacheAllocatorTraits InlineCacheFreeListPolicy, InlineCacheAllocatorInfo::ObjectAlignmentBitShift, true, InlineCacheAllocatorInfo::MaxObjectSize
 
