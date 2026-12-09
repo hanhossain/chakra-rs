@@ -1,6 +1,7 @@
 set (CCM_SOURCE_FILES ${CCM_SOURCE_FILES}
     AllocationPolicyManager.cpp
     ArenaAllocator.cpp
+    Arena/ArenaAllocatorBase.cpp
     Arena/ArenaMemoryBlock.cpp
     Arena/ArenaData.cpp
     CustomHeap.cpp
