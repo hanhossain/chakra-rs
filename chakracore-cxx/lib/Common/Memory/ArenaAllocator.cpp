@@ -73,6 +73,25 @@ ArenaAllocatorBase<TFreeListPolicy, ObjectAlignmentBitShiftArg, RequireObjectAli
     ReleaseHeapMemory();
     TFreeListPolicy::Release(this->freeList);
 }
+template <class TFreeListPolicy, size_t ObjectAlignmentBitShiftArg, bool RequireObjectAlignment, size_t MaxObjectSize>
+void ArenaAllocatorBase<TFreeListPolicy, ObjectAlignmentBitShiftArg, RequireObjectAlignment, MaxObjectSize>::Reset() {
+    ASSERT_THREAD();
+    Assert(!lockBlockList);
+
+    freeList = TFreeListPolicy::Reset(freeList);
+    ArenaMemoryTracking::ReportFreeAll(this);
+
+    if (this->blockState == 1) {
+        Assert(this->bigBlocks != nullptr && this->fullBlocks == nullptr && this->mallocBlocks == nullptr &&
+               this->bigBlocks->nextBigBlock == nullptr);
+        Assert(this->largestHole == 0);
+        Assert(cacheBlockEnd == bigBlocks->GetBytes() + bigBlocks->nbytes);
+        Assert(bigBlocks->GetBytes() <= cacheBlockCurrent && cacheBlockCurrent <= cacheBlockEnd);
+        cacheBlockCurrent = bigBlocks->GetBytes();
+        return;
+    }
+    FullReset();
+}
 
 template <class TFreeListPolicy, size_t ObjectAlignmentBitShiftArg, bool RequireObjectAlignment, size_t MaxObjectSize>
 void
@@ -92,6 +111,25 @@ Move(ArenaAllocatorBase *srcAllocator)
     AllocatorFieldMove(this, srcAllocator, fullBlocks);
     AllocatorFieldMove(this, srcAllocator, blockState);
     AllocatorFieldMove(this, srcAllocator, freeList);
+}
+template <class TFreeListPolicy, size_t ObjectAlignmentBitShiftArg, bool RequireObjectAlignment, size_t MaxObjectSize>
+void ArenaAllocatorBase<TFreeListPolicy, ObjectAlignmentBitShiftArg, RequireObjectAlignment, MaxObjectSize>::Clear() {
+    ASSERT_THREAD();
+    Assert(!lockBlockList);
+    ArenaMemoryTracking::ReportFreeAll(this);
+
+    freeList = TFreeListPolicy::Reset(freeList);
+#ifdef ARENA_ALLOCATOR_FREE_LIST_SIZE
+    this->freeListSize = 0;
+#endif
+    ReleaseMemory();
+    this->cacheBlockCurrent = nullptr;
+    this->cacheBlockEnd = nullptr;
+    this->bigBlocks = nullptr;
+    this->fullBlocks = nullptr;
+    this->largestHole = 0;
+    this->mallocBlocks = nullptr;
+    this->blockState = 0;
 }
 
 template <class TFreeListPolicy, size_t ObjectAlignmentBitShiftArg, bool RequireObjectAlignment, size_t MaxObjectSize>

@@ -16,8 +16,6 @@ namespace Memory
 struct ArenaMemoryBlock;
 struct BigBlock;
 
-#define ASSERT_THREAD() AssertMsg(this->pageAllocator->ValidThreadAccess(), "Arena allocation should only be used by a single thread")
-
 // Basic data layout of arena allocators. This data should be all that is needed
 // to perform operations that traverse all allocated memory in the arena:
 // the recycler used this to mark through registered arenas and inline cache
@@ -87,47 +85,11 @@ public:
     ArenaAllocatorBase(char16_t const* name, PageAllocator * pageAllocator, void (*outOfMemoryFunc)(), void (*recoverMemoryFunc)() = JsUtil::ExternalApi::RecoverUnusedMemory);
     ~ArenaAllocatorBase();
 
-    void Reset()
-    {
-        ASSERT_THREAD();
-        Assert(!lockBlockList);
-
-        freeList = TFreeListPolicy::Reset(freeList);
-        ArenaMemoryTracking::ReportFreeAll(this);
-
-        if (this->blockState == 1)
-        {
-            Assert(this->bigBlocks != nullptr && this->fullBlocks == nullptr && this->mallocBlocks == nullptr && this->bigBlocks->nextBigBlock == nullptr);
-            Assert(this->largestHole == 0);
-            Assert(cacheBlockEnd == bigBlocks->GetBytes() + bigBlocks->nbytes);
-            Assert(bigBlocks->GetBytes() <= cacheBlockCurrent && cacheBlockCurrent <= cacheBlockEnd);
-            cacheBlockCurrent = bigBlocks->GetBytes();
-            return;
-        }
-        FullReset();
-    }
+    void Reset();
 
     void Move(ArenaAllocatorBase *srcAllocator);
 
-    void Clear()
-    {
-        ASSERT_THREAD();
-        Assert(!lockBlockList);
-        ArenaMemoryTracking::ReportFreeAll(this);
-
-        freeList = TFreeListPolicy::Reset(freeList);
-#ifdef ARENA_ALLOCATOR_FREE_LIST_SIZE
-        this->freeListSize = 0;
-#endif
-        ReleaseMemory();
-        this->cacheBlockCurrent = nullptr;
-        this->cacheBlockEnd = nullptr;
-        this->bigBlocks = nullptr;
-        this->fullBlocks = nullptr;
-        this->largestHole = 0;
-        this->mallocBlocks = nullptr;
-        this->blockState = 0;
-    }
+    void Clear();
 
     size_t AllocatedSize();     // amount of memory allocated
     size_t Size();              // amount of allocated memory is used.
@@ -688,10 +650,6 @@ public:
 
     void ZeroAll();
 };
-
-
-
-#undef ASSERT_THREAD
 
 class RefCounted
 {
