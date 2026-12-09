@@ -24,6 +24,7 @@
 #include "Language/SourceTextModuleRecord.h"
 #include "Library/ThrowErrorObject.h"
 #include "Library/StackScriptFunction.h"
+#include "Memory/Arena/CacheAllocator.h"
 
 namespace Js
 {
