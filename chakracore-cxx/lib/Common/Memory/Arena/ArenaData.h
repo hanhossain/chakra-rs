@@ -1,0 +1,34 @@
+#pragma once
+namespace Memory {
+struct BigBlock;
+struct ArenaMemoryBlock;
+
+// Basic data layout of arena allocators. This data should be all that is needed
+// to perform operations that traverse all allocated memory in the arena:
+// the recycler used this to mark through registered arenas and inline cache
+// allocator uses this to zero out allocated memory.
+class ArenaData {
+protected:
+    ArenaData(PageAllocator *pageAllocator);
+
+protected:
+    BigBlock *bigBlocks;
+    BigBlock *fullBlocks;
+    ArenaMemoryBlock *mallocBlocks;
+    PageAllocator *pageAllocator;
+    char *cacheBlockCurrent;
+    bool lockBlockList;
+
+public:
+    BigBlock *GetBigBlocks(bool background) const;
+    BigBlock *GetFullBlocks() const;
+    ArenaMemoryBlock *GetMemoryBlocks() const;
+    PageAllocator *GetPageAllocator() const;
+
+    bool IsBlockListLocked() const;
+    void SetLockBlockList(bool lock);
+
+protected:
+    void UpdateCacheBlock() const;
+};
+} // namespace Memory
