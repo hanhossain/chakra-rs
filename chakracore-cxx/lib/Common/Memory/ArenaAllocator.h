@@ -20,54 +20,11 @@
 #include "Memory/Arena/InlineCacheAllocatorInfo.h"
 #include "Memory/Arena/InlineCacheFreeListPolicy.h"
 #include "Memory/Arena/InlineCacheAllocator.h"
+#include "Memory/Arena/CacheAllocator.h"
 
 namespace Memory
 {
 bool IsAll(byte* buffer, size_t size, byte c);
-
-#define CacheAllocatorTraits StandAloneFreeListPolicy
-
-class CacheAllocator : public ArenaAllocatorBase<CacheAllocatorTraits>
-{
-public:
-    CacheAllocator(const char16_t* name, PageAllocator * pageAllocator, void(*outOfMemoryFunc)()) :
-        ArenaAllocatorBase<CacheAllocatorTraits>(name, pageAllocator, outOfMemoryFunc)
-#if DBG
-        , verifiedAllZeroAndLockedDown(false)
-#endif
-    {}
-
-    char * Alloc(size_t requestedBytes)
-    {
-        DebugOnly(Unlock());
-        return AllocInternal(requestedBytes);
-    }
-
-    char * AllocZero(size_t nbytes)
-    {
-        char * buffer = Alloc(nbytes);
-        memset(buffer, 0, nbytes);
-#if DBG
-        // Since we successfully allocated, we shouldn't have integer overflow here
-        memset(buffer + nbytes, 0, Math::Align(nbytes, ArenaAllocatorBase::ObjectAlignment) - nbytes);
-#endif
-        return buffer;
-    }
-
-#if DBG
-    bool verifiedAllZeroAndLockedDown;
-    ~CacheAllocator();
-    void CheckIsAllZero(bool lockdown);
-    void Unlock();
-    void Free(void * buffer, size_t byteSize)
-    {
-        Unlock();
-        ArenaAllocatorBase::Free(buffer, byteSize);
-    }
-#endif
-
-    void ZeroAll();
-};
 
 class RefCounted
 {
