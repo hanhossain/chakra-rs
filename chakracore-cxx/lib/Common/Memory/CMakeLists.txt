@@ -5,6 +5,7 @@ set (CCM_SOURCE_FILES ${CCM_SOURCE_FILES}
     Arena/ArenaMemoryBlock.cpp
     Arena/ArenaData.cpp
     Arena/InPlaceFreeListPolicy.cpp
+    Arena/StandAloneFreeListPolicy.cpp
     CustomHeap.cpp
     FfiRecycler.cpp
     ForcedMemoryConstraints.cpp
