@@ -470,9 +470,8 @@ namespace Js
         InlineCache * valueOfInlineCache;
         InlineCache * toStringInlineCache;
 
-        typedef JsUtil::BaseHashSet<Js::PropertyId, ArenaAllocator> PropIdSetForConstProp;
-        PropIdSetForConstProp * intConstPropsOnGlobalObject;
-        PropIdSetForConstProp * intConstPropsOnGlobalUserObject;
+        std::unordered_set<PropertyId> int_const_props_on_global_object_;
+        std::unordered_set<PropertyId> int_const_props_on_global_user_object_;
 
         void * firstInterpreterFrameReturnAddress;
 #ifdef SEPARATE_ARENA

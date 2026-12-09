@@ -130,7 +130,7 @@ namespace Js
 #if DBG
         , isInitialized(false)
         , isCloningGlobal(false)
-        , bind_ref_(BindRefSet(Memory::StdArenaAllocator<void *>(MiscAllocator())))
+        , bind_ref_(Memory::StdArenaAllocator<void *>(miscAllocator))
 #endif
 #ifdef REJIT_STATS
         , rejitStatsMap(nullptr)
@@ -149,8 +149,6 @@ namespace Js
         , url(u"")
         , startupComplete(false)
         , nextPendingClose(nullptr)
-        , intConstPropsOnGlobalObject(nullptr)
-        , intConstPropsOnGlobalUserObject(nullptr)
         , emptyStringPropertyId(Js::PropertyIds::_none)
     {
        // Don't use throwing memory allocation in ctor, as exception in ctor doesn't cause the dtor to be called
@@ -215,8 +213,6 @@ namespace Js
         bailoutReasonCounts = Anew(GeneralAllocator(), BailoutStatsMap, GeneralAllocator());
         bailoutReasonCountsCap = Anew(GeneralAllocator(), BailoutStatsMap, GeneralAllocator());
 #endif
-        intConstPropsOnGlobalObject = Anew(GeneralAllocator(), PropIdSetForConstProp, GeneralAllocator());
-        intConstPropsOnGlobalUserObject = Anew(GeneralAllocator(), PropIdSetForConstProp, GeneralAllocator());
     }
 
     void ScriptContext::ShutdownClearSourceLists()
@@ -3299,24 +3295,20 @@ ScriptContext::GetJitFuncRangeCache()
     }
 #endif
 
-    bool ScriptContext::IsIntConstPropertyOnGlobalObject(Js::PropertyId propId)
-    {
-        return intConstPropsOnGlobalObject->ContainsKey(propId);
+    bool ScriptContext::IsIntConstPropertyOnGlobalObject(Js::PropertyId propId) {
+        return int_const_props_on_global_object_.contains(propId);
     }
 
-    void ScriptContext::TrackIntConstPropertyOnGlobalObject(Js::PropertyId propertyId)
-    {
-        intConstPropsOnGlobalObject->AddNew(propertyId);
+    void ScriptContext::TrackIntConstPropertyOnGlobalObject(Js::PropertyId propertyId) {
+        int_const_props_on_global_object_.insert(propertyId);
     }
 
-    bool ScriptContext::IsIntConstPropertyOnGlobalUserObject(Js::PropertyId propertyId)
-    {
-        return intConstPropsOnGlobalUserObject->ContainsKey(propertyId) != NULL;
+    bool ScriptContext::IsIntConstPropertyOnGlobalUserObject(Js::PropertyId propertyId) {
+        return int_const_props_on_global_user_object_.contains(propertyId) != NULL;
     }
 
-    void ScriptContext::TrackIntConstPropertyOnGlobalUserObject(Js::PropertyId propertyId)
-    {
-        intConstPropsOnGlobalUserObject->AddNew(propertyId);
+    void ScriptContext::TrackIntConstPropertyOnGlobalUserObject(Js::PropertyId propertyId) {
+        int_const_props_on_global_user_object_.insert(propertyId);
     }
 
     void ScriptContext::AddCalleeSourceInfoToList(Utf8SourceInfo* sourceInfo)

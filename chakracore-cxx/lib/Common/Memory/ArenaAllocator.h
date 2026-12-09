@@ -428,6 +428,7 @@ public:
 
     // TODO: does this need to be noexcept?
     explicit StdArenaAllocator(ArenaAllocator *arena) noexcept : arena_(arena) {}
+    explicit StdArenaAllocator(ArenaAllocator &arena) noexcept : arena_(&arena) {}
 
     // TODO: does this need to be noexcept?
     template<typename U> StdArenaAllocator(const StdArenaAllocator<U> &other) noexcept : arena_(other.arena_) {}
