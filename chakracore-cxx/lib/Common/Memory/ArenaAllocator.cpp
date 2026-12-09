@@ -16,29 +16,6 @@ const uint Memory::StandAloneFreeListPolicy::MaxEntriesGrowth;
 // We need this function to be inlined for perf
 template BVSparseNode<JitArenaAllocator> * BVSparse<JitArenaAllocator>::NodeFromIndex(BVIndex i, typename WriteBarrierFieldTypeTraits<BVSparseNode*, JitArenaAllocator>::Type** prevNextFieldOut, bool create);
 
-ArenaData::ArenaData(PageAllocator * pageAllocator) :
-    pageAllocator(pageAllocator),
-    bigBlocks(nullptr),
-    mallocBlocks(nullptr),
-    fullBlocks(nullptr),
-    cacheBlockCurrent(nullptr),
-    lockBlockList(false)
-{
-}
-
-void ArenaData::UpdateCacheBlock() const
-{
-    if (bigBlocks != nullptr)
-    {
-        size_t currentByte = (cacheBlockCurrent - bigBlocks->GetBytes());
-        // Avoid writing to the page unnecessary, it might be write watched
-        if (currentByte != bigBlocks->currentByte)
-        {
-            bigBlocks->currentByte = currentByte;
-        }
-    }
-}
-
 template <class TFreeListPolicy, size_t ObjectAlignmentBitShiftArg, bool RequireObjectAlignment, size_t MaxObjectSize>
 ArenaAllocatorBase<TFreeListPolicy, ObjectAlignmentBitShiftArg, RequireObjectAlignment, MaxObjectSize>::
 ArenaAllocatorBase(const char16_t* name, PageAllocator * pageAllocator, void(*outOfMemoryFunc)(), void(*recoverMemoryFunc)()) :

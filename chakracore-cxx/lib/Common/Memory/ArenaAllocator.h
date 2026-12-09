@@ -10,51 +10,12 @@
 #include "Memory/Arena/ArenaAllocator.h"
 #include "Memory/Arena/JitArenaAllocator.h"
 #include "Memory/Arena/ArenaMemoryBlock.h"
+#include "Memory/Arena/ArenaData.h"
 
 namespace Memory
 {
 struct ArenaMemoryBlock;
 struct BigBlock;
-
-// Basic data layout of arena allocators. This data should be all that is needed
-// to perform operations that traverse all allocated memory in the arena:
-// the recycler used this to mark through registered arenas and inline cache
-// allocator uses this to zero out allocated memory.
-class ArenaData
-{
-protected:
-    ArenaData(PageAllocator * pageAllocator);
-
-protected:
-    BigBlock * bigBlocks;
-    BigBlock * fullBlocks;
-    ArenaMemoryBlock * mallocBlocks;
-    PageAllocator * pageAllocator;
-    char * cacheBlockCurrent;
-    bool lockBlockList;
-
-public:
-    BigBlock* GetBigBlocks(bool background)
-    {
-        if (!background)
-        {
-            UpdateCacheBlock();
-        }
-        return bigBlocks;
-    }
-    BigBlock* GetFullBlocks() { return fullBlocks; }
-    ArenaMemoryBlock * GetMemoryBlocks() { return mallocBlocks; }
-    PageAllocator * GetPageAllocator() const
-    {
-        return pageAllocator;
-    }
-
-    bool IsBlockListLocked() { return lockBlockList; }
-    void SetLockBlockList(bool lock) { lockBlockList = lock; }
-
-protected:
-    void UpdateCacheBlock() const;
-};
 
 // Implements most of memory management operations over ArenaData.
 // The TFreeListPolicy handles free-listing for "small objects". There
