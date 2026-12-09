@@ -15,20 +15,10 @@
 #include "Memory/Arena/InPlaceFreeListPolicy.h"
 #include "Memory/Arena/StandAloneFreeListPolicy.h"
 #include "Memory/Arena/StdArenaAllocator.h"
+#include "Memory/Arena/NoRecoverMemoryJitArenaAllocator.h"
 
 namespace Memory
 {
-// This allocator by default on OOM does not attempt to recover memory from Recycler, just throws OOM.
-class NoRecoverMemoryJitArenaAllocator : public JitArenaAllocator
-{
-public:
-    NoRecoverMemoryJitArenaAllocator(const char16_t* name, PageAllocator * pageAllocator, void(*outOfMemoryFunc)()) :
-        JitArenaAllocator(name, pageAllocator, outOfMemoryFunc, NULL)
-    {
-    }
-};
-
-
 // This allocator by default on OOM does not attempt to recover memory from Recycler, just throws OOM.
 class NoRecoverMemoryArenaAllocator : public ArenaAllocator
 {
