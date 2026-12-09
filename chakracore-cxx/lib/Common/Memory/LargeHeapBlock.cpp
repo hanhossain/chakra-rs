@@ -3,6 +3,7 @@
 // Licensed under the MIT license. See LICENSE.txt file in the project root for full license information.
 //-------------------------------------------------------------------------------------------------------
 #include "LargeHeapBlock.h"
+#include "Memory/Verifier.h"
 
 static_assert(
     sizeof(LargeObjectHeader) == HeapConstants::ObjectGranularity ||
@@ -272,13 +273,13 @@ LargeHeapBlock::ReleasePagesSweep(Recycler * recycler)
 
 void LargeHeapBlock::VerifyPageHeapPattern()
 {
-    if (!IsAll(reinterpret_cast<byte*>(pageHeapData->objectPageAddr), pageHeapData->paddingBytes, PageHeapMemFill))
+    if (!Verifier::IsAll(reinterpret_cast<byte*>(pageHeapData->objectPageAddr), pageHeapData->paddingBytes, PageHeapMemFill))
     {
         Assert(false);
         ReportFatalException(NULL, E_FAIL, Fatal_Recycler_MemoryCorruption, 2);
     }
 
-    if (!IsAll(reinterpret_cast<byte*>(pageHeapData->objectEndAddr), pageHeapData->unusedBytes, PageHeapMemFill))
+    if (!Verifier::IsAll(reinterpret_cast<byte*>(pageHeapData->objectEndAddr), pageHeapData->unusedBytes, PageHeapMemFill))
     {
         Assert(false);
         ReportFatalException(NULL, E_FAIL, Fatal_Recycler_MemoryCorruption, 2);

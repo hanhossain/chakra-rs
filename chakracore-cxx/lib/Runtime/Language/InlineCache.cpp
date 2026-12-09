@@ -2,7 +2,7 @@
 // Copyright (C) Microsoft. All rights reserved.
 // Licensed under the MIT license. See LICENSE.txt file in the project root for full license information.
 //-------------------------------------------------------------------------------------------------------
-
+#include "Memory/Verifier.h"
 #if ENABLE_NATIVE_CODEGEN
 #include "JITType.h"
 #endif
@@ -359,7 +359,7 @@ namespace Js
     void InlineCache::Clear()
     {
 #if DBG
-        if (!IsAll((byte*)this, sizeof(InlineCache), 0))
+        if (!Memory::Verifier::IsAll((byte*)this, sizeof(InlineCache), 0))
 #endif
         {
             memset(this, 0, sizeof(InlineCache));
@@ -1096,7 +1096,7 @@ namespace Js
     void IsInstInlineCache::Clear()
     {
 #if DBG
-        if (!IsAll((byte*)this, sizeof(IsInstInlineCache), 0))
+        if (!Memory::Verifier::IsAll((byte*)this, sizeof(IsInstInlineCache), 0))
 #endif
         {
             memset(this, 0, sizeof(IsInstInlineCache));

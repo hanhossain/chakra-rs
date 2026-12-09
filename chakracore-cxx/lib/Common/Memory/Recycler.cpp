@@ -5,6 +5,7 @@
 #include "Recycler.h"
 
 #include "Memory/Arena/ArenaMemoryBlock.h"
+#include "Memory/Verifier.h"
 
 #include <print>
 
@@ -5866,7 +5867,7 @@ Recycler::VerifyZeroFill(void * address, size_t size)
     }
 #endif
 
-    Assert(IsAll(static_cast<byte*>(address), size, expectedFill));
+    Assert(Verifier::IsAll(static_cast<byte*>(address), size, expectedFill));
 }
 
 void
@@ -5961,7 +5962,7 @@ void Recycler::VerifyCheck(bool cond, std::string_view msg, void * address, void
 
 void Recycler::VerifyCheckFill(void * address, size_t size)
 {
-    Assert(IsAll(static_cast<byte*>(address), size, Recycler::VerifyMemFill));
+    Assert(Verifier::IsAll(static_cast<byte*>(address), size, Recycler::VerifyMemFill));
 }
 
 void Recycler::VerifyCheckPadExplicitFreeList(void * address, size_t size)

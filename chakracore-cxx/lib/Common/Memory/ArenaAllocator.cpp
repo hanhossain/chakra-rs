@@ -12,11 +12,3 @@
 template BVSparseNode<JitArenaAllocator> * BVSparse<JitArenaAllocator>::NodeFromIndex(BVIndex i, typename WriteBarrierFieldTypeTraits<BVSparseNode*, JitArenaAllocator>::Type** prevNextFieldOut, bool create);
 
 #undef ASSERT_THREAD
-
-namespace Memory
-{
-    bool IsAll(byte* buffer, size_t size, byte c)
-    {
-        return size == 0 || ((*buffer == c) && (size == 1 || memcmp(buffer, buffer + 1, size - 1) == 0));
-    }
-}
