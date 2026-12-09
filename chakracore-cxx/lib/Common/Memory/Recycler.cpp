@@ -4,6 +4,8 @@
 //-------------------------------------------------------------------------------------------------------
 #include "Recycler.h"
 
+#include "Memory/Arena/ArenaMemoryBlock.h"
+
 #include <print>
 
 #include "Memory/RecyclerWatsonTelemetry.h"
