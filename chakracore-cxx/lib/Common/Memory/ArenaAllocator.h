@@ -16,19 +16,10 @@
 #include "Memory/Arena/StandAloneFreeListPolicy.h"
 #include "Memory/Arena/StdArenaAllocator.h"
 #include "Memory/Arena/NoRecoverMemoryJitArenaAllocator.h"
+#include "Memory/Arena/NoRecoverMemoryArenaAllocator.h"
 
 namespace Memory
 {
-// This allocator by default on OOM does not attempt to recover memory from Recycler, just throws OOM.
-class NoRecoverMemoryArenaAllocator : public ArenaAllocator
-{
-public:
-    NoRecoverMemoryArenaAllocator(const char16_t* name, PageAllocator * pageAllocator, void (*outOfMemoryFunc)()) :
-        ArenaAllocator(name, pageAllocator, outOfMemoryFunc, NULL)
-    {
-    }
-};
-
 #define InlineCacheAuxSlotTypeTag 4
 #define MinPropertyStringInlineCacheSize 1
 #define MinPolymorphicInlineCacheSize 4
