@@ -4,6 +4,8 @@
 //-------------------------------------------------------------------------------------------------------
 #include "Memory/ArenaAllocator.h"
 
+#include "Memory/Arena/ArenaMemoryBlock.h"
+
 #define ASSERT_THREAD() AssertMsg(this->pageAllocator->ValidThreadAccess(), "Arena allocation should only be used by a single thread")
 
 // The VS2013 linker treats this as a redefinition of an already

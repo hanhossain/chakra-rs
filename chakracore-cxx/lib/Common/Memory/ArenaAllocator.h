@@ -9,37 +9,12 @@
 
 #include "Memory/Arena/ArenaAllocator.h"
 #include "Memory/Arena/JitArenaAllocator.h"
+#include "Memory/Arena/ArenaMemoryBlock.h"
 
 namespace Memory
 {
+struct ArenaMemoryBlock;
 struct BigBlock;
-struct ArenaMemoryBlock
-{
-    union
-    {
-        ArenaMemoryBlock * next;
-        BigBlock * nextBigBlock;
-    };
-    size_t nbytes;
-
-    char * GetBytes() const
-    {
-        return (reinterpret_cast<char *>(const_cast<ArenaMemoryBlock *>(this))) + sizeof(ArenaMemoryBlock);
-    }
-};
-
-struct BigBlock : public ArenaMemoryBlock
-{
-public:
-    PageAllocation * allocation;
-    size_t currentByte;
-
-    char * GetBytes() const
-    {
-        return const_cast<char*>(reinterpret_cast<const char*>(this)) + sizeof(BigBlock);
-    }
-};
-
 
 #define ASSERT_THREAD() AssertMsg(this->pageAllocator->ValidThreadAccess(), "Arena allocation should only be used by a single thread")
 
