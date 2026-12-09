@@ -12,6 +12,7 @@
 #include "DataStructures/Dictionary.h"
 #include "DataStructures/Stack.h"
 #include "Memory/ArenaAllocator.h"
+#include "Memory/Arena/CacheAllocator.h"
 
 #include <unordered_set>
 

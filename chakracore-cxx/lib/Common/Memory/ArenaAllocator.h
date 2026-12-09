@@ -20,4 +20,3 @@
 #include "Memory/Arena/InlineCacheAllocatorInfo.h"
 #include "Memory/Arena/InlineCacheFreeListPolicy.h"
 #include "Memory/Arena/InlineCacheAllocator.h"
-#include "Memory/Arena/CacheAllocator.h"
