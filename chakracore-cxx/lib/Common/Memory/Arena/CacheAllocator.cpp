@@ -1,0 +1,87 @@
+#include "CacheAllocator.h"
+namespace Memory {
+#if DBG
+void CacheAllocator::CheckIsAllZero(bool lockdown) {
+    ArenaMemoryBlock *memoryBlock = this->mallocBlocks;
+    while (memoryBlock != nullptr) {
+        Assert(IsAll(reinterpret_cast<byte *>(memoryBlock->GetBytes()), memoryBlock->nbytes, 0));
+        memoryBlock = memoryBlock->next;
+    }
+
+    if (verifiedAllZeroAndLockedDown && lockdown) {
+        return;
+    }
+    UpdateCacheBlock();
+    BigBlock *blockp = this->bigBlocks;
+    while (blockp != NULL) {
+        Assert(IsAll(reinterpret_cast<byte *>(blockp->GetBytes()), blockp->currentByte, 0));
+        if (lockdown) {
+            uint32_t oldProtect;
+            VirtualProtect(blockp->allocation->GetAddress(), blockp->allocation->GetSize(), PAGE_READONLY, &oldProtect);
+        }
+        blockp = blockp->nextBigBlock;
+    }
+
+    blockp = this->fullBlocks;
+    while (blockp != NULL) {
+        Assert(IsAll(reinterpret_cast<byte *>(blockp->GetBytes()), blockp->currentByte, 0));
+        if (lockdown) {
+            uint32_t oldProtect;
+            VirtualProtect(blockp->allocation->GetAddress(), blockp->allocation->GetSize(), PAGE_READONLY, &oldProtect);
+        }
+        blockp = blockp->nextBigBlock;
+    }
+
+    if (lockdown) {
+        verifiedAllZeroAndLockedDown = true;
+    }
+}
+
+void CacheAllocator::Unlock() {
+    if (verifiedAllZeroAndLockedDown) {
+        // restore the pages to read-write before returning to page allocator
+        BigBlock *bigBlock = this->bigBlocks;
+        while (bigBlock != NULL) {
+            uint32_t oldProtect;
+            VirtualProtect(bigBlock->allocation->GetAddress(), bigBlock->allocation->GetSize(), PAGE_READWRITE,
+                           &oldProtect);
+            bigBlock = bigBlock->nextBigBlock;
+        }
+
+        bigBlock = this->fullBlocks;
+        while (bigBlock != NULL) {
+            uint32_t oldProtect;
+            VirtualProtect(bigBlock->allocation->GetAddress(), bigBlock->allocation->GetSize(), PAGE_READWRITE,
+                           &oldProtect);
+            bigBlock = bigBlock->nextBigBlock;
+        }
+
+        verifiedAllZeroAndLockedDown = false;
+    }
+}
+
+CacheAllocator::~CacheAllocator() { Unlock(); }
+
+#endif
+
+void CacheAllocator::ZeroAll() {
+    UpdateCacheBlock();
+    BigBlock *blockp = this->bigBlocks;
+    while (blockp != NULL) {
+        memset(blockp->GetBytes(), 0, blockp->currentByte);
+        blockp = blockp->nextBigBlock;
+    }
+    blockp = this->fullBlocks;
+    while (blockp != NULL) {
+        memset(blockp->GetBytes(), 0, blockp->currentByte);
+        blockp = blockp->nextBigBlock;
+    }
+
+    ArenaMemoryBlock *memoryBlock = this->mallocBlocks;
+    while (memoryBlock != nullptr) {
+        ArenaMemoryBlock *next = memoryBlock->next;
+        memset(memoryBlock->GetBytes(), 0, memoryBlock->nbytes);
+        memoryBlock = next;
+    }
+}
+} // namespace Memory
