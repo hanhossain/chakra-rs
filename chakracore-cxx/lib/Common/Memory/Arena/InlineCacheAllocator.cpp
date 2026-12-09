@@ -1,4 +1,5 @@
 #include "InlineCacheAllocator.h"
+#include "Memory/Verifier.h"
 namespace Memory {
 #if DBG
 void InlineCacheAllocator::CheckIsAllZero(bool lockdown)
@@ -13,10 +14,10 @@ void InlineCacheAllocator::CheckIsAllZero(bool lockdown)
         {
             unsigned char* weakRefBytes = reinterpret_cast<unsigned char*>(cache->weakRefs);
 #ifdef ARENA_MEMORY_VERIFY
-            Assert(IsAll(weakRefBytes, sizeof(cache->weakRefs), 0)
-                || IsAll(weakRefBytes, sizeof(cache->weakRefs), InlineCacheFreeListPolicy::DbgFreeMemFill));
+            Assert(Verifier::IsAll(weakRefBytes, sizeof(cache->weakRefs), 0)
+                || Verifier::IsAll(weakRefBytes, sizeof(cache->weakRefs), InlineCacheFreeListPolicy::DbgFreeMemFill));
 #else
-            Assert(IsAll(weakRefBytes, sizeof(cache->weakRefs), 0));
+            Assert(Verifier::IsAll(weakRefBytes, sizeof(cache->weakRefs), 0));
 #endif
         }
 
@@ -44,10 +45,10 @@ void InlineCacheAllocator::CheckIsAllZero(bool lockdown)
             // will be debug pattern filled (specifically, at least their weak reference slots).
             // All other caches must be zeroed out (again, at least their weak reference slots).
 #ifdef ARENA_MEMORY_VERIFY
-            Assert(IsAll(weakRefBytes, sizeof(cache->weakRefs), 0)
-                || IsAll(weakRefBytes, sizeof(cache->weakRefs), InlineCacheFreeListPolicy::DbgFreeMemFill));
+            Assert(Verifier::IsAll(weakRefBytes, sizeof(cache->weakRefs), 0)
+                || Verifier::IsAll(weakRefBytes, sizeof(cache->weakRefs), InlineCacheFreeListPolicy::DbgFreeMemFill));
 #else
-            Assert(IsAll(weakRefBytes, sizeof(cache->weakRefs), 0));
+            Assert(Verifier::IsAll(weakRefBytes, sizeof(cache->weakRefs), 0));
 #endif
         }
 
@@ -70,10 +71,10 @@ void InlineCacheAllocator::CheckIsAllZero(bool lockdown)
             char* weakRefBytes = reinterpret_cast<char*>(cache->weakRefs);
 
 #ifdef ARENA_MEMORY_VERIFY
-            Assert(IsAll(reinterpret_cast<byte*>(weakRefBytes), sizeof(cache->weakRefs), 0)
-                || IsAll(reinterpret_cast<byte*>(weakRefBytes), sizeof(cache->weakRefs), InlineCacheFreeListPolicy::DbgFreeMemFill));
+            Assert(Verifier::IsAll(reinterpret_cast<byte*>(weakRefBytes), sizeof(cache->weakRefs), 0)
+                || Verifier::IsAll(reinterpret_cast<byte*>(weakRefBytes), sizeof(cache->weakRefs), InlineCacheFreeListPolicy::DbgFreeMemFill));
 #else
-            Assert(IsAll(weakRefBytes, sizeof(cache->weakRefs), 0));
+            Assert(Verifier::IsAll(weakRefBytes, sizeof(cache->weakRefs), 0));
 #endif
         }
         if (lockdown)

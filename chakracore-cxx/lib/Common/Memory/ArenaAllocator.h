@@ -21,8 +21,3 @@
 #include "Memory/Arena/InlineCacheFreeListPolicy.h"
 #include "Memory/Arena/InlineCacheAllocator.h"
 #include "Memory/Arena/CacheAllocator.h"
-
-namespace Memory
-{
-bool IsAll(byte* buffer, size_t size, byte c);
-}

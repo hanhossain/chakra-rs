@@ -1,10 +1,12 @@
 #include "CacheAllocator.h"
+#include "Memory/Verifier.h"
+
 namespace Memory {
 #if DBG
 void CacheAllocator::CheckIsAllZero(bool lockdown) {
     ArenaMemoryBlock *memoryBlock = this->mallocBlocks;
     while (memoryBlock != nullptr) {
-        Assert(IsAll(reinterpret_cast<byte *>(memoryBlock->GetBytes()), memoryBlock->nbytes, 0));
+        Assert(Verifier::IsAll(reinterpret_cast<byte *>(memoryBlock->GetBytes()), memoryBlock->nbytes, 0));
         memoryBlock = memoryBlock->next;
     }
 
@@ -14,7 +16,7 @@ void CacheAllocator::CheckIsAllZero(bool lockdown) {
     UpdateCacheBlock();
     BigBlock *blockp = this->bigBlocks;
     while (blockp != NULL) {
-        Assert(IsAll(reinterpret_cast<byte *>(blockp->GetBytes()), blockp->currentByte, 0));
+        Assert(Verifier::IsAll(reinterpret_cast<byte *>(blockp->GetBytes()), blockp->currentByte, 0));
         if (lockdown) {
             uint32_t oldProtect;
             VirtualProtect(blockp->allocation->GetAddress(), blockp->allocation->GetSize(), PAGE_READONLY, &oldProtect);
@@ -24,7 +26,7 @@ void CacheAllocator::CheckIsAllZero(bool lockdown) {
 
     blockp = this->fullBlocks;
     while (blockp != NULL) {
-        Assert(IsAll(reinterpret_cast<byte *>(blockp->GetBytes()), blockp->currentByte, 0));
+        Assert(Verifier::IsAll(reinterpret_cast<byte *>(blockp->GetBytes()), blockp->currentByte, 0));
         if (lockdown) {
             uint32_t oldProtect;
             VirtualProtect(blockp->allocation->GetAddress(), blockp->allocation->GetSize(), PAGE_READONLY, &oldProtect);

@@ -39,6 +39,7 @@ set (CCM_SOURCE_FILES ${CCM_SOURCE_FILES}
     SmallNormalHeapBlock.cpp
     SmallNormalHeapBucket.cpp
     VirtualAllocWrapper.cpp
+    Verifier.cpp
     )
 
 if(CC_TARGETS_AMD64)
