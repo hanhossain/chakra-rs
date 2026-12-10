@@ -15,7 +15,7 @@ tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
 
 [dev-dependencies]
 pretty_assertions = "1.4.1"
-rstest = "0.28.0"
+rstest = "0.29.1"
 
 [features]
 compile-cpp = ["chakracore-sys/compile-cpp"]
