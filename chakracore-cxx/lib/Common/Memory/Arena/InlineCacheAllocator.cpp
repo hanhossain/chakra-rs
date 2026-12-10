@@ -140,8 +140,8 @@ void InlineCacheAllocator::ZeroAll() {
     UpdateCacheBlock();
 
     // We zero the weakRefs part of each cache in the arena unconditionally.  The strongRef slot is zeroed only
-    // if it isn't tagged with InlineCacheFreeListTag.  That's so we don't lose our free list, which is
-    // formed by caches linked via their strongRef slot tagged with InlineCacheFreeListTag.  On the other hand,
+    // if it isn't tagged with InlineCacheFreeListPolicy::Tag.  That's so we don't lose our free list, which is
+    // formed by caches linked via their strongRef slot tagged with InlineCacheFreeListPolicy::Tag.  On the other hand,
     // inline caches that require invalidation use the same slot as a pointer (untagged) to the cache's address
     // in the invalidation list.  Hence, we must zero the strongRef slot when untagged to ensure the cache
     // doesn't appear registered for invalidation when it's actually blank (which would trigger asserts in
@@ -153,8 +153,8 @@ void InlineCacheAllocator::ZeroAll() {
         CacheLayout *endPtr = reinterpret_cast<CacheLayout *>(bigBlock->GetBytes() + bigBlock->currentByte);
         for (CacheLayout *cache = reinterpret_cast<CacheLayout *>(bigBlock->GetBytes()); cache < endPtr; cache++) {
             memset(cache->weakRefs, 0, sizeof(cache->weakRefs));
-            // We want to preserve the free list, whose next pointers are tagged with InlineCacheFreeListTag.
-            if ((cache->strongRef & InlineCacheFreeListTag) == 0)
+            // We want to preserve the free list, whose next pointers are tagged with InlineCacheFreeListPolicy::Tag.
+            if ((cache->strongRef & InlineCacheFreeListPolicy::Tag) == 0)
                 cache->strongRef = 0;
 
             if (cache->weakRefs[0] != NULL || cache->weakRefs[1] != NULL || cache->weakRefs[2] != NULL) {
@@ -170,8 +170,8 @@ void InlineCacheAllocator::ZeroAll() {
         CacheLayout *endPtr = reinterpret_cast<CacheLayout *>(bigBlock->GetBytes() + bigBlock->currentByte);
         for (CacheLayout *cache = reinterpret_cast<CacheLayout *>(bigBlock->GetBytes()); cache < endPtr; cache++) {
             memset(cache->weakRefs, 0, sizeof(cache->weakRefs));
-            // We want to preserve the free list, whose next pointers are tagged with InlineCacheFreeListTag.
-            if ((cache->strongRef & InlineCacheFreeListTag) == 0)
+            // We want to preserve the free list, whose next pointers are tagged with InlineCacheFreeListPolicy::Tag.
+            if ((cache->strongRef & InlineCacheFreeListPolicy::Tag) == 0)
                 cache->strongRef = 0;
 
             if (cache->weakRefs[0] != NULL || cache->weakRefs[1] != NULL || cache->weakRefs[2] != NULL) {
@@ -188,8 +188,8 @@ void InlineCacheAllocator::ZeroAll() {
         CacheLayout *endPtr = reinterpret_cast<CacheLayout *>(memoryBlock->GetBytes() + memoryBlock->nbytes);
         for (CacheLayout *cache = reinterpret_cast<CacheLayout *>(memoryBlock->GetBytes()); cache < endPtr; cache++) {
             memset(cache->weakRefs, 0, sizeof(cache->weakRefs));
-            // We want to preserve the free list, whose next pointers are tagged with InlineCacheFreeListTag.
-            if ((cache->strongRef & InlineCacheFreeListTag) == 0)
+            // We want to preserve the free list, whose next pointers are tagged with InlineCacheFreeListPolicy::Tag.
+            if ((cache->strongRef & InlineCacheFreeListPolicy::Tag) == 0)
                 cache->strongRef = 0;
 
             if (cache->weakRefs[0] != NULL || cache->weakRefs[1] != NULL || cache->weakRefs[2] != NULL) {
