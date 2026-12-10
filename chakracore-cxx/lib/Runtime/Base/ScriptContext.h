@@ -13,6 +13,7 @@
 #include "DataStructures/Stack.h"
 #include "Memory/ArenaAllocator.h"
 #include "Memory/Arena/CacheAllocator.h"
+#include "Memory/Arena/StdArenaAllocator.h"
 
 #include <unordered_set>
 
