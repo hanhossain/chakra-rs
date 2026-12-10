@@ -6,6 +6,7 @@
 #include "Backend.h"
 #include "NativeEntryPointData.h"
 #include "JitTransferData.h"
+#include "Memory/Arena/InlineCacheAllocatorInfo.h"
 
 static_assert(sizeof(ObjTypeSpecFldIDL) == sizeof(ObjTypeSpecFldInfo));
 
@@ -921,8 +922,8 @@ ObjTypeSpecFldInfo* ObjTypeSpecFldInfo::CreateFrom(uint id, Js::PolymorphicInlin
     }
 #endif
     // Let's get the types.
-    Js::Type* localTypes[MaxPolymorphicInlineCacheSize];
-    ObjTypeSpecPolymorphicInfo localPolymorphicInfo[MaxPolymorphicInlineCacheSize];
+    Js::Type* localTypes[Memory::InlineCacheAllocatorInfo::MaxPolymorphicInlineCacheSize];
+    ObjTypeSpecPolymorphicInfo localPolymorphicInfo[Memory::InlineCacheAllocatorInfo::MaxPolymorphicInlineCacheSize];
 
     uint16 typeNumber = 0;
     for (uint16 i = firstNonEmptyCacheIndex; i < polyCacheSize; i++)

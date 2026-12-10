@@ -4,6 +4,7 @@
 //-------------------------------------------------------------------------------------------------------
 #pragma once
 
+#include "Memory/Arena/InlineCacheAllocatorInfo.h"
 #include "Memory/Arena/InlineCacheAllocator.h"
 
 #define TypeWithAuxSlotTag(_t) \
@@ -504,10 +505,10 @@ namespace Js
 
     public:
 
-        bool CanAllocateBigger() { return GetSize() < MaxPolymorphicInlineCacheSize; }
+        bool CanAllocateBigger() { return GetSize() < Memory::InlineCacheAllocatorInfo::MaxPolymorphicInlineCacheSize; }
         static uint16 GetNextSize(uint16 currentSize)
         {
-            if (currentSize == MaxPolymorphicInlineCacheSize)
+            if (currentSize == Memory::InlineCacheAllocatorInfo::MaxPolymorphicInlineCacheSize)
             {
                 return 0;
             }
@@ -518,7 +519,7 @@ namespace Js
             }
             else
             {
-                Assert(currentSize >= MinPolymorphicInlineCacheSize && currentSize <= (MaxPolymorphicInlineCacheSize / 2));
+                Assert(currentSize >= MinPolymorphicInlineCacheSize && currentSize <= (Memory::InlineCacheAllocatorInfo::MaxPolymorphicInlineCacheSize / 2));
                 return currentSize * 2;
             }
         }
@@ -676,7 +677,7 @@ namespace Js
             : PolymorphicInlineCache(inlineCaches, size), functionBody(functionBody), next(nullptr), prev(nullptr)
         {
             Assert((size == 0 && inlineCaches == nullptr) ||
-                (inlineCaches != nullptr && size >= MinPolymorphicInlineCacheSize && size <= MaxPolymorphicInlineCacheSize));
+                (inlineCaches != nullptr && size >= MinPolymorphicInlineCacheSize && size <= Memory::InlineCacheAllocatorInfo::MaxPolymorphicInlineCacheSize));
         }
     public:
         static FunctionBodyPolymorphicInlineCache * New(uint16 size, FunctionBody * functionBody);
@@ -698,7 +699,7 @@ namespace Js
             : PolymorphicInlineCache(inlineCaches, size), javascriptLibrary(javascriptLibrary)
         {
             Assert((size == 0 && inlineCaches == nullptr) ||
-                (inlineCaches != nullptr && size >= MinPropertyStringInlineCacheSize && size <= MaxPolymorphicInlineCacheSize));
+                (inlineCaches != nullptr && size >= MinPropertyStringInlineCacheSize && size <= Memory::InlineCacheAllocatorInfo::MaxPolymorphicInlineCacheSize));
         }
 
     public:
