@@ -8,6 +8,7 @@
 #include "Base/ScriptContextProfiler.h"
 #include "NativeEntryPointData.h"
 #include "JitTransferData.h"
+#include "Memory/Arena/NoRecoverMemoryJitArenaAllocator.h"
 
 #include <memory>
 

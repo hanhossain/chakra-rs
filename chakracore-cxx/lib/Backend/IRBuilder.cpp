@@ -6,6 +6,7 @@
 #include "Backend.h"
 
 #include "Library/ForInObjectEnumerator.h"
+#include "Memory/Arena/NoRecoverMemoryJitArenaAllocator.h"
 
 #pragma prefast(push)
 #pragma prefast(disable:28652, "Prefast complains that the OR are causing the compiler to emit dynamic initializers and the variable to be allocated in read/write mem...")

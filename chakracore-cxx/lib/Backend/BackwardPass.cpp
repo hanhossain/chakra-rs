@@ -5,6 +5,7 @@
 
 #include <string>
 #include "Backend.h"
+#include "Memory/Arena/NoRecoverMemoryJitArenaAllocator.h"
 
 #define INLINEEMETAARG_COUNT 3
 #define IsTrueOrFalse(value)     ((value) ? u"True" : u"False")

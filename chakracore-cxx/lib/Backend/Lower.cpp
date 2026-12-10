@@ -15,6 +15,7 @@
 #include "Types/JavascriptStaticEnumerator.h"
 #include "Library/ForInObjectEnumerator.h"
 #include "WasmReader.h"
+#include "Memory/Arena/NoRecoverMemoryJitArenaAllocator.h"
 
 ///----------------------------------------------------------------------------
 ///
