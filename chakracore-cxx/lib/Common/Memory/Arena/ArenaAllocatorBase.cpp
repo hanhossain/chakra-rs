@@ -1,5 +1,7 @@
 #include "ArenaAllocatorBase.h"
 
+#include "InlineCacheFreeListPolicy.h"
+
 #define ASSERT_THREAD()                                                                                                \
     AssertMsg(this->pageAllocator->ValidThreadAccess(), "Arena allocation should only be used by a single thread")
 
@@ -528,5 +530,5 @@ void Memory::ArenaAllocatorBase<TFreeListPolicy, ObjectAlignmentBitShiftArg, Req
 namespace Memory {
 template class ArenaAllocatorBase<InPlaceFreeListPolicy>;
 template class ArenaAllocatorBase<StandAloneFreeListPolicy>;
-template class ArenaAllocatorBase<InlineCacheAllocatorTraits>;
+template class ArenaAllocatorBase<InlineCacheFreeListPolicy, InlineCacheAllocatorInfo::ObjectAlignmentBitShift, true, InlineCacheAllocatorInfo::MaxObjectSize>;
 }

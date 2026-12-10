@@ -1,6 +1,7 @@
 #include "InlineCacheFreeListPolicy.h"
 namespace Memory {
-void *InlineCacheFreeListPolicy::New(ArenaAllocatorBase<InlineCacheAllocatorTraits> *allocator) {
+void *InlineCacheFreeListPolicy::New(
+    ArenaAllocatorBase<InlineCacheFreeListPolicy, ObjectAlignmentBitShift, true, MaxObjectSize> *allocator) {
     return NewInternal();
 }
 
@@ -28,7 +29,7 @@ void *InlineCacheFreeListPolicy::Allocate(void *policy, size_t size) {
 
     if (NULL != freeObject) {
         freeObjectLists[index] =
-            reinterpret_cast<FreeObject *>(reinterpret_cast<intptr_t>(freeObject->next) & ~InlineCacheFreeListTag);
+            reinterpret_cast<FreeObject *>(reinterpret_cast<intptr_t>(freeObject->next) & ~Tag);
 
 #ifdef ARENA_MEMORY_VERIFY
         // Make sure the next pointer bytes are also DbgFreeMemFill-ed, before we give them out.
@@ -47,7 +48,7 @@ void *InlineCacheFreeListPolicy::Free(void *policy, void *object, size_t size) {
     size_t index = (size >> InlineCacheAllocatorInfo::ObjectAlignmentBitShift) - 1;
 
     freeObject->next =
-        reinterpret_cast<FreeObject *>(reinterpret_cast<intptr_t>(freeObjectLists[index]) | InlineCacheFreeListTag);
+        reinterpret_cast<FreeObject *>(reinterpret_cast<intptr_t>(freeObjectLists[index]) | Tag);
     freeObjectLists[index] = freeObject;
     return policy;
 }

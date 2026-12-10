@@ -1,18 +1,16 @@
 #pragma once
-#include "InlineCacheAllocatorInfo.h"
+#include "Memory/Allocator.h"
+#include "Memory/Arena/InlineCacheAllocatorInfo.h"
 
 namespace Memory {
-#define InlineCacheFreeListTag 0x01
-#define InlineCacheAllocatorTraits                                                                                     \
-    InlineCacheFreeListPolicy, InlineCacheAllocatorInfo::ObjectAlignmentBitShift, true,                                \
-        InlineCacheAllocatorInfo::MaxObjectSize
-
 class InlineCacheFreeListPolicy : public InlineCacheAllocatorInfo {
 public:
+    static constexpr std::size_t Tag = 0x01;
 #ifdef DBG
-    static const unsigned char DbgFreeMemFill = DbgMemFill;
+    static constexpr unsigned char DbgFreeMemFill = DbgMemFill;
 #endif
-    static void *New(ArenaAllocatorBase<InlineCacheAllocatorTraits> *allocator);
+    static void *
+    New(ArenaAllocatorBase<InlineCacheFreeListPolicy, ObjectAlignmentBitShift, true, MaxObjectSize> *allocator);
     static void *Allocate(void *policy, size_t size);
     static void *Free(void *policy, void *object, size_t size);
     static void *Reset(void *policy);
