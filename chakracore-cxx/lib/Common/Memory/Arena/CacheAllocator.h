@@ -1,4 +1,6 @@
 #pragma once
+#include "Memory/Arena/StandAloneFreeListPolicy.h"
+
 namespace Memory {
 class CacheAllocator : public ArenaAllocatorBase<StandAloneFreeListPolicy> {
 public:

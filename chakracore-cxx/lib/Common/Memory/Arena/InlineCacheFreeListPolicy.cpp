@@ -1,4 +1,7 @@
 #include "InlineCacheFreeListPolicy.h"
+
+#include "StandAloneFreeListPolicy.h"
+
 namespace Memory {
 void *InlineCacheFreeListPolicy::New(
     ArenaAllocatorBase<InlineCacheFreeListPolicy, ObjectAlignmentBitShift, true, MaxObjectSize> *allocator) {
@@ -86,5 +89,26 @@ void InlineCacheFreeListPolicy::Release(void *policy) {
     if (NULL != policy) {
         Reset(policy);
     }
+}
+void InlineCacheFreeListPolicy::PrepareFreeObject(void *object, size_t size) {
+#ifdef ARENA_MEMORY_VERIFY
+    // In debug builds if we're verifying arena memory to avoid "use after free" problems, we want to fill the whole
+    // object with the debug pattern here. There is a very subtle point here.  Inline caches can be allocated and
+    // freed in batches. This happens commonly when a PolymorphicInlineCache grows, frees up its old array of inline
+    // caches, and allocates a bigger one.  ArenaAllocatorBase::AllocInternal when allocating an object from the
+    // free list will verify that the entire object - not just its first sizeof(InlineCache) worth of bytes - is
+    // filled with the debug pattern.
+    memset(object, StandAloneFreeListPolicy::DbgFreeMemFill, size);
+#else
+    // On the other hand, in retail builds when we don't do arena memory validation we want to zero out the whole
+    // object, so that during every subsequent garbage collection we don't try to trace pointers from freed objects
+    // (inside ClearCacheIfHasDeadWeakRefs) and check if they are still reachable.  Note that in
+    // ClearCacheIfHasDeadWeakRefs we cannot distinguish between live inline caches and portions of free objects.
+    // That's again because inline caches may be allocated and freed in batches, in which case only the first cache
+    // in the batch gets the free object's next pointer tag.  The rest of the batch is indistinguishable from a
+    // batch of live caches.  Hence, we scan them all for pointers to unreachable objects, and it makes good sense
+    // to zero these bytes out, to avoid unnecessary Recycler::IsObjectMarked calls.
+    memset(object, NULL, size);
+#endif
 }
 } // namespace Memory

@@ -1,6 +1,7 @@
 #include "ArenaAllocatorBase.h"
 
 #include "InlineCacheFreeListPolicy.h"
+#include "StandAloneFreeListPolicy.h"
 
 #define ASSERT_THREAD()                                                                                                \
     AssertMsg(this->pageAllocator->ValidThreadAccess(), "Arena allocation should only be used by a single thread")
