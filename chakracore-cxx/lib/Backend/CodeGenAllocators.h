@@ -3,18 +3,21 @@
 // Licensed under the MIT license. See LICENSE.txt file in the project root for full license information.
 //-------------------------------------------------------------------------------------------------------
 #pragma once
+#include "Memory/Arena/NoRecoverMemoryArenaAllocator.h"
 
-template<typename TAlloc, typename TPreReservedAlloc>
-class CodeGenAllocators
-{
+template <typename TAlloc, typename TPreReservedAlloc>
+class CodeGenAllocators {
     // emitBufferManager depends on allocator which in turn depends on pageAllocator, make sure the sequence is right
 private:
     PageAllocator pageAllocator;
-    NoRecoverMemoryArenaAllocator  allocator;
+    NoRecoverMemoryArenaAllocator allocator;
+
 public:
     EmitBufferManager<TAlloc, TPreReservedAlloc, std::recursive_mutex> emitBufferManager;
 
-    CodeGenAllocators(AllocationPolicyManager * policyManager, Js::ScriptContext * scriptContext, ThreadContextInfo * threadContext, CustomHeap::CodePageAllocators<TAlloc, TPreReservedAlloc> * codePageAllocators);
+    CodeGenAllocators(AllocationPolicyManager *policyManager, Js::ScriptContext *scriptContext,
+                      ThreadContextInfo *threadContext,
+                      CustomHeap::CodePageAllocators<TAlloc, TPreReservedAlloc> *codePageAllocators);
     ~CodeGenAllocators();
 
 #if DBG
