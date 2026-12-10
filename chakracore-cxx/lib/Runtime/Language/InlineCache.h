@@ -4,6 +4,8 @@
 //-------------------------------------------------------------------------------------------------------
 #pragma once
 
+#include "Memory/Arena/InlineCacheAllocator.h"
+
 #define TypeWithAuxSlotTag(_t) \
     (reinterpret_cast<Type*>(reinterpret_cast<size_t>(_t) | InlineCacheAuxSlotTypeTag))
 #define TypeWithoutAuxSlotTag(_t) \

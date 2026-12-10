@@ -23,8 +23,8 @@ public:
     static_assert(sizeof(CacheLayout) == sizeof(FreeObject));
     static_assert(offsetof(CacheLayout, strongRef) == offsetof(FreeObject, next));
     static_assert(sizeof(CacheLayout) == 32);
-    static const size_t ObjectAlignmentBitShift = 5;
-    static const size_t ObjectAlignment = 1 << ObjectAlignmentBitShift;
-    static const size_t MaxObjectSize = MaxPolymorphicInlineCacheSize * sizeof(CacheLayout);
+    static constexpr size_t ObjectAlignmentBitShift = 5;
+    static constexpr size_t ObjectAlignment = 1 << ObjectAlignmentBitShift;
+    static constexpr size_t MaxObjectSize = MaxPolymorphicInlineCacheSize * sizeof(CacheLayout);
 };
 } // namespace Memory
