@@ -18,6 +18,8 @@
 #include "ByteCode/OpCodeUtilAsmJs.h"
 #endif
 
+#include "Memory/Arena/NoRecoverMemoryArenaAllocator.h"
+
 namespace Js
 {
     template<> int AsmJsEncoder::GetOffset<int>() const{return mIntOffset;}

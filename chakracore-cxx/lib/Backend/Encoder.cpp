@@ -8,6 +8,7 @@
 #include "NativeEntryPointData.h"
 #include "JitTransferData.h"
 #include "LazyBailOutRecord.h"
+#include "Memory/Arena/NoRecoverMemoryArenaAllocator.h"
 
 ///----------------------------------------------------------------------------
 ///

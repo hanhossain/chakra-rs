@@ -5,6 +5,7 @@
 
 #include "Backend.h"
 #include "Language/JavascriptFunctionArgIndex.h"
+#include "Memory/Arena/NoRecoverMemoryArenaAllocator.h"
 
 const Js::OpCode LowererMD::MDUncondBranchOpcode = Js::OpCode::B;
 const Js::OpCode LowererMD::MDMultiBranchOpcode = Js::OpCode::BR;
