@@ -7,6 +7,8 @@
 #include "Backend.h"
 
 #include "SccLiveness.h"
+#include "Memory/Arena/NoRecoverMemoryJitArenaAllocator.h"
+
 #define IsTrueOrFalse(value)     ((value) ? u"True" : u"False")
 
 char const * const RegNames[RegNumCount] =

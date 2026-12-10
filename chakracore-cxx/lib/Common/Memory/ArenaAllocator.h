@@ -15,4 +15,3 @@
 #include "Memory/Arena/InPlaceFreeListPolicy.h"
 #include "Memory/Arena/StandAloneFreeListPolicy.h"
 #include "Memory/Arena/StdArenaAllocator.h"
-#include "Memory/Arena/NoRecoverMemoryJitArenaAllocator.h"

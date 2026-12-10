@@ -10,6 +10,7 @@
 #endif
 
 #include "Library/ForInObjectEnumerator.h"
+#include "Memory/Arena/NoRecoverMemoryJitArenaAllocator.h"
 
 Func::Func(JitArenaAllocator *alloc, JITTimeWorkItem * workItem,
     ThreadContextInfo * threadContextInfo,
