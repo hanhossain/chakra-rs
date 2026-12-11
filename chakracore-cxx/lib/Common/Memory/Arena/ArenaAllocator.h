@@ -37,7 +37,7 @@ class ArenaAllocator : public ArenaAllocatorBase<InPlaceFreeListPolicy> {
 public:
     ArenaAllocator(const char16_t *name, PageAllocator *pageAllocator, void (*outOfMemoryFunc)(),
                    void (*recoverMemoryFunc)() = JsUtil::ExternalApi::RecoverUnusedMemory)
-        : ArenaAllocatorBase<InPlaceFreeListPolicy>(name, pageAllocator, outOfMemoryFunc, recoverMemoryFunc) {}
+        : ArenaAllocatorBase(name, pageAllocator, outOfMemoryFunc, recoverMemoryFunc) {}
 
     char *Alloc(size_t requestedBytes) { return AllocInternal(requestedBytes); }
 
