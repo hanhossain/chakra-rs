@@ -91,7 +91,4 @@ void InPlaceFreeListPolicy::VerifyFreeObjectIsFreeMemFilled(void *object, size_t
     }
 }
 #endif
-
-template class ArenaAllocatorBase<InPlaceFreeListPolicy>;
-
 } // namespace Memory
