@@ -141,7 +141,7 @@ Recycler::AllocWithAttributesInlined(size_t size)
             // with partial GC, we don't traverse ITrackable
             // So we have to mark all objects that could be in the ITrackable graph
             // This includes JavascriptDispatch and HostVariant
-            this->clientTrackedObjectList.Prepend(&this->clientTrackedObjectAllocator, memBlock);
+            this->clientTrackedObjectList.Prepend(this->GetClientTrackedMemoryAllocator(), memBlock);
         }
         else
         {

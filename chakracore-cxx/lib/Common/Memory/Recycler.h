@@ -34,6 +34,9 @@ class JavascriptThreadService;
 class ThreadContext;
 
 namespace Memory {
+struct BigBlock;
+struct ArenaMemoryBlock;
+class ArenaData;
 
 template <typename T>
 class RecyclerRootPtr;
@@ -660,6 +663,9 @@ public:
     };
 
 private:
+    class RecyclerImpl;
+    std::shared_ptr<RecyclerImpl> impl_;
+
     class AutoSwitchCollectionStates {
     public:
         AutoSwitchCollectionStates(Recycler *recycler, CollectionState entryState, CollectionState exitState)
@@ -899,7 +905,7 @@ private:
     int32_t needIdleDecommitSignal;
 
     SListBase<void *> clientTrackedObjectList;
-    ArenaAllocator clientTrackedObjectAllocator;
+    ArenaAllocator *GetClientTrackedMemoryAllocator() const;
 
     size_t partialUncollectedAllocBytes;
 
@@ -1717,7 +1723,6 @@ private:
 
     typedef SList<ObjectBeforeCollectCallbackData> ObjectBeforeCollectCallbackList;
     ObjectBeforeCollectCallbackList *objectBeforeCollectCallbackList;
-    ArenaAllocator objectBeforeCollectCallbackArena;
 
     enum ObjectBeforeCollectCallbackState {
         ObjectBeforeCollectCallback_None,

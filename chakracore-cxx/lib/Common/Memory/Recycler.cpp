@@ -4,6 +4,7 @@
 //-------------------------------------------------------------------------------------------------------
 #include "Recycler.h"
 
+#include "Memory/Arena/ArenaAllocator.h"
 #include "Memory/Arena/ArenaMemoryBlock.h"
 #include "Memory/Verifier.h"
 
@@ -78,6 +79,17 @@ static void *GetStackBase();
 template char *Recycler::AllocWithAttributesInlined<NoBit, false>(size_t size);
 template char *Recycler::RealAlloc<NoBit, false>(HeapInfo *heap, size_t size);
 
+class Recycler::RecyclerImpl {
+    friend Recycler;
+    ArenaAllocator client_tracked_object_allocator_;
+    ArenaAllocator object_before_collect_callback_arena_;
+
+    explicit RecyclerImpl(ArenaAllocator client_tracked_object_allocator,
+                          ArenaAllocator object_before_collect_callback_arena)
+        : client_tracked_object_allocator_(std::move(client_tracked_object_allocator)),
+          object_before_collect_callback_arena_(std::move(object_before_collect_callback_arena)) {}
+};
+
 struct Recycler::GuestArenaAllocator : public ArenaAllocator {
     GuestArenaAllocator(__in_z char16_t const *name, PageAllocator *pageAllocator, void (*outOfMemoryFunc)())
         : ArenaAllocator(name, pageAllocator, outOfMemoryFunc), pendingDelete(false) {}
@@ -87,20 +99,20 @@ struct Recycler::GuestArenaAllocator : public ArenaAllocator {
 
 Recycler::Recycler(AllocationPolicyManager *policyManager, IdleDecommitPageAllocator *pageAllocator,
                    void (*outOfMemoryFunc)(), Js::ConfigFlagsTable &configFlagsTable)
-    : collectionStateChangedObserver(this),
+    : impl_(new RecyclerImpl(ArenaAllocator{u"CTO-List", pageAllocator, Js::Throw::OutOfMemory},
+                             ArenaAllocator{u"BeforeCollect-List", pageAllocator, Js::Throw::OutOfMemory})),
+      collectionStateChangedObserver(this),
       collectionState(CollectionStateNotCollecting, &collectionStateChangedObserver),
       recyclerFlagsTable(configFlagsTable), autoHeap(policyManager, configFlagsTable, pageAllocator),
       threadService(nullptr), markPagePool(configFlagsTable), parallelMarkPagePool1(configFlagsTable),
       parallelMarkPagePool2(configFlagsTable), parallelMarkPagePool3(configFlagsTable),
       markContext(this, &this->markPagePool), parallelMarkContext1(this, &this->parallelMarkPagePool1),
       parallelMarkContext2(this, &this->parallelMarkPagePool2),
-      parallelMarkContext3(this, &this->parallelMarkPagePool3),
-      clientTrackedObjectAllocator(u"CTO-List", pageAllocator, Js::Throw::OutOfMemory),
-      outOfMemoryFunc(outOfMemoryFunc), recyclerSweepManager(nullptr), inEndMarkOnLowMemory(false),
-      enableScanInteriorPointers(false), enableScanImplicitRoots(false), disableCollectOnAllocationHeuristics(false),
-      skipStack(false), backgroundFinishMarkCount(0), hasPendingUnpinnedObject(false),
-      hasPendingConcurrentFindRoot(false), queueTrackedObject(false),
-      enableConcurrentMark(false), // Default to non-concurrent
+      parallelMarkContext3(this, &this->parallelMarkPagePool3), outOfMemoryFunc(outOfMemoryFunc),
+      recyclerSweepManager(nullptr), inEndMarkOnLowMemory(false), enableScanInteriorPointers(false),
+      enableScanImplicitRoots(false), disableCollectOnAllocationHeuristics(false), skipStack(false),
+      backgroundFinishMarkCount(0), hasPendingUnpinnedObject(false), hasPendingConcurrentFindRoot(false),
+      queueTrackedObject(false), enableConcurrentMark(false), // Default to non-concurrent
       enableParallelMark(false), enableConcurrentSweep(false), concurrentThread(NULL), concurrentWorkReadyEvent(NULL),
       concurrentWorkDoneEvent(NULL), parallelThread1(this, &Recycler::ParallelWorkFunc<0>),
       parallelThread2(this, &Recycler::ParallelWorkFunc<1>), priorityBoost(false), isAborting(false),
@@ -138,7 +150,6 @@ Recycler::Recycler(AllocationPolicyManager *policyManager, IdleDecommitPageAlloc
       ,
       isPageHeapEnabled(false), capturePageHeapAllocStack(false), capturePageHeapFreeStack(false),
       objectBeforeCollectCallbackList(nullptr), objectBeforeCollectCallbackState(ObjectBeforeCollectCallback_None),
-      objectBeforeCollectCallbackArena(u"BeforeCollect-List", pageAllocator, Js::Throw::OutOfMemory),
       pendingWriteBarrierBlockMap(&HeapAllocator::Instance) {
 
 #ifdef RECYCLER_MEMORY_VERIFY
@@ -299,7 +310,7 @@ Recycler::~Recycler() {
         return false;
     });
 
-    clientTrackedObjectList.Clear(&this->clientTrackedObjectAllocator);
+    clientTrackedObjectList.Clear(&this->impl_->client_tracked_object_allocator_);
 
 #if DBG
     // Disable idle decommit asserts
@@ -365,7 +376,6 @@ void Recycler::RootRelease(void *obj, uint *count) {
         } else {
             pinnedObjectMap.Remove(obj);
         }
-
     }
 
     // Any time a root is removed during a GC, it indicates that an exhaustive
@@ -2671,7 +2681,7 @@ void Recycler::ProcessClientTrackedObjects() {
             RECYCLER_STATS_INC(this, clientTrackedObjectCount);
         }
 
-        this->clientTrackedObjectList.Clear(&this->clientTrackedObjectAllocator);
+        this->clientTrackedObjectList.Clear(&this->impl_->client_tracked_object_allocator_);
     }
 }
 
@@ -2679,7 +2689,7 @@ void Recycler::ClearPartialCollect() {
     Assert(!this->DoQueueTrackedObject());
     this->autoHeap.unusedPartialCollectFreeBytes = 0;
     this->partialUncollectedAllocBytes = 0;
-    this->clientTrackedObjectList.Clear(&this->clientTrackedObjectAllocator);
+    this->clientTrackedObjectList.Clear(&this->impl_->client_tracked_object_allocator_);
     this->uncollectedNewPageCountPartialCollect = static_cast<size_t>(-1);
 }
 
@@ -4471,6 +4481,8 @@ void Recycler::PrintCollectTrace(Js::Phase phase, bool finish, bool noConcurrent
 }
 #endif
 
+ArenaAllocator *Recycler::GetClientTrackedMemoryAllocator() const { return &impl_->client_tracked_object_allocator_; }
+
 #ifdef RECYCLER_STATS
 void Recycler::PrintHeapBlockStats(char16_t const *name, HeapBlock::HeapBlockType type) {
     size_t liveCount = collectionStats.heapBlockCount[type] - collectionStats.heapBlockFreeCount[type];
@@ -5318,7 +5330,7 @@ bool Recycler::ProcessObjectBeforeCollectCallbacks(bool atShutdown /*= false*/) 
     // conflicting usage of the callback map, we swap it out. New registration will go to a new map.
     std::unique_ptr<ObjectBeforeCollectCallbackList, std::function<void(ObjectBeforeCollectCallbackList *)>>
         oldCallbackList{objectBeforeCollectCallbackList, [this](ObjectBeforeCollectCallbackList *callbackList) {
-                            DeleteObject<ArenaAllocator>(&objectBeforeCollectCallbackArena, callbackList);
+                            DeleteObject<ArenaAllocator>(&impl_->object_before_collect_callback_arena_, callbackList);
                         }};
     this->objectBeforeCollectCallbackList = nullptr;
 
@@ -5354,7 +5366,7 @@ bool Recycler::ProcessObjectBeforeCollectCallbacks(bool atShutdown /*= false*/) 
             oldCallbackList = std::unique_ptr<ObjectBeforeCollectCallbackList,
                                               std::function<void(ObjectBeforeCollectCallbackList *)>>{
                 this->objectBeforeCollectCallbackList, [this](ObjectBeforeCollectCallbackList *callbackList) {
-                    DeleteObject<ArenaAllocator>(&objectBeforeCollectCallbackArena, callbackList);
+                    DeleteObject<ArenaAllocator>(&impl_->object_before_collect_callback_arena_, callbackList);
                 }};
             this->objectBeforeCollectCallbackList = tmp;
 
