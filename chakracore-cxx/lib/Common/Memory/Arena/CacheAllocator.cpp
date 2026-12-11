@@ -2,6 +2,30 @@
 #include "Memory/Verifier.h"
 
 namespace Memory {
+CacheAllocator::CacheAllocator(const char16_t *name, PageAllocator *pageAllocator, void (*outOfMemoryFunc)())
+    : ArenaAllocatorBase(name, pageAllocator, outOfMemoryFunc)
+#if DBG
+      ,
+      verifiedAllZeroAndLockedDown(false)
+#endif
+{
+}
+
+char *CacheAllocator::Alloc(size_t requestedBytes) {
+    DebugOnly(Unlock());
+    return AllocInternal(requestedBytes);
+}
+
+char *CacheAllocator::AllocZero(size_t nbytes) {
+    char *buffer = Alloc(nbytes);
+    memset(buffer, 0, nbytes);
+#if DBG
+    // Since we successfully allocated, we shouldn't have integer overflow here
+    memset(buffer + nbytes, 0, Math::Align(nbytes, ArenaAllocatorBase::ObjectAlignment) - nbytes);
+#endif
+    return buffer;
+}
+
 #if DBG
 void CacheAllocator::CheckIsAllZero(bool lockdown) {
     ArenaMemoryBlock *memoryBlock = this->mallocBlocks;
@@ -60,6 +84,11 @@ void CacheAllocator::Unlock() {
 
         verifiedAllZeroAndLockedDown = false;
     }
+}
+
+void CacheAllocator::Free(void *buffer, size_t byteSize) {
+    Unlock();
+    ArenaAllocatorBase::Free(buffer, byteSize);
 }
 
 CacheAllocator::~CacheAllocator() { Unlock(); }
