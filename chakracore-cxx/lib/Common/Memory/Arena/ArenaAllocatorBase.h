@@ -24,11 +24,11 @@ private:
 #endif
 
 public:
-    static const size_t ObjectAlignmentBitShift = ObjectAlignmentBitShiftArg;
-    static const size_t ObjectAlignment = 1 << ObjectAlignmentBitShift;
-    static const size_t ObjectAlignmentMask = ObjectAlignment - 1;
-    static const bool FakeZeroLengthArray = true;
-    static const size_t MaxSmallObjectSize = 1024;
+    static constexpr size_t ObjectAlignmentBitShift = ObjectAlignmentBitShiftArg;
+    static constexpr size_t ObjectAlignment = 1 << ObjectAlignmentBitShift;
+    static constexpr size_t ObjectAlignmentMask = ObjectAlignment - 1;
+    static constexpr bool FakeZeroLengthArray = true;
+    static constexpr size_t MaxSmallObjectSize = 1024;
 
     ArenaAllocatorBase(char16_t const* name, PageAllocator * pageAllocator, void (*outOfMemoryFunc)(), void (*recoverMemoryFunc)() = JsUtil::ExternalApi::RecoverUnusedMemory);
     ~ArenaAllocatorBase();
