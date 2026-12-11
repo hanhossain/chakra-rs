@@ -47,4 +47,10 @@ void JitArenaAllocator::Clear() {
     bvFreeList = nullptr;
     ArenaAllocator::Clear();
 }
+
 } // namespace Memory
+
+// We need this function to be inlined for perf
+template BVSparseNode<JitArenaAllocator> *BVSparse<JitArenaAllocator>::NodeFromIndex(
+    BVIndex i, typename WriteBarrierFieldTypeTraits<BVSparseNode *, JitArenaAllocator>::Type **prevNextFieldOut,
+    bool create);
