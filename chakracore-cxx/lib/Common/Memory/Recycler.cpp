@@ -33,6 +33,7 @@
 /// Max size (in MB) in single allocation
 constexpr size_t MaxSingleAllocSizeInMB = 2048;
 
+namespace Memory {
 DefaultRecyclerCollectionWrapper DefaultRecyclerCollectionWrapper::Instance;
 
 inline bool
@@ -702,7 +703,7 @@ Recycler::Prime()
         // Never prime the recycler if we are forced to fragment address space
         return;
     }
-   autoHeap.Prime();
+    autoHeap.Prime();
 }
 
 void
@@ -1173,9 +1174,9 @@ Recycler::ScanArena(ArenaData * alloc, bool background)
     size_t scanRootBytes = 0;
     BEGIN_DUMP_OBJECT_ADDRESS(u"Guest Arena", alloc);
 
-// The new write watch batching logic broke the write watch handling here.
-// For now, just disable write watch for guest arenas.
-// TODO: Re-enable this in the future.
+    // The new write watch batching logic broke the write watch handling here.
+    // For now, just disable write watch for guest arenas.
+    // TODO: Re-enable this in the future.
 #if FALSE
     // Note, guest arenas are allocated out of the large block page allocator.
     bool writeWatch = alloc->GetPageAllocator() == &this->recyclerLargeBlockPageAllocator;
@@ -1864,12 +1865,12 @@ Recycler::FinishMark(uint32_t waitTime)
             ProcessClientTrackedObjects();
         }
         else
-        if (DoQueueTrackedObject())
-        {
-            ;
+            if (DoQueueTrackedObject())
+            {
+                ;
 
-            ProcessTrackedObjects();
-        }
+                ProcessTrackedObjects();
+            }
 
         // Continue to mark from root one more time
         scannedRootBytes += RootMark(CollectionStateRescanMark);
@@ -2760,7 +2761,7 @@ Recycler::CollectWithExhaustiveCandidate()
 
     // Continue with the GC heuristic
     return CollectInternal<flags>();
- }
+}
 
 
 template <CollectionFlags flags>
@@ -3121,7 +3122,7 @@ Recycler::DoCollect(CollectionFlags flags)
                 // time out or out of memory during collection
                 return collected;
             }
-         }
+        }
         else
         {
             if (!CollectOnAllocatorThread())
@@ -3566,7 +3567,7 @@ Recycler::TryFinishConcurrentCollect()
                     || (tickCount - this->tickCountStartConcurrent > RecyclerHeuristic::PriorityBoostTimeout(this->GetRecyclerFlagsTable())))
                 {
 
-    #ifdef RECYCLER_TRACE
+#ifdef RECYCLER_TRACE
                     if (GetRecyclerFlagsTable().Trace.IsEnabled(Js::RecyclerPhase))
                     {
                         Output::Print(u"%04X> RC(%p): %s: ", this->mainThreadId, this, u"Set priority normal");
@@ -3579,7 +3580,7 @@ Recycler::TryFinishConcurrentCollect()
                             Output::Print(u"Time=%d (AllocBytes=%d\n", tickCount - this->tickCountStartConcurrent, autoHeap.uncollectedAllocBytes);
                         }
                     }
-    #endif
+#endif
                     // Set it to a large number so we don't set the thread priority again
                     this->priorityBoost = true;
 
@@ -4469,9 +4470,9 @@ Recycler::FinishConcurrentCollectWrapped(CollectionFlags flags)
 }
 
 
- /**
-  *  Compute ft1 - ft2, return result as a unsigned long
-  */
+/**
+ *  Compute ft1 - ft2, return result as a unsigned long
+ */
 unsigned long DiffFileTimes(LPFILETIME ft1, LPFILETIME ft2)
 {
     ULARGE_INTEGER ul1;
@@ -4647,12 +4648,12 @@ unsigned int
 Recycler::StaticThreadProc(void * lpParameter, void *threadHandle)
 {
     uint32_t ret = static_cast<uint32_t>(-1);
-        Recycler * recycler = static_cast<Recycler*>(lpParameter);
+    Recycler * recycler = static_cast<Recycler*>(lpParameter);
 
 #if DBG
-        recycler->concurrentThreadExited = false;
+    recycler->concurrentThreadExited = false;
 #endif
-        ret = recycler->ThreadProc();
+    ret = recycler->ThreadProc();
     return ret;
 }
 
@@ -5147,16 +5148,16 @@ Recycler::ParallelWorkFunc()
 
     switch (this->collectionState)
     {
-        case CollectionStateParallelMark:
-            this->ProcessParallelMark(false, markContext);
-            break;
+    case CollectionStateParallelMark:
+        this->ProcessParallelMark(false, markContext);
+        break;
 
-        case CollectionStateBackgroundParallelMark:
-            this->ProcessParallelMark(true, markContext);
-            break;
+    case CollectionStateBackgroundParallelMark:
+        this->ProcessParallelMark(true, markContext);
+        break;
 
-        default:
-            Assert(false);
+    default:
+        Assert(false);
     }
 }
 
@@ -5217,45 +5218,45 @@ unsigned int
 RecyclerParallelThread::StaticThreadProc(void * lpParameter, void *threadHandle)
 {
     uint32_t ret = static_cast<uint32_t>(-1);
-        RecyclerParallelThread * parallelThread = static_cast<RecyclerParallelThread*>(lpParameter);
-        Recycler * recycler = parallelThread->recycler;
-        RecyclerParallelThread::WorkFunc workFunc = parallelThread->workFunc;
+    RecyclerParallelThread * parallelThread = static_cast<RecyclerParallelThread*>(lpParameter);
+    Recycler * recycler = parallelThread->recycler;
+    RecyclerParallelThread::WorkFunc workFunc = parallelThread->workFunc;
 
-        Assert(recycler->IsConcurrentEnabled());
+    Assert(recycler->IsConcurrentEnabled());
 
-        // If this thread is created on demand we already have work to process and do not need to wait
-        bool mustWait = parallelThread->synchronizeOnStartup;
+    // If this thread is created on demand we already have work to process and do not need to wait
+    bool mustWait = parallelThread->synchronizeOnStartup;
 
-        do
+    do
+    {
+        if (mustWait)
         {
-            if (mustWait)
-            {
-                // Signal completion and wait for next work
-                SetEvent(parallelThread->concurrentWorkDoneEvent);
-                [[maybe_unused]] uint32_t result = WaitForSingleObject(parallelThread->concurrentWorkReadyEvent, INFINITE);
-                Assert(result == WAIT_OBJECT_0);
-            }
-
-            if (recycler->collectionState == CollectionStateExit)
-            {
-                // Exit thread
-                break;
-            }
-
-            // Invoke the workFunc to do real work
-            (recycler->*workFunc)();
-
-            // We always wait after the first time
-            mustWait = true;
+            // Signal completion and wait for next work
+            SetEvent(parallelThread->concurrentWorkDoneEvent);
+            [[maybe_unused]] uint32_t result = WaitForSingleObject(parallelThread->concurrentWorkReadyEvent, INFINITE);
+            Assert(result == WAIT_OBJECT_0);
         }
-        while (true);
 
-        // Signal to main thread that we have stopped processing and will shut down.
-        // Note that after this point, we cannot access anything on the Recycler instance
-        // because the main thread may have torn it down already.
-        SetEvent(parallelThread->concurrentWorkDoneEvent);
+        if (recycler->collectionState == CollectionStateExit)
+        {
+            // Exit thread
+            break;
+        }
 
-        ret = 0;
+        // Invoke the workFunc to do real work
+        (recycler->*workFunc)();
+
+        // We always wait after the first time
+        mustWait = true;
+    }
+    while (true);
+
+    // Signal to main thread that we have stopped processing and will shut down.
+    // Note that after this point, we cannot access anything on the Recycler instance
+    // because the main thread may have torn it down already.
+    SetEvent(parallelThread->concurrentWorkDoneEvent);
+
+    ret = 0;
     return ret;
 }
 
@@ -5703,7 +5704,7 @@ Recycler::PrintCollectStats()
     if (this->enablePartialCollect)
     {
         Output::Print(u" | Partial    : Count      Bytes     Existing");
-   }
+    }
     Output::Print(u"\n");
     Output::Print(u"---------------------------------------------------------------------------------------------------------------\n");
 
@@ -6563,3 +6564,6 @@ template char* Recycler::AllocZeroWithAttributesInlined<RecyclerVisitedHostFinal
 template char* Recycler::AllocZeroWithAttributesInlined<RecyclerVisitedHostTracedBits, /* nothrow = */true>(size_t);
 template char* Recycler::AllocZeroWithAttributesInlined<LeafBit, /* nothrow = */true>(size_t);
 #endif
+}
+
+template _Ret_notnull_ void * operator new<Memory::Recycler>(size_t byteSize, Memory::Recycler * alloc, char * (Memory::Recycler::*AllocFunc)(size_t));
