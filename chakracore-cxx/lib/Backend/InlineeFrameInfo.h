@@ -4,9 +4,13 @@
 //-------------------------------------------------------------------------------------------------------
 
 #pragma once
-#include "Common/InlinedFrameLayout.h"
 
 class Value;
+struct InlinedFrameLayout;
+
+namespace Memory {
+class JitArenaAllocator;
+}
 
 struct BailoutConstantValue {
 public:
@@ -139,18 +143,18 @@ struct NativeOffsetInlineeFrameRecordOffset
 
 struct InlineeFrameInfo
 {
-    typedef JsUtil::List<InlineFrameInfoValue, JitArenaAllocator, /*isLeaf*/ false> ArgList;
+    typedef JsUtil::List<InlineFrameInfoValue, Memory::JitArenaAllocator, /*isLeaf*/ false> ArgList;
     InlineFrameInfoValue function;
     ArgList* arguments;
     InlineeFrameRecord* record;
-    BVSparse<JitArenaAllocator>* floatSyms;
-    BVSparse<JitArenaAllocator>* intSyms;
-    BVSparse<JitArenaAllocator>* varSyms;
+    BVSparse<Memory::JitArenaAllocator>* floatSyms;
+    BVSparse<Memory::JitArenaAllocator>* intSyms;
+    BVSparse<Memory::JitArenaAllocator>* varSyms;
     Value* functionSymStartValue;
 
     bool isRecorded;
 
-    static InlineeFrameInfo* New(JitArenaAllocator* alloc);
+    static InlineeFrameInfo* New(Memory::JitArenaAllocator* alloc);
 
     template <class Fn>
     void IterateSyms(Fn callback, bool inReverse = false)
