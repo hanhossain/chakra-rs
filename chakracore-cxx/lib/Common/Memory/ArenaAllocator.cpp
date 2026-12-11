@@ -4,8 +4,6 @@
 //-------------------------------------------------------------------------------------------------------
 #include "Memory/ArenaAllocator.h"
 
-#include "Memory/Arena/ArenaMemoryBlock.h"
-
 #define ASSERT_THREAD() AssertMsg(this->pageAllocator->ValidThreadAccess(), "Arena allocation should only be used by a single thread")
 
 // We need this function to be inlined for perf
