@@ -1,6 +1,7 @@
 #pragma once
 #include "Memory/Allocator.h"
 #include "Memory/Arena/InlineCacheAllocatorInfo.h"
+#include "Memory/Arena/ArenaAllocatorBase.h"
 
 namespace Memory {
 class InlineCacheFreeListPolicy : public InlineCacheAllocatorInfo {

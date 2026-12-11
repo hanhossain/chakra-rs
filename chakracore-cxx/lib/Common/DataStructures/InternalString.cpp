@@ -6,6 +6,7 @@
 #include "DataStructures/InternalString.h"
 #include "Memory/ArenaAllocator.h"
 #include "Memory/Recycler.h"
+#include "Memory/Arena/ArenaAllocator.h"
 
 namespace Js
 {

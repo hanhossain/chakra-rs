@@ -1,5 +1,7 @@
 #include "InPlaceFreeListPolicy.h"
 
+#include "Memory/Arena/ArenaAllocator.h"
+
 namespace Memory {
 void *InPlaceFreeListPolicy::New(ArenaAllocatorBase<InPlaceFreeListPolicy> *allocator) {
 #if DBG

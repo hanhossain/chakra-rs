@@ -1,5 +1,6 @@
 #pragma once
 #include "Memory/Allocator.h"
+#include "Memory/Arena/ArenaAllocator.h"
 
 namespace Memory {
 #define JitAnew(alloc, T, ...) AllocatorNew(JitArenaAllocator, alloc, T, __VA_ARGS__)

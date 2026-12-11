@@ -1106,55 +1106,44 @@ public:
     template <typename ExternalAllocFunc>
     bool DoExternalAllocation(size_t size, ExternalAllocFunc externalAllocFunc);
 
-#define DEFINE_RECYCLER_ALLOC_TRACE(AllocFunc, AllocWithAttributeFunc, attributes)
-#define DEFINE_RECYCLER_ALLOC_BASE(AllocFunc, AllocWithAttributesFunc, attributes)                                     \
-    inline char *AllocFunc(size_t size) { return AllocWithAttributesFunc<attributes, /* nothrow = */ false>(size); }   \
-    inline char *AllocFunc##Inlined(size_t size) {                                                                     \
-        return AllocWithAttributesFunc##Inlined<attributes, /* nothrow = */ false>(size);                              \
-    }                                                                                                                  \
-    DEFINE_RECYCLER_ALLOC_TRACE(AllocFunc, AllocWithAttributesFunc, attributes);
-
-#define DEFINE_RECYCLER_NOTHROW_ALLOC_BASE(AllocFunc, AllocWithAttributesFunc, attributes)                             \
-    inline char *NoThrow##AllocFunc(size_t size) {                                                                     \
-        return AllocWithAttributesFunc<attributes, /* nothrow = */ true>(size);                                        \
-    }                                                                                                                  \
-    inline char *NoThrow##AllocFunc##Inlined(size_t size) {                                                            \
-        return AllocWithAttributesFunc##Inlined<attributes, /* nothrow = */ true>(size);                               \
-    }                                                                                                                  \
-    DEFINE_RECYCLER_ALLOC_TRACE(AllocFunc, AllocWithAttributesFunc, attributes);
-
-#define DEFINE_RECYCLER_ALLOC(AllocFunc, attributes)                                                                   \
-    DEFINE_RECYCLER_ALLOC_BASE(AllocFunc, AllocWithAttributes, attributes)
-#define DEFINE_RECYCLER_ALLOC_ZERO(AllocFunc, attributes)                                                              \
-    DEFINE_RECYCLER_ALLOC_BASE(AllocFunc, AllocZeroWithAttributes, attributes)
-
-#define DEFINE_RECYCLER_NOTHROW_ALLOC(AllocFunc, attributes)                                                           \
-    DEFINE_RECYCLER_NOTHROW_ALLOC_BASE(AllocFunc, AllocWithAttributes, attributes)
-#define DEFINE_RECYCLER_NOTHROW_ALLOC_ZERO(AllocFunc, attributes)                                                      \
-    DEFINE_RECYCLER_NOTHROW_ALLOC_BASE(AllocFunc, AllocZeroWithAttributes, attributes)
-
-    DEFINE_RECYCLER_ALLOC(Alloc, WithBarrierBit);
-    DEFINE_RECYCLER_ALLOC_ZERO(AllocZero, WithBarrierBit);
-    DEFINE_RECYCLER_ALLOC(AllocFinalized, FinalizableWithBarrierObjectBits);
-    DEFINE_RECYCLER_ALLOC(AllocTracked, ClientTrackableObjectWithBarrierBits);
-    DEFINE_RECYCLER_ALLOC(AllocFinalizedClientTracked, ClientTrackableObjectWithBarrierBits);
+    char *Alloc(size_t size);
+    char *AllocInlined(size_t size);
+    char *AllocZero(size_t size);
+    char *AllocZeroInlined(size_t size);
+    char *AllocFinalized(size_t size);
+    char *AllocFinalizedInlined(size_t size);
+    char *AllocTracked(size_t size);
+    char *AllocTrackedInlined(size_t size);
+    char *AllocFinalizedClientTracked(size_t size);
+    char *AllocFinalizedClientTrackedInlined(size_t size);
 
 #ifdef RECYCLER_WRITE_BARRIER_ALLOC
-    DEFINE_RECYCLER_ALLOC(AllocWithBarrier, WithBarrierBit);
-    DEFINE_RECYCLER_ALLOC_ZERO(AllocZeroWithBarrier, WithBarrierBit);
-    DEFINE_RECYCLER_ALLOC(AllocFinalizedWithBarrier, FinalizableWithBarrierObjectBits);
-    DEFINE_RECYCLER_ALLOC(AllocTrackedWithBarrier, ClientTrackableObjectWithBarrierBits);
-    DEFINE_RECYCLER_ALLOC(AllocFinalizedClientTrackedWithBarrier, ClientFinalizableObjectWithBarrierBits);
+    char *AllocWithBarrier(size_t size);
+    char *AllocWithBarrierInlined(size_t size);
+    char *AllocZeroWithBarrier(size_t size);
+    char *AllocZeroWithBarrierInlined(size_t size);
+    char *AllocFinalizedWithBarrier(size_t size);
+    char *AllocFinalizedWithBarrierInlined(size_t size);
+    char *AllocTrackedWithBarrier(size_t size);
+    char *AllocTrackedWithBarrierInlined(size_t size);
+    char *AllocFinalizedClientTrackedWithBarrier(size_t size);
+    char *AllocFinalizedClientTrackedWithBarrierInlined(size_t size);
 #endif
 
-    DEFINE_RECYCLER_ALLOC(AllocLeaf, LeafBit);
-    DEFINE_RECYCLER_ALLOC(AllocFinalizedLeaf, FinalizableLeafBits);
-    DEFINE_RECYCLER_ALLOC(AllocTrackedLeaf, ClientTrackableLeafBits);
-    DEFINE_RECYCLER_ALLOC_ZERO(AllocLeafZero, LeafBit);
-    DEFINE_RECYCLER_ALLOC_ZERO(AllocZeroTrackedLeaf, ClientTrackableLeafBits);
-    DEFINE_RECYCLER_NOTHROW_ALLOC_ZERO(AllocImplicitRootLeaf, ImplicitRootLeafBits);
-
-    DEFINE_RECYCLER_NOTHROW_ALLOC_ZERO(AllocImplicitRoot, ImplicitRootBit);
+    char *AllocLeaf(size_t size);
+    char *AllocLeafInlined(size_t size);
+    char *AllocFinalizedLeaf(size_t size);
+    char *AllocFinalizedLeafInlined(size_t size);
+    char *AllocTrackedLeaf(size_t size);
+    char *AllocTrackedLeafInlined(size_t size);
+    char *AllocLeafZero(size_t size);
+    char *AllocLeafZeroInlined(size_t size);
+    char *AllocZeroTrackedLeaf(size_t size);
+    char *AllocZeroTrackedLeafInlined(size_t size);
+    char *NoThrowAllocImplicitRootLeaf(size_t size);
+    char *NoThrowAllocImplicitRootLeafInlined(size_t size);
+    char *NoThrowAllocImplicitRoot(size_t size);
+    char *NoThrowAllocImplicitRootInlined(size_t size);
 
     template <ObjectInfoBits enumClass>
     char *AllocEnumClass(size_t size) {

@@ -189,6 +189,60 @@ void Ident::TrySetIsUsedInLdElem(ParseNode * pnode)
     }
 }
 
+PidRefStack *Ident::FindOrAddPidRef(ArenaAllocator *alloc, int scopeId, Js::LocalFunctionId funcId) {
+    // If the stack is empty, or we are pushing to the innermost scope already,
+    // we can go ahead and push a new PidRef on the stack.
+    if (m_pidRefStack == nullptr) {
+        PidRefStack *newRef = Anew(alloc, PidRefStack, scopeId, funcId);
+        if (newRef == nullptr) {
+            return nullptr;
+        }
+        newRef->prev = m_pidRefStack;
+        m_pidRefStack = newRef;
+        return newRef;
+    }
+
+    // Search for the corresponding PidRef, or the position to insert the new PidRef.
+    PidRefStack *ref = m_pidRefStack;
+    PidRefStack *prevRef = nullptr;
+    while (1) {
+        // We may already have a ref for this scopeId.
+        if (ref->id == scopeId) {
+            return ref;
+        }
+
+        if (ref->prev == nullptr || ref->id < scopeId) {
+            // No existing PidRef for this scopeId, so create and insert one at this position.
+            PidRefStack *newRef = Anew(alloc, PidRefStack, scopeId, funcId);
+            if (newRef == nullptr) {
+                return nullptr;
+            }
+
+            if (ref->id < scopeId) {
+                if (prevRef != nullptr) {
+                    // Param scope has a reference to the same pid as the one we are inserting into the body.
+                    // There is a another reference (prevRef), probably from an inner block in the body.
+                    // So we should insert the new reference between them.
+                    newRef->prev = prevRef->prev;
+                    prevRef->prev = newRef;
+                } else {
+                    // When we have code like below, prevRef will be null,
+                    // function (a = x) { var x = 1; }
+                    newRef->prev = m_pidRefStack;
+                    m_pidRefStack = newRef;
+                }
+            } else {
+                newRef->prev = ref->prev;
+                ref->prev = newRef;
+            }
+            return newRef;
+        }
+
+        prevRef = ref;
+        ref = ref->prev;
+    }
+}
+
 IdentPtr HashTbl::PidFromTk(tokens token)
 {
     Assert(token > tkNone && token < tkID);

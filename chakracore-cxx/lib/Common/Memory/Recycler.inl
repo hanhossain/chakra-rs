@@ -6,6 +6,7 @@
 #pragma once
 #include "HeapBlock.h"
 #include "Recycler.h"
+#include "Memory/Arena/ArenaAllocator.h"
 
 template <ObjectInfoBits attributes>
 bool

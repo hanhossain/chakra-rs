@@ -1,5 +1,7 @@
 #include "StandAloneFreeListPolicy.h"
 
+#include "Memory/Arena/ArenaAllocator.h"
+
 namespace Memory {
 // The VS2013 linker treats this as a redefinition of an already
 // defined constant and complains. So skip the declaration if we're compiling
