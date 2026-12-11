@@ -8,4 +8,3 @@
 #include "DataStructures/SparseBitVector.h"
 
 #include "Memory/Arena/ArenaAllocator.h"
-#include "Memory/Arena/JitArenaAllocator.h"
