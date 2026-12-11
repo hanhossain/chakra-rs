@@ -16,15 +16,13 @@
 #include "Memory/RecyclerHeuristic.h"
 #include "Memory/MarkContextWrapper.h"
 
-namespace Js
-{
-    class Profiler;
-    enum Phase: unsigned short;
-};
+namespace Js {
+class Profiler;
+enum Phase : unsigned short;
+}; // namespace Js
 
-namespace JsUtil
-{
-    class ThreadService;
+namespace JsUtil {
+class ThreadService;
 };
 
 #ifdef STACK_BACK_TRACE
@@ -35,17 +33,14 @@ class JavascriptThreadService;
 
 class ThreadContext;
 
-namespace Memory
-{
+namespace Memory {
 
-template <typename T> class RecyclerRootPtr;
+template <typename T>
+class RecyclerRootPtr;
 
-class AutoBooleanToggle
-{
+class AutoBooleanToggle {
 public:
-    AutoBooleanToggle(bool * b, bool value = true, bool valueMayChange = false)
-        : b(b)
-    {
+    AutoBooleanToggle(bool *b, bool value = true, bool valueMayChange = false) : b(b) {
         Assert(!(*b));
         *b = value;
 #if DBG
@@ -54,24 +49,21 @@ public:
 #endif
     }
 
-    ~AutoBooleanToggle()
-    {
-        if (b)
-        {
+    ~AutoBooleanToggle() {
+        if (b) {
             Assert(valueMayChange || *b == value);
             *b = false;
         }
     }
 
-    void Leave()
-    {
+    void Leave() {
         Assert(valueMayChange || *b == value);
         *b = false;
         b = nullptr;
     }
 
 private:
-    bool * b;
+    bool *b;
 #if DBG
     bool value;
     bool valueMayChange;
@@ -79,12 +71,9 @@ private:
 };
 
 template <class T>
-class AutoRestoreValue
-{
+class AutoRestoreValue {
 public:
-    AutoRestoreValue(T* var, const T& val):
-        variable(var)
-    {
+    AutoRestoreValue(T *var, const T &val) : variable(var) {
         Assert(var);
         oldValue = (*variable);
         (*variable) = val;
@@ -93,137 +82,197 @@ public:
 #endif
     }
 
-    ~AutoRestoreValue()
-    {
+    ~AutoRestoreValue() {
         Assert((*variable) == debugSetValue);
         (*variable) = oldValue;
     }
 
 private:
 #ifdef DEBUG
-    T  debugSetValue;
+    T debugSetValue;
 #endif
 
-    T* variable;
-    T  oldValue;
+    T *variable;
+    T oldValue;
 };
 
 class Recycler;
 
-class RecyclerScanMemoryCallback
-{
+class RecyclerScanMemoryCallback {
 public:
-    RecyclerScanMemoryCallback(Recycler* recycler) : recycler(recycler) {}
-    void operator()(void** obj, size_t byteCount);
+    RecyclerScanMemoryCallback(Recycler *recycler) : recycler(recycler) {}
+
+    void operator()(void **obj, size_t byteCount);
+
 private:
-    Recycler* recycler;
+    Recycler *recycler;
 };
 
-template<ObjectInfoBits infoBits>
-struct InfoBitsWrapper{};
+template <ObjectInfoBits infoBits>
+struct InfoBitsWrapper {};
 
-
-template<typename T>
+template <typename T>
 static constexpr bool is_pointer = false;
-template<typename K>
-static constexpr bool is_pointer<K*> = true;
+template <typename K>
+static constexpr bool is_pointer<K *> = true;
 
-template<typename T>
+template <typename T>
 class RecyclerWeakReferenceRegionItem {
     static_assert(is_pointer<T>, "Weak references must be to pointer types");
     friend class Recycler;
+
 public:
     RecyclerWeakReferenceRegionItem() : ptr(T()), heapBlock(nullptr) {};
+
     operator T() const { return ptr; };
+
     T operator=(T newPtr) {
-        Assert(ptr == nullptr); // For safety with concurrent marking, only allow setting the pointer to non-null from null
+        Assert(ptr ==
+               nullptr); // For safety with concurrent marking, only allow setting the pointer to non-null from null
         heapBlock = nullptr;
         return ptr = newPtr;
     };
 
-    void Clear() { heapBlock = nullptr; ptr = nullptr; };
+    void Clear() {
+        heapBlock = nullptr;
+        ptr = nullptr;
+    };
+
 private:
-    RecyclerWeakReferenceRegionItem(RecyclerWeakReferenceRegionItem<T>&) = delete;
+    RecyclerWeakReferenceRegionItem(RecyclerWeakReferenceRegionItem<T> &) = delete;
 
     typename WriteBarrierFieldTypeTraits<T, _no_write_barrier_policy, _no_write_barrier_policy>::Type ptr;
-    typename WriteBarrierFieldTypeTraits<HeapBlock*, _no_write_barrier_policy, _no_write_barrier_policy>::Type heapBlock; // Note: the low bit of the heapBlock is used for background marking
+    typename WriteBarrierFieldTypeTraits<HeapBlock *, _no_write_barrier_policy, _no_write_barrier_policy>::Type
+        heapBlock; // Note: the low bit of the heapBlock is used for background marking
 };
 
 class RecyclerWeakReferenceRegion {
     friend class Recycler;
+
 public:
-    RecyclerWeakReferenceRegionItem<void*>* GetPtr() const { return ptr; }
+    RecyclerWeakReferenceRegionItem<void *> *GetPtr() const { return ptr; }
+
     size_t GetCount() const { return count; }
-    HeapBlock* GetHeapBlock() const { return arrayHeapBlock; }
+
+    HeapBlock *GetHeapBlock() const { return arrayHeapBlock; }
+
 private:
-    typename WriteBarrierFieldTypeTraits<RecyclerWeakReferenceRegionItem<void*>*, _no_write_barrier_policy, _no_write_barrier_policy>::Type ptr;
+    typename WriteBarrierFieldTypeTraits<RecyclerWeakReferenceRegionItem<void *> *, _no_write_barrier_policy,
+                                         _no_write_barrier_policy>::Type ptr;
     typename WriteBarrierFieldTypeTraits<size_t, _no_write_barrier_policy, _no_write_barrier_policy>::Type count;
-    typename WriteBarrierFieldTypeTraits<HeapBlock*, _no_write_barrier_policy, _no_write_barrier_policy>::Type arrayHeapBlock;
+    typename WriteBarrierFieldTypeTraits<HeapBlock *, _no_write_barrier_policy, _no_write_barrier_policy>::Type
+        arrayHeapBlock;
 };
-
-
 
 // Allocation macro
 
-#define RecyclerNew(recycler,T,...) AllocatorNewBase(Recycler, recycler, AllocInlined, T, __VA_ARGS__)
-#define RecyclerNewPlus(recycler,size,T,...) AllocatorNewPlus(Recycler, recycler, size, T, __VA_ARGS__)
-#define RecyclerNewPlusZ(recycler,size,T,...) AllocatorNewPlusZ(Recycler, recycler, size, T, __VA_ARGS__)
-#define RecyclerNewZ(recycler,T,...) AllocatorNewBase(Recycler, recycler, AllocZeroInlined, T, __VA_ARGS__)
-#define RecyclerNewStruct(recycler,T) AllocatorNewStructBase(Recycler, recycler, AllocInlined, T)
-#define RecyclerNewStructZ(recycler,T) AllocatorNewStructBase(Recycler, recycler, AllocZeroInlined, T)
-#define RecyclerNewStructPlus(recycler,size,T) AllocatorNewStructPlus(Recycler, recycler, size, T)
-#define RecyclerNewArray(recycler,T,count) AllocatorNewArrayBase(Recycler, recycler, Alloc, T, count)
-#define RecyclerNewArrayZ(recycler,T,count) AllocatorNewArrayBase(Recycler, recycler, AllocZero, T, count)
-#define RecyclerNewFinalized(recycler,T,...) static_cast<T *>(static_cast<FinalizableObject *>(AllocatorNewBase(Recycler, recycler, AllocFinalizedInlined, T, __VA_ARGS__)))
-#define RecyclerNewFinalizedPlus(recycler, size, T,...) static_cast<T *>(static_cast<FinalizableObject *>(AllocatorNewPlusBase(Recycler, recycler, AllocFinalized, size, T, __VA_ARGS__)))
-#define RecyclerNewTracked(recycler,T,...) static_cast<T *>(static_cast<FinalizableObject *>(AllocatorNewBase(Recycler, recycler, AllocTrackedInlined, T, __VA_ARGS__)))
-#define RecyclerNewTrackedPlus(recycler, size, T,...) static_cast<T *>(static_cast<FinalizableObject *>(AllocatorNewPlusBase(Recycler, recycler, AllocTracked, size, T, __VA_ARGS__)))
-#define RecyclerNewEnumClass(recycler, enumClass, T, ...) new (TRACK_ALLOC_INFO(static_cast<Recycler *>(recycler), T, Recycler, 0, (size_t)-1), InfoBitsWrapper<enumClass>()) T(__VA_ARGS__)
-#define RecyclerNewWithInfoBits(recycler, infoBits, T, ...) new (TRACK_ALLOC_INFO(static_cast<Recycler *>(recycler), T, Recycler, 0, (size_t)-1), InfoBitsWrapper<infoBits>()) T(__VA_ARGS__)
-#define RecyclerNewFinalizedClientTracked(recycler,T,...) static_cast<T *>(static_cast<FinalizableObject *>(AllocatorNewBase(Recycler, recycler, AllocFinalizedClientTrackedInlined, T, __VA_ARGS__)))
+#define RecyclerNew(recycler, T, ...) AllocatorNewBase(Recycler, recycler, AllocInlined, T, __VA_ARGS__)
+#define RecyclerNewPlus(recycler, size, T, ...) AllocatorNewPlus(Recycler, recycler, size, T, __VA_ARGS__)
+#define RecyclerNewPlusZ(recycler, size, T, ...) AllocatorNewPlusZ(Recycler, recycler, size, T, __VA_ARGS__)
+#define RecyclerNewZ(recycler, T, ...) AllocatorNewBase(Recycler, recycler, AllocZeroInlined, T, __VA_ARGS__)
+#define RecyclerNewStruct(recycler, T) AllocatorNewStructBase(Recycler, recycler, AllocInlined, T)
+#define RecyclerNewStructZ(recycler, T) AllocatorNewStructBase(Recycler, recycler, AllocZeroInlined, T)
+#define RecyclerNewStructPlus(recycler, size, T) AllocatorNewStructPlus(Recycler, recycler, size, T)
+#define RecyclerNewArray(recycler, T, count) AllocatorNewArrayBase(Recycler, recycler, Alloc, T, count)
+#define RecyclerNewArrayZ(recycler, T, count) AllocatorNewArrayBase(Recycler, recycler, AllocZero, T, count)
+#define RecyclerNewFinalized(recycler, T, ...)                                                                         \
+    static_cast<T *>(                                                                                                  \
+        static_cast<FinalizableObject *>(AllocatorNewBase(Recycler, recycler, AllocFinalizedInlined, T, __VA_ARGS__)))
+#define RecyclerNewFinalizedPlus(recycler, size, T, ...)                                                               \
+    static_cast<T *>(static_cast<FinalizableObject *>(                                                                 \
+        AllocatorNewPlusBase(Recycler, recycler, AllocFinalized, size, T, __VA_ARGS__)))
+#define RecyclerNewTracked(recycler, T, ...)                                                                           \
+    static_cast<T *>(                                                                                                  \
+        static_cast<FinalizableObject *>(AllocatorNewBase(Recycler, recycler, AllocTrackedInlined, T, __VA_ARGS__)))
+#define RecyclerNewTrackedPlus(recycler, size, T, ...)                                                                 \
+    static_cast<T *>(static_cast<FinalizableObject *>(                                                                 \
+        AllocatorNewPlusBase(Recycler, recycler, AllocTracked, size, T, __VA_ARGS__)))
+#define RecyclerNewEnumClass(recycler, enumClass, T, ...)                                                              \
+    new (TRACK_ALLOC_INFO(static_cast<Recycler *>(recycler), T, Recycler, 0, (size_t)-1),                              \
+         InfoBitsWrapper<enumClass>()) T(__VA_ARGS__)
+#define RecyclerNewWithInfoBits(recycler, infoBits, T, ...)                                                            \
+    new (TRACK_ALLOC_INFO(static_cast<Recycler *>(recycler), T, Recycler, 0, (size_t)-1), InfoBitsWrapper<infoBits>()) \
+        T(__VA_ARGS__)
+#define RecyclerNewFinalizedClientTracked(recycler, T, ...)                                                            \
+    static_cast<T *>(static_cast<FinalizableObject *>(                                                                 \
+        AllocatorNewBase(Recycler, recycler, AllocFinalizedClientTrackedInlined, T, __VA_ARGS__)))
 
 #if defined(RECYCLER_WRITE_BARRIER_ALLOC)
-#define RecyclerNewWithBarrier(recycler,T,...) AllocatorNewBase(Recycler, recycler, AllocWithBarrier, T, __VA_ARGS__)
-#define RecyclerNewWithBarrierPlus(recycler,size,T,...) AllocatorNewPlusBase(Recycler, recycler, AllocWithBarrier, size, T, __VA_ARGS__)
-#define RecyclerNewWithBarrierPlusZ(recycler,size,T,...) AllocatorNewPlusBase(Recycler, recycler, AllocZeroWithBarrier, size, T, __VA_ARGS__)
-#define RecyclerNewWithBarrierZ(recycler,T,...) AllocatorNewBase(Recycler, recycler, AllocZeroWithBarrier, T, __VA_ARGS__)
-#define RecyclerNewWithBarrierStruct(recycler,T) AllocatorNewStructBase(Recycler, recycler, AllocWithBarrier, T)
-#define RecyclerNewWithBarrierStructZ(recycler,T) AllocatorNewStructBase(Recycler, recycler, AllocZeroWithBarrier, T)
-#define RecyclerNewWithBarrierStructPlus(recycler,size,T) AllocatorNewStructPlusBase(Recycler, recycler, AllocWithBarrier, size, T)
-#define RecyclerNewWithBarrierArray(recycler,T,count) AllocatorNewArrayBase(Recycler, recycler, AllocWithBarrier, T, count)
-#define RecyclerNewWithBarrierArrayZ(recycler,T,count) AllocatorNewArrayBase(Recycler, recycler, AllocZeroWithBarrier, T, count)
-#define RecyclerNewWithBarrierFinalized(recycler,T,...) static_cast<T *>(static_cast<FinalizableObject *>(AllocatorNewBase(Recycler, recycler, AllocFinalizedWithBarrierInlined, T, __VA_ARGS__)))
-#define RecyclerNewWithBarrierFinalizedPlus(recycler, size, T,...) static_cast<T *>(static_cast<FinalizableObject *>(AllocatorNewPlusBase(Recycler, recycler, AllocFinalizedWithBarrier, size, T, __VA_ARGS__)))
-#define RecyclerNewWithBarrierTracked(recycler,T,...) static_cast<T *>(static_cast<FinalizableObject *>(AllocatorNewBase(Recycler, recycler, AllocTrackedWithBarrierInlined, T, __VA_ARGS__)))
-#define RecyclerNewWithBarrierEnumClass(recycler, enumClass, T, ...) new (TRACK_ALLOC_INFO(static_cast<Recycler *>(recycler), T, Recycler, 0, (size_t)-1), InfoBitsWrapper<(ObjectInfoBits)(enumClass | WithBarrierBit)>()) T(__VA_ARGS__)
-#define RecyclerNewWithBarrierWithInfoBits(recycler, infoBits, T, ...) new (TRACK_ALLOC_INFO(static_cast<Recycler *>(recycler), T, Recycler, 0, (size_t)-1), InfoBitsWrapper<(ObjectInfoBits)(infoBits | WithBarrierBit)>()) T(__VA_ARGS__)
-#define RecyclerNewWithBarrierFinalizedClientTracked(recycler,T,...) static_cast<T *>(static_cast<FinalizableObject *>(AllocatorNewBase(Recycler, recycler, AllocFinalizedClientTrackedWithBarrierInlined, T, __VA_ARGS__)))
+#define RecyclerNewWithBarrier(recycler, T, ...) AllocatorNewBase(Recycler, recycler, AllocWithBarrier, T, __VA_ARGS__)
+#define RecyclerNewWithBarrierPlus(recycler, size, T, ...)                                                             \
+    AllocatorNewPlusBase(Recycler, recycler, AllocWithBarrier, size, T, __VA_ARGS__)
+#define RecyclerNewWithBarrierPlusZ(recycler, size, T, ...)                                                            \
+    AllocatorNewPlusBase(Recycler, recycler, AllocZeroWithBarrier, size, T, __VA_ARGS__)
+#define RecyclerNewWithBarrierZ(recycler, T, ...)                                                                      \
+    AllocatorNewBase(Recycler, recycler, AllocZeroWithBarrier, T, __VA_ARGS__)
+#define RecyclerNewWithBarrierStruct(recycler, T) AllocatorNewStructBase(Recycler, recycler, AllocWithBarrier, T)
+#define RecyclerNewWithBarrierStructZ(recycler, T) AllocatorNewStructBase(Recycler, recycler, AllocZeroWithBarrier, T)
+#define RecyclerNewWithBarrierStructPlus(recycler, size, T)                                                            \
+    AllocatorNewStructPlusBase(Recycler, recycler, AllocWithBarrier, size, T)
+#define RecyclerNewWithBarrierArray(recycler, T, count)                                                                \
+    AllocatorNewArrayBase(Recycler, recycler, AllocWithBarrier, T, count)
+#define RecyclerNewWithBarrierArrayZ(recycler, T, count)                                                               \
+    AllocatorNewArrayBase(Recycler, recycler, AllocZeroWithBarrier, T, count)
+#define RecyclerNewWithBarrierFinalized(recycler, T, ...)                                                              \
+    static_cast<T *>(static_cast<FinalizableObject *>(                                                                 \
+        AllocatorNewBase(Recycler, recycler, AllocFinalizedWithBarrierInlined, T, __VA_ARGS__)))
+#define RecyclerNewWithBarrierFinalizedPlus(recycler, size, T, ...)                                                    \
+    static_cast<T *>(static_cast<FinalizableObject *>(                                                                 \
+        AllocatorNewPlusBase(Recycler, recycler, AllocFinalizedWithBarrier, size, T, __VA_ARGS__)))
+#define RecyclerNewWithBarrierTracked(recycler, T, ...)                                                                \
+    static_cast<T *>(static_cast<FinalizableObject *>(                                                                 \
+        AllocatorNewBase(Recycler, recycler, AllocTrackedWithBarrierInlined, T, __VA_ARGS__)))
+#define RecyclerNewWithBarrierEnumClass(recycler, enumClass, T, ...)                                                   \
+    new (TRACK_ALLOC_INFO(static_cast<Recycler *>(recycler), T, Recycler, 0, (size_t)-1),                              \
+         InfoBitsWrapper<(ObjectInfoBits)(enumClass | WithBarrierBit)>()) T(__VA_ARGS__)
+#define RecyclerNewWithBarrierWithInfoBits(recycler, infoBits, T, ...)                                                 \
+    new (TRACK_ALLOC_INFO(static_cast<Recycler *>(recycler), T, Recycler, 0, (size_t)-1),                              \
+         InfoBitsWrapper<(ObjectInfoBits)(infoBits | WithBarrierBit)>()) T(__VA_ARGS__)
+#define RecyclerNewWithBarrierFinalizedClientTracked(recycler, T, ...)                                                 \
+    static_cast<T *>(static_cast<FinalizableObject *>(                                                                 \
+        AllocatorNewBase(Recycler, recycler, AllocFinalizedClientTrackedWithBarrierInlined, T, __VA_ARGS__)))
 #endif
 
 // Leaf allocators
-#define RecyclerNewLeaf(recycler,T,...) AllocatorNewBase(Recycler, recycler, AllocLeafInlined, T, __VA_ARGS__)
-#define RecyclerNewLeafZ(recycler,T,...) AllocatorNewBase(Recycler, recycler, AllocLeafZeroInlined, T, __VA_ARGS__)
-#define RecyclerNewPlusLeaf(recycler,size,T,...) AllocatorNewPlusLeaf(Recycler, recycler, size, T, __VA_ARGS__)
-#define RecyclerNewPlusLeafZ(recycler,size,T,...) AllocatorNewPlusLeafZ(Recycler, recycler, size, T, __VA_ARGS__)
-#define RecyclerNewStructLeaf(recycler,T) AllocatorNewStructBase(Recycler, recycler, AllocLeafInlined, T)
-#define RecyclerNewStructLeafZ(recycler,T) AllocatorNewStructBase(Recycler, recycler, AllocLeafZeroInlined, T)
-#define RecyclerNewArrayLeafZ(recycler,T,count) AllocatorNewArrayBase(Recycler, recycler, AllocLeafZero, T, count)
-#define RecyclerNewArrayLeaf(recycler,T,count) AllocatorNewArrayBase(Recycler, recycler, AllocLeaf, T, count)
-#define RecyclerNewFinalizedLeaf(recycler,T,...) static_cast<T *>(static_cast<FinalizableObject *>(AllocatorNewBase(Recycler, recycler, AllocFinalizedLeafInlined, T, __VA_ARGS__)))
-#define RecyclerNewFinalizedLeafPlus(recycler, size, T,...) static_cast<T *>(static_cast<FinalizableObject *>(AllocatorNewPlusBase(Recycler, recycler, AllocFinalizedLeaf, size, T, __VA_ARGS__)))
-#define RecyclerNewTrackedLeaf(recycler,T,...) static_cast<T *>(static_cast<FinalizableObject *>(AllocatorNewBase(Recycler, recycler, AllocTrackedLeafInlined, T, __VA_ARGS__)))
-#define RecyclerNewTrackedLeafPlusZ(recycler,size,T,...) static_cast<T *>(static_cast<FinalizableObject *>(AllocatorNewPlusBase(Recycler, recycler, AllocZeroTrackedLeafInlined, size, T, __VA_ARGS__)))
+#define RecyclerNewLeaf(recycler, T, ...) AllocatorNewBase(Recycler, recycler, AllocLeafInlined, T, __VA_ARGS__)
+#define RecyclerNewLeafZ(recycler, T, ...) AllocatorNewBase(Recycler, recycler, AllocLeafZeroInlined, T, __VA_ARGS__)
+#define RecyclerNewPlusLeaf(recycler, size, T, ...) AllocatorNewPlusLeaf(Recycler, recycler, size, T, __VA_ARGS__)
+#define RecyclerNewPlusLeafZ(recycler, size, T, ...) AllocatorNewPlusLeafZ(Recycler, recycler, size, T, __VA_ARGS__)
+#define RecyclerNewStructLeaf(recycler, T) AllocatorNewStructBase(Recycler, recycler, AllocLeafInlined, T)
+#define RecyclerNewStructLeafZ(recycler, T) AllocatorNewStructBase(Recycler, recycler, AllocLeafZeroInlined, T)
+#define RecyclerNewArrayLeafZ(recycler, T, count) AllocatorNewArrayBase(Recycler, recycler, AllocLeafZero, T, count)
+#define RecyclerNewArrayLeaf(recycler, T, count) AllocatorNewArrayBase(Recycler, recycler, AllocLeaf, T, count)
+#define RecyclerNewFinalizedLeaf(recycler, T, ...)                                                                     \
+    static_cast<T *>(static_cast<FinalizableObject *>(                                                                 \
+        AllocatorNewBase(Recycler, recycler, AllocFinalizedLeafInlined, T, __VA_ARGS__)))
+#define RecyclerNewFinalizedLeafPlus(recycler, size, T, ...)                                                           \
+    static_cast<T *>(static_cast<FinalizableObject *>(                                                                 \
+        AllocatorNewPlusBase(Recycler, recycler, AllocFinalizedLeaf, size, T, __VA_ARGS__)))
+#define RecyclerNewTrackedLeaf(recycler, T, ...)                                                                       \
+    static_cast<T *>(static_cast<FinalizableObject *>(                                                                 \
+        AllocatorNewBase(Recycler, recycler, AllocTrackedLeafInlined, T, __VA_ARGS__)))
+#define RecyclerNewTrackedLeafPlusZ(recycler, size, T, ...)                                                            \
+    static_cast<T *>(static_cast<FinalizableObject *>(                                                                 \
+        AllocatorNewPlusBase(Recycler, recycler, AllocZeroTrackedLeafInlined, size, T, __VA_ARGS__)))
 
 #ifdef RECYCLER_VISITED_HOST
-// We need to track these allocations. The RecyclerVisitedHost* object allocation APIs don't provide us with the type of the objects being allocated. Use the DummyVTableObject type used elsewhere to track the allocations.
-#define RecyclerAllocVisitedHostTracedAndFinalized(recycler,size) (TRACK_ALLOC_INFO(recycler, DummyVTableObject, Recycler, size, (size_t)-1))->AllocVisitedHost<RecyclerVisitedHostTracedFinalizableBits>(size)
-#define RecyclerAllocVisitedHostFinalized(recycler,size) (TRACK_ALLOC_INFO(recycler, DummyVTableObject, Recycler, size, (size_t)-1))->AllocVisitedHost<RecyclerVisitedHostFinalizableBits>(size)
-#define RecyclerAllocVisitedHostTraced(recycler,size) (TRACK_ALLOC_INFO(recycler, DummyVTableObject, Recycler, size, (size_t)-1))->AllocVisitedHost<RecyclerVisitedHostTracedBits>(size)
-#define RecyclerAllocLeaf(recycler,size) (TRACK_ALLOC_INFO(recycler, DummyVTableObject, Recycler, size, (size_t)-1))->AllocVisitedHost<LeafBit>(size)
+// We need to track these allocations. The RecyclerVisitedHost* object allocation APIs don't provide us with the type of
+// the objects being allocated. Use the DummyVTableObject type used elsewhere to track the allocations.
+#define RecyclerAllocVisitedHostTracedAndFinalized(recycler, size)                                                     \
+    (TRACK_ALLOC_INFO(recycler, DummyVTableObject, Recycler, size, (size_t)-1))                                        \
+        ->AllocVisitedHost<RecyclerVisitedHostTracedFinalizableBits>(size)
+#define RecyclerAllocVisitedHostFinalized(recycler, size)                                                              \
+    (TRACK_ALLOC_INFO(recycler, DummyVTableObject, Recycler, size, (size_t)-1))                                        \
+        ->AllocVisitedHost<RecyclerVisitedHostFinalizableBits>(size)
+#define RecyclerAllocVisitedHostTraced(recycler, size)                                                                 \
+    (TRACK_ALLOC_INFO(recycler, DummyVTableObject, Recycler, size, (size_t)-1))                                        \
+        ->AllocVisitedHost<RecyclerVisitedHostTracedBits>(size)
+#define RecyclerAllocLeaf(recycler, size)                                                                              \
+    (TRACK_ALLOC_INFO(recycler, DummyVTableObject, Recycler, size, (size_t)-1))->AllocVisitedHost<LeafBit>(size)
 #endif
 
 #define RecyclerNewLeafTrace RecyclerNewLeaf
-#define RecyclerNewLeafZTrace  RecyclerNewLeafZ
+#define RecyclerNewLeafZTrace RecyclerNewLeafZ
 #define RecyclerNewPlusLeafTrace RecyclerNewPlusLeaf
 #define RecyclerNewArrayLeafZTrace RecyclerNewArrayLeafZ
 #define RecyclerNewArrayTrace RecyclerNewArray
@@ -235,39 +284,38 @@ private:
 #define RecyclerNewTrackedTrace RecyclerNewTracked
 #define RecyclerNewTrackedLeafTrace RecyclerNewTrackedLeaf
 
-#define RecyclerHeapNew(recycler,heapInfo,T,...) new (recycler, heapInfo) T(__VA_ARGS__)
-#define RecyclerHeapDelete(recycler,heapInfo,addr) (static_cast<Recycler *>(recycler)->HeapFree(heapInfo,addr))
+#define RecyclerHeapNew(recycler, heapInfo, T, ...) new (recycler, heapInfo) T(__VA_ARGS__)
+#define RecyclerHeapDelete(recycler, heapInfo, addr) (static_cast<Recycler *>(recycler)->HeapFree(heapInfo, addr))
 
-typedef void (* ExternalRootMarker)(void *);
+typedef void (*ExternalRootMarker)(void *);
 
 typedef void (*DOMWrapperTracingCallback)(_In_opt_ void *data);
 typedef bool (*DOMWrapperTracingDoneCallback)(_In_opt_ void *data);
 typedef void (*DOMWrapperTracingEnterFinalPauseCallback)(_In_opt_ void *data);
 
-class RecyclerCollectionWrapper
-{
+class RecyclerCollectionWrapper {
 public:
-    RecyclerCollectionWrapper() :
-        _isScriptContextCloseGCPending(FALSE)
-    { }
+    RecyclerCollectionWrapper() : _isScriptContextCloseGCPending(FALSE) {}
 
     typedef BOOL (Recycler::*CollectionFunction)(CollectionFlags flags);
     virtual void PreCollectionCallBack(CollectionFlags flags) = 0;
     virtual void PreSweepCallback() = 0;
     virtual void PreRescanMarkCallback() = 0;
-    virtual size_t RootMarkCallback(RecyclerScanMemoryCallback& scanMemoryCallback, BOOL * stacksScannedByRuntime) = 0;
+    virtual size_t RootMarkCallback(RecyclerScanMemoryCallback &scanMemoryCallback, BOOL *stacksScannedByRuntime) = 0;
     virtual void RescanMarkTimeoutCallback() = 0;
     virtual void EndMarkCallback() = 0;
     virtual void ConcurrentCallback() = 0;
     virtual void WaitCollectionCallBack() = 0;
     virtual void PostCollectionCallBack() = 0;
-    virtual BOOL ExecuteRecyclerCollectionFunction(Recycler * recycler, CollectionFunction function, CollectionFlags flags) = 0;
+    virtual BOOL ExecuteRecyclerCollectionFunction(Recycler *recycler, CollectionFunction function,
+                                                   CollectionFlags flags) = 0;
     virtual uint GetRandomNumber() = 0;
     virtual bool DoSpecialMarkOnScanStack() = 0;
-    virtual void OnScanStackCallback(void ** stackTop, size_t byteCount, void ** registers, size_t registersByteCount) = 0;
+    virtual void OnScanStackCallback(void **stackTop, size_t byteCount, void **registers,
+                                     size_t registersByteCount) = 0;
     virtual void PostSweepRedeferralCallBack() = 0;
 
-    virtual void DisposeObjects(Recycler * recycler) = 0;
+    virtual void DisposeObjects(Recycler *recycler) = 0;
     virtual void PreDisposeObjectsCallBack() = 0;
 #if DBG || defined(PROFILE_EXEC)
     virtual bool AsyncHostOperationStart(void *) = 0;
@@ -277,96 +325,93 @@ public:
     virtual void CheckJsReentrancyOnDispose() = 0;
 #endif
 
-    BOOL GetIsScriptContextCloseGCPending()
-    {
-        return _isScriptContextCloseGCPending;
-    }
+    BOOL GetIsScriptContextCloseGCPending() { return _isScriptContextCloseGCPending; }
 
-    void ClearIsScriptContextCloseGCPending()
-    {
-        _isScriptContextCloseGCPending = FALSE;
-    }
+    void ClearIsScriptContextCloseGCPending() { _isScriptContextCloseGCPending = FALSE; }
 
-    void SetIsScriptContextCloseGCPending()
-    {
-        _isScriptContextCloseGCPending = TRUE;
-    }
+    void SetIsScriptContextCloseGCPending() { _isScriptContextCloseGCPending = TRUE; }
 
-    void SetDOMWrapperTracingCallback(DOMWrapperTracingCallback callback)
-    {
-        wrapperTracingCallback = callback;
-    }
+    void SetDOMWrapperTracingCallback(DOMWrapperTracingCallback callback) { wrapperTracingCallback = callback; }
 
-    void SetWrapperTracingCallbackState(void * state)
-    {
-        wrapperTracingCallbackState = state;
-    }
+    void SetWrapperTracingCallbackState(void *state) { wrapperTracingCallbackState = state; }
 
-    void SetDOMWrapperTracingEnterFinalPauseCallback(DOMWrapperTracingEnterFinalPauseCallback callback)
-    {
+    void SetDOMWrapperTracingEnterFinalPauseCallback(DOMWrapperTracingEnterFinalPauseCallback callback) {
         wrapperTracingEnterFinalPauseCallback = callback;
     }
 
-    void SetDOMWrapperTracingDoneCallback(DOMWrapperTracingDoneCallback callback)
-    {
+    void SetDOMWrapperTracingDoneCallback(DOMWrapperTracingDoneCallback callback) {
         wrapperTracingDoneCallback = callback;
     }
 
-    void EndMarkDomWrapperTracingCallback()
-    {
-        if (this->wrapperTracingCallback)
-        {
+    void EndMarkDomWrapperTracingCallback() {
+        if (this->wrapperTracingCallback) {
             this->wrapperTracingCallback(this->wrapperTracingCallbackState);
         }
     }
 
-    bool EndMarkDomWrapperTracingDoneCallback()
-    {
-        if (this->wrapperTracingDoneCallback)
-        {
+    bool EndMarkDomWrapperTracingDoneCallback() {
+        if (this->wrapperTracingDoneCallback) {
             return this->wrapperTracingDoneCallback(this->wrapperTracingCallbackState);
         }
 
         return true;
     }
 
-    void EndMarkDomWrapperTracingEnterFinalPauseCallback()
-    {
-        if (this->wrapperTracingEnterFinalPauseCallback)
-        {
+    void EndMarkDomWrapperTracingEnterFinalPauseCallback() {
+        if (this->wrapperTracingEnterFinalPauseCallback) {
             this->wrapperTracingEnterFinalPauseCallback(this->wrapperTracingCallbackState);
         }
     }
 
 protected:
     BOOL _isScriptContextCloseGCPending;
-    void * wrapperTracingCallbackState;
+    void *wrapperTracingCallbackState;
     DOMWrapperTracingCallback wrapperTracingCallback;
     DOMWrapperTracingDoneCallback wrapperTracingDoneCallback;
     DOMWrapperTracingEnterFinalPauseCallback wrapperTracingEnterFinalPauseCallback;
 };
 
-class DefaultRecyclerCollectionWrapper : public RecyclerCollectionWrapper
-{
+class DefaultRecyclerCollectionWrapper : public RecyclerCollectionWrapper {
 public:
     virtual void PreCollectionCallBack(CollectionFlags flags) override {}
+
     virtual void PreSweepCallback() override {}
+
     virtual void PreRescanMarkCallback() override {}
+
     virtual void RescanMarkTimeoutCallback() override {}
+
     virtual void EndMarkCallback() override {}
-    virtual size_t RootMarkCallback(RecyclerScanMemoryCallback& scanMemoryCallback, BOOL * stacksScannedByRuntime) override { *stacksScannedByRuntime = FALSE; return 0; }
+
+    virtual size_t RootMarkCallback(RecyclerScanMemoryCallback &scanMemoryCallback,
+                                    BOOL *stacksScannedByRuntime) override {
+        *stacksScannedByRuntime = FALSE;
+        return 0;
+    }
+
     virtual void ConcurrentCallback() override {}
+
     virtual void WaitCollectionCallBack() override {}
+
     virtual void PostCollectionCallBack() override {}
-    virtual BOOL ExecuteRecyclerCollectionFunction(Recycler * recycler, CollectionFunction function, CollectionFlags flags) override;
+
+    virtual BOOL ExecuteRecyclerCollectionFunction(Recycler *recycler, CollectionFunction function,
+                                                   CollectionFlags flags) override;
+
     virtual uint GetRandomNumber() override { return 0; }
+
     virtual bool DoSpecialMarkOnScanStack() override { return false; }
-    virtual void OnScanStackCallback(void ** stackTop, size_t byteCount, void ** registers, size_t registersByteCount) override {};
+
+    virtual void OnScanStackCallback(void **stackTop, size_t byteCount, void **registers,
+                                     size_t registersByteCount) override {};
+
     virtual void PostSweepRedeferralCallBack() override {}
-    virtual void DisposeObjects(Recycler * recycler) override;
+
+    virtual void DisposeObjects(Recycler *recycler) override;
     virtual void PreDisposeObjectsCallBack() override {};
 #if DBG || defined(PROFILE_EXEC)
     virtual bool AsyncHostOperationStart(void *) override { return false; };
+
     virtual void AsyncHostOperationEnd(bool wasInAsync, void *) override {};
 #endif
 #if DBG
@@ -375,13 +420,11 @@ public:
     static DefaultRecyclerCollectionWrapper Instance;
 
 private:
-    static bool IsCollectionDisabled(Recycler * recycler);
+    static bool IsCollectionDisabled(Recycler *recycler);
 };
 
-
 #ifdef RECYCLER_STATS
-struct RecyclerCollectionStats
-{
+struct RecyclerCollectionStats {
     size_t startCollectAllocBytes;
     size_t startCollectNewPageCount;
     size_t continueCollectAllocBytes;
@@ -397,7 +440,7 @@ struct RecyclerCollectionStats
     double collectCost;
 
     // Mark stats
-    size_t tryMarkCount;        // # of pointer try mark (* pointer size to get total number byte looked at)
+    size_t tryMarkCount; // # of pointer try mark (* pointer size to get total number byte looked at)
     size_t tryMarkNullCount;
     size_t tryMarkUnalignedCount;
     size_t tryMarkNonRecyclerMemoryCount;
@@ -408,14 +451,13 @@ struct RecyclerCollectionStats
     size_t stackCount;
     size_t remarkCount;
 
-    size_t scanCount;           // non-leaf objects marked.
+    size_t scanCount; // non-leaf objects marked.
     size_t trackCount;
     size_t finalizeCount;
     size_t markThruNewObjCount;
     size_t markThruFalseNewObjCount;
 
-    struct MarkData
-    {
+    struct MarkData {
         // Rescan stats
         size_t rescanPageCount;
         size_t rescanObjectCount;
@@ -423,8 +465,8 @@ struct RecyclerCollectionStats
         size_t rescanLargePageCount;
         size_t rescanLargeObjectCount;
         size_t rescanLargeByteCount;
-        size_t markCount;           // total number of object marked
-        size_t markBytes;           // size of all objects marked.
+        size_t markCount; // total number of object marked
+        size_t markBytes; // size of all objects marked.
     } markData;
 
     MarkData backgroundMarkData[RecyclerHeuristic::MaxBackgroundRepeatMarkCount];
@@ -433,17 +475,17 @@ struct RecyclerCollectionStats
     size_t clientTrackedObjectCount;
 
     // Sweep stats
-    size_t heapBlockCount[HeapBlock::BlockTypeCount];                       // number of heap blocks (processed during swept)
-    size_t heapBlockFreeCount[HeapBlock::BlockTypeCount];                   // number of heap blocks deleted
+    size_t heapBlockCount[HeapBlock::BlockTypeCount]; // number of heap blocks (processed during swept)
+    size_t heapBlockFreeCount[HeapBlock::BlockTypeCount]; // number of heap blocks deleted
     size_t heapBlockConcurrentSweptCount[HeapBlock::SmallBlockTypeCount];
-    size_t heapBlockSweptCount[HeapBlock::SmallBlockTypeCount];             // number of heap blocks swept
+    size_t heapBlockSweptCount[HeapBlock::SmallBlockTypeCount]; // number of heap blocks swept
 
-    size_t objectSweptCount;                // objects freed (free list + whole page freed)
+    size_t objectSweptCount; // objects freed (free list + whole page freed)
     size_t objectSweptBytes;
-    size_t objectSweptFreeListCount;        // objects freed (free list)
+    size_t objectSweptFreeListCount; // objects freed (free list)
     size_t objectSweptFreeListBytes;
-    size_t objectSweepScanCount;            // number of objects walked for sweeping (exclude whole page freed)
-    size_t finalizeSweepCount;              // number of objects finalizer/dispose called
+    size_t objectSweepScanCount; // number of objects walked for sweeping (exclude whole page freed)
+    size_t finalizeSweepCount; // number of objects finalizer/dispose called
 
     size_t smallNonLeafHeapBlockPartialReuseCount[HeapBlock::SmallBlockTypeCount];
     size_t smallNonLeafHeapBlockPartialReuseBytes[HeapBlock::SmallBlockTypeCount];
@@ -453,19 +495,29 @@ struct RecyclerCollectionStats
     // Memory Stats
     size_t heapBlockFreeByteCount[HeapBlock::BlockTypeCount]; // The remaining usable free byte count
 
-    size_t largeHeapBlockUsedByteCount;     // Used byte count
-    size_t largeHeapBlockTotalByteCount;    // Total byte count
+    size_t largeHeapBlockUsedByteCount; // Used byte count
+    size_t largeHeapBlockTotalByteCount; // Total byte count
 
     // Empty/zero heap block stats
     uint numEmptySmallBlocks[HeapBlock::SmallBlockTypeCount];
     uint numZeroedOutSmallBlocks;
 };
-#define RECYCLER_STATS_INC_IF(cond, r, f) if (cond) { RECYCLER_STATS_INC(r, f); }
+
+#define RECYCLER_STATS_INC_IF(cond, r, f)                                                                              \
+    if (cond) {                                                                                                        \
+        RECYCLER_STATS_INC(r, f);                                                                                      \
+    }
 #define RECYCLER_STATS_INC(r, f) ++r->collectionStats.f
-#define RECYCLER_STATS_INTERLOCKED_INC(r, f) { InterlockedIncrement((int32_t *)&r->collectionStats.f); }
+#define RECYCLER_STATS_INTERLOCKED_INC(r, f)                                                                           \
+    {                                                                                                                  \
+        InterlockedIncrement((int32_t *)&r->collectionStats.f);                                                        \
+    }
 #define RECYCLER_STATS_DEC(r, f) --r->collectionStats.f
 #define RECYCLER_STATS_ADD(r, f, v) r->collectionStats.f += (v)
-#define RECYCLER_STATS_INTERLOCKED_ADD(r, f, v) { InterlockedAdd((int32_t *)&r->collectionStats.f, (int32_t)(v)); }
+#define RECYCLER_STATS_INTERLOCKED_ADD(r, f, v)                                                                        \
+    {                                                                                                                  \
+        InterlockedAdd((int32_t *)&r->collectionStats.f, (int32_t)(v));                                                \
+    }
 #define RECYCLER_STATS_SUB(r, f, v) r->collectionStats.f -= (v)
 #define RECYCLER_STATS_SET(r, f, v) r->collectionStats.f = v
 #else
@@ -479,8 +531,7 @@ struct RecyclerCollectionStats
 #define RECYCLER_STATS_SET(r, f, v)
 #endif
 #ifdef RECYCLER_TRACE
-struct CollectionParam
-{
+struct CollectionParam {
     CollectionFlags flags;
     bool finishOnly;
     bool repeat;
@@ -498,22 +549,15 @@ struct CollectionParam
 
 #include "RecyclerObjectGraphDumper.h"
 
-class RecyclerParallelThread
-{
+class RecyclerParallelThread {
 public:
-    typedef void (Recycler::* WorkFunc)();
+    typedef void (Recycler::*WorkFunc)();
 
-    RecyclerParallelThread(Recycler * recycler, WorkFunc workFunc) :
-        recycler(recycler),
-        workFunc(workFunc),
-        concurrentWorkReadyEvent(NULL),
-        concurrentWorkDoneEvent(NULL),
-        concurrentThread(NULL)
-    {
-    }
+    RecyclerParallelThread(Recycler *recycler, WorkFunc workFunc)
+        : recycler(recycler), workFunc(workFunc), concurrentWorkReadyEvent(NULL), concurrentWorkDoneEvent(NULL),
+          concurrentThread(NULL) {}
 
-    ~RecyclerParallelThread()
-    {
+    ~RecyclerParallelThread() {
         Assert(concurrentThread == NULL);
         Assert(concurrentWorkReadyEvent == NULL);
         Assert(concurrentWorkDoneEvent == NULL);
@@ -526,32 +570,31 @@ public:
 
 private:
     // Static entry point for thread creation
-    static unsigned int CALLBACK StaticThreadProc(void * lpParameter, void *threadHandle);
+    static unsigned int CALLBACK StaticThreadProc(void *lpParameter, void *threadHandle);
 
     // Static entry point for thread service usage
-    static void CALLBACK StaticBackgroundWorkCallback(void * callbackData);
+    static void CALLBACK StaticBackgroundWorkCallback(void *callbackData);
 
 private:
     WorkFunc workFunc;
-    Recycler * recycler;
-    HANDLE concurrentWorkReadyEvent;// main thread uses this event to tell concurrent threads that the work is ready
-    HANDLE concurrentWorkDoneEvent;// concurrent threads use this event to tell main thread that the work allocated is done
+    Recycler *recycler;
+    HANDLE concurrentWorkReadyEvent; // main thread uses this event to tell concurrent threads that the work is ready
+    HANDLE concurrentWorkDoneEvent; // concurrent threads use this event to tell main thread that the work allocated is
+                                    // done
     HANDLE concurrentThread;
     bool synchronizeOnStartup;
 };
 
-class AutoProtectPages
-{
+class AutoProtectPages {
 public:
-    explicit AutoProtectPages(Recycler* recycler);
+    explicit AutoProtectPages(Recycler *recycler);
     ~AutoProtectPages() = default;
 
 private:
-    Recycler* recycler;
+    Recycler *recycler;
 };
 
-class Recycler
-{
+class Recycler {
     friend class RecyclerScanMemoryCallback;
     friend class RecyclerSweep;
     friend class RecyclerSweepManager;
@@ -561,14 +604,16 @@ class Recycler
     friend class RecyclerParallelThread;
     friend class AutoProtectPages;
 
-    template <typename T> friend class RecyclerWeakReference;
-    template <typename T> friend class WeakReferenceHashTable;
+    template <typename T>
+    friend class RecyclerWeakReference;
+    template <typename T>
+    friend class WeakReferenceHashTable;
     template <typename TBlockType>
-    friend class SmallHeapBlockAllocator;       // Needed for FindHeapBlock
+    friend class SmallHeapBlockAllocator; // Needed for FindHeapBlock
 #if defined(RECYCLER_TRACE)
     friend class JavascriptThreadService;
 #endif
-    friend class ScriptEngineBase;  // This is for disabling GC for certain Host operations.
+    friend class ScriptEngineBase; // This is for disabling GC for certain Host operations.
 public:
     static const uint ConcurrentThreadStackSize = 300000;
     static const bool FakeZeroLengthArray = true;
@@ -587,10 +632,9 @@ public:
 
     uint Cookie;
 
-    class AutoEnterExternalStackSkippingGCMode
-    {
+    class AutoEnterExternalStackSkippingGCMode {
     public:
-        AutoEnterExternalStackSkippingGCMode(Recycler* recycler)
+        AutoEnterExternalStackSkippingGCMode(Recycler *recycler)
 #if DBG
             : _recycler(recycler)
 #endif
@@ -603,8 +647,7 @@ public:
 #endif
         }
 
-        ~AutoEnterExternalStackSkippingGCMode()
-        {
+        ~AutoEnterExternalStackSkippingGCMode() {
 #if DBG
             _recycler->isExternalStackSkippingGC = false;
 #endif
@@ -612,53 +655,39 @@ public:
 
     private:
 #if DBG
-        Recycler* _recycler;
+        Recycler *_recycler;
 #endif
     };
 
 private:
-    class AutoSwitchCollectionStates
-    {
+    class AutoSwitchCollectionStates {
     public:
-        AutoSwitchCollectionStates(Recycler* recycler, CollectionState entryState, CollectionState exitState):
-            _recycler(recycler),
-            _exitState(exitState)
-        {
+        AutoSwitchCollectionStates(Recycler *recycler, CollectionState entryState, CollectionState exitState)
+            : _recycler(recycler), _exitState(exitState) {
             _recycler->SetCollectionState(entryState);
         }
 
-        ~AutoSwitchCollectionStates()
-        {
-            _recycler->SetCollectionState(_exitState);
-        }
+        ~AutoSwitchCollectionStates() { _recycler->SetCollectionState(_exitState); }
 
     private:
-        Recycler* _recycler;
+        Recycler *_recycler;
         CollectionState _exitState;
     };
 
-    class CollectionStateChangedObserver : public ObservableValueObserver<CollectionState>
-    {
+    class CollectionStateChangedObserver : public ObservableValueObserver<CollectionState> {
     private:
-        Recycler* recycler;
-    public:
-        CollectionStateChangedObserver(Recycler* recycler)
-        {
-            this->recycler = recycler;
-        }
+        Recycler *recycler;
 
-        virtual void ValueChanged(const CollectionState& newVal, const CollectionState& oldVal)
-        {
-        }
+    public:
+        CollectionStateChangedObserver(Recycler *recycler) { this->recycler = recycler; }
+
+        virtual void ValueChanged(const CollectionState &newVal, const CollectionState &oldVal) {}
     };
 
     CollectionStateChangedObserver collectionStateChangedObserver;
     ObservableValue<CollectionState> collectionState;
 
-    inline void SetCollectionState(CollectionState newState)
-    {
-        this->collectionState = newState;
-    }
+    inline void SetCollectionState(CollectionState newState) { this->collectionState = newState; }
 
     JsUtil::ThreadService *threadService;
 
@@ -673,25 +702,20 @@ private:
     uint weakReferenceCleanupId;
     SList<RecyclerWeakReferenceRegion, HeapAllocator> weakReferenceRegionList;
 
-    void * transientPinnedObject;
-    struct GuestArenaAllocator : public ArenaAllocator
-    {
-        GuestArenaAllocator(__in_z char16_t const*  name, PageAllocator * pageAllocator, void (*outOfMemoryFunc)())
-            : ArenaAllocator(name, pageAllocator, outOfMemoryFunc), pendingDelete(false)
-        {
-        }
-        bool pendingDelete;
-    };
+    void *transientPinnedObject;
+    struct GuestArenaAllocator;
     DListBase<GuestArenaAllocator> guestArenaList;
-    DListBase<ArenaData*> externalGuestArenaList;    // guest arenas are scanned for roots
+    DListBase<ArenaData *> externalGuestArenaList; // guest arenas are scanned for roots
 
     bool isPageHeapEnabled;
     bool capturePageHeapAllocStack;
     bool capturePageHeapFreeStack;
 
     inline bool IsPageHeapEnabled() const { return isPageHeapEnabled; }
+
     inline bool ShouldCapturePageHeapAllocStack() const { return capturePageHeapAllocStack; }
-    void VerifyPageHeapFillAfterAlloc(char* memBlock, size_t size, ObjectInfoBits attributes);
+
+    void VerifyPageHeapFillAfterAlloc(char *memBlock, size_t size, ObjectInfoBits attributes);
 
     // Number of pages to reserve for the primary mark stack
     // This is the minimum number of pages to guarantee that a single heap block
@@ -702,10 +726,12 @@ private:
     // We add one because there is a small amount of the page reserved for page pool metadata
     // so we need to allocate an additional page to be sure
     // Currently, this works out to 2 pages on 32-bit and 5 pages on 64-bit
-    // NOTE: We have reduced the PageCount for small blocks to 1. This brought down the number of pages reserved for x64 from 5 to 2. This has not shown
-    // any adverse impact.
+    // NOTE: We have reduced the PageCount for small blocks to 1. This brought down the number of pages reserved for x64
+    // from 5 to 2. This has not shown any adverse impact.
     static const int PrimaryMarkStackReservedPageCount =
-        ((SmallAllocationBlockAttributes::PageCount * MarkContext::MarkCandidateSize) / SmallAllocationBlockAttributes::MinObjectSize) + 1;
+        ((SmallAllocationBlockAttributes::PageCount * MarkContext::MarkCandidateSize) /
+         SmallAllocationBlockAttributes::MinObjectSize) +
+        1;
 
     MarkContext markContext;
 
@@ -722,13 +748,20 @@ private:
     PagePool parallelMarkPagePool3;
 
     bool IsMarkStackEmpty();
-    bool HasPendingMarkObjects() const { return markContext.HasPendingMarkObjects() || parallelMarkContext1.HasPendingMarkObjects() || parallelMarkContext2.HasPendingMarkObjects() || parallelMarkContext3.HasPendingMarkObjects(); }
-    bool HasPendingTrackObjects() const { return markContext.HasPendingTrackObjects() || parallelMarkContext1.HasPendingTrackObjects() || parallelMarkContext2.HasPendingTrackObjects() || parallelMarkContext3.HasPendingTrackObjects(); }
 
-    RecyclerCollectionWrapper * collectionWrapper;
+    bool HasPendingMarkObjects() const {
+        return markContext.HasPendingMarkObjects() || parallelMarkContext1.HasPendingMarkObjects() ||
+            parallelMarkContext2.HasPendingMarkObjects() || parallelMarkContext3.HasPendingMarkObjects();
+    }
 
-    class SavedRegisterState
-    {
+    bool HasPendingTrackObjects() const {
+        return markContext.HasPendingTrackObjects() || parallelMarkContext1.HasPendingTrackObjects() ||
+            parallelMarkContext2.HasPendingTrackObjects() || parallelMarkContext3.HasPendingTrackObjects();
+    }
+
+    RecyclerCollectionWrapper *collectionWrapper;
+
+    class SavedRegisterState {
     public:
 #if _M_ARM
         static const int NumRegistersToSave = 13;
@@ -738,33 +771,25 @@ private:
         static const int NumRegistersToSave = 16;
 #endif
 
-        SavedRegisterState()
-        {
-            memset(registers, 0, sizeof(void*) * NumRegistersToSave);
-        }
+        SavedRegisterState() { memset(registers, 0, sizeof(void *) * NumRegistersToSave); }
 
-        void** GetRegisters()
-        {
-            return registers;
-        }
+        void **GetRegisters() { return registers; }
 
-        void*  GetStackTop()
-        {
+        void *GetStackTop() {
             // By convention, our register-saving routine will always
             // save the stack pointer as the first item in the array
             return registers[0];
         }
 
     private:
-        void* registers[NumRegistersToSave];
+        void *registers[NumRegistersToSave];
     };
 
     SavedRegisterState savedThreadContext;
 
 #if __has_feature(address_sanitizer)
-    void* savedAsanFakeStack;
-#define SAVE_THREAD_ASAN_FAKE_STACK() \
-        this->savedAsanFakeStack = __asan_get_current_fake_stack()
+    void *savedAsanFakeStack;
+#define SAVE_THREAD_ASAN_FAKE_STACK() this->savedAsanFakeStack = __asan_get_current_fake_stack()
 #else
 #define SAVE_THREAD_ASAN_FAKE_STACK()
 #endif
@@ -824,13 +849,14 @@ private:
     bool enableParallelMark;
     bool enableConcurrentSweep;
 
-    uint maxParallelism;        // Max # of total threads to run in parallel
+    uint maxParallelism; // Max # of total threads to run in parallel
 
-    byte backgroundRescanCount;             // for ETW events and stats
+    byte backgroundRescanCount; // for ETW events and stats
     byte backgroundFinishMarkCount;
     size_t backgroundRescanRootBytes;
     HANDLE concurrentWorkReadyEvent; // main thread uses this event to tell concurrent threads that the work is ready
-    HANDLE concurrentWorkDoneEvent; // concurrent threads use this event to tell main thread that the work allocated is done
+    HANDLE concurrentWorkDoneEvent; // concurrent threads use this event to tell main thread that the work allocated is
+                                    // done
     HANDLE concurrentThread;
 
     template <uint parallelId>
@@ -863,9 +889,9 @@ private:
     bool isProcessingRescan;
 #endif
 
-    Js::ConfigFlagsTable&  recyclerFlagsTable;
+    Js::ConfigFlagsTable &recyclerFlagsTable;
     RecyclerSweepManager recyclerSweepManagerInstance;
-    RecyclerSweepManager * recyclerSweepManager;
+    RecyclerSweepManager *recyclerSweepManager;
 
     static const uint tickDiffToNextCollect = 300;
 
@@ -886,31 +912,26 @@ private:
     void (*outOfMemoryFunc)();
 
 #ifdef PROFILE_EXEC
-    Js::Profiler * profiler;
-    Js::Profiler * backgroundProfiler;
+    Js::Profiler *profiler;
+    Js::Profiler *backgroundProfiler;
     PageAllocator backgroundProfilerPageAllocator;
     DListBase<ArenaAllocator> backgroundProfilerArena;
 #endif
 
     // destruct autoHeap after backgroundProfilerPageAllocator;
-    HeapInfoManager autoHeap;   
+    HeapInfoManager autoHeap;
 
     template <ObjectInfoBits attributes>
-    HeapInfo * GetHeapInfoForAllocation()
-    {
+    HeapInfo *GetHeapInfoForAllocation() {
         return this->GetHeapInfo<attributes>();
     }
 
     template <ObjectInfoBits attributes>
-    HeapInfo * GetHeapInfo()
-    {
+    HeapInfo *GetHeapInfo() {
         return this->autoHeap.GetDefaultHeap();
     }
 
-    HeapInfo * GetHeapInfo()
-    {
-        return this->autoHeap.GetDefaultHeap();
-    }
+    HeapInfo *GetHeapInfo() { return this->autoHeap.GetDefaultHeap(); }
 
     ThreadContextId mainThreadId;
 
@@ -924,20 +945,20 @@ private:
 
 public:
     bool GetIsInScript() { return this->isInScript; }
+
     bool GetIsScriptActive() { return this->isScriptActive; }
 
 private:
-
 #ifdef RECYCLER_STATS
     RecyclerCollectionStats collectionStats;
-    void PrintHeapBlockStats(char16_t const * name, HeapBlock::HeapBlockType type);
-    void PrintHeapBlockMemoryStats(char16_t const * name, HeapBlock::HeapBlockType type);
+    void PrintHeapBlockStats(char16_t const *name, HeapBlock::HeapBlockType type);
+    void PrintHeapBlockMemoryStats(char16_t const *name, HeapBlock::HeapBlockType type);
     void PrintCollectStats();
     void PrintHeuristicCollectionStats();
     void PrintMarkCollectionStats();
     void PrintBackgroundCollectionStats();
     void PrintMemoryStats();
-    void PrintBackgroundCollectionStat(RecyclerCollectionStats::MarkData const& markData);
+    void PrintBackgroundCollectionStat(RecyclerCollectionStats::MarkData const &markData);
 #endif
 #ifdef RECYCLER_TRACE
     CollectionParam collectionParam;
@@ -949,33 +970,35 @@ private:
 
 #ifdef RECYCLER_DUMP_OBJECT_GRAPH
     friend class RecyclerObjectGraphDumper;
-    RecyclerObjectGraphDumper * objectGraphDumper;
+    RecyclerObjectGraphDumper *objectGraphDumper;
+
 public:
     bool dumpObjectOnceOnCollect;
 #endif
 public:
-
-    Recycler(AllocationPolicyManager * policyManager, IdleDecommitPageAllocator * pageAllocator, void(*outOfMemoryFunc)(), Js::ConfigFlagsTable& flags);
+    Recycler(AllocationPolicyManager *policyManager, IdleDecommitPageAllocator *pageAllocator,
+             void (*outOfMemoryFunc)(), Js::ConfigFlagsTable &flags);
 
     ~Recycler();
 
-    void Initialize(const bool forceInThread, JsUtil::ThreadService *threadService, const bool deferThreadStartup = false
-        , PageHeapMode pageheapmode = PageHeapMode::PageHeapModeOff
-        , bool captureAllocCallStack = false
-        , bool captureFreeCallStack = false
-        );
+    void Initialize(const bool forceInThread, JsUtil::ThreadService *threadService,
+                    const bool deferThreadStartup = false, PageHeapMode pageheapmode = PageHeapMode::PageHeapModeOff,
+                    bool captureAllocCallStack = false, bool captureFreeCallStack = false);
 
-    Js::ConfigFlagsTable& GetRecyclerFlagsTable() const { return this->recyclerFlagsTable; }
+    Js::ConfigFlagsTable &GetRecyclerFlagsTable() const { return this->recyclerFlagsTable; }
+
     void SetMemProtectMode();
     bool IsMemProtectMode();
     size_t GetUsedBytes();
     void LogMemProtectHeapSize(bool fromGC);
-    char* Realloc(void* buffer, size_t existingBytes, size_t requestedBytes, bool truncate = true);
-    
+    char *Realloc(void *buffer, size_t existingBytes, size_t requestedBytes, bool truncate = true);
+
     uint GetPinnedObjectCount() const { return this->pinnedObjectMap.Count(); }
 
     void Prime();
-    void* GetOwnerContext() { return this->collectionWrapper; }
+
+    void *GetOwnerContext() { return this->collectionWrapper; }
+
     bool NeedOOMRescan() const;
     void SetNeedOOMRescan();
     void ClearNeedOOMRescan();
@@ -998,6 +1021,7 @@ public:
     BOOL IsShuttingDown() const { return this->isShuttingDown; }
 #if DBG
     BOOL IsConcurrentMarkEnabled() const { return enableConcurrentMark; }
+
     BOOL IsConcurrentSweepEnabled() const { return enableConcurrentSweep; }
 #endif
     template <CollectionFlags flags>
@@ -1015,24 +1039,28 @@ public:
     void SetupPostCollectionFlags();
     void EnsureNotCollecting();
 
-    bool QueueTrackedObject(FinalizableObject * trackableObject);
+    bool QueueTrackedObject(FinalizableObject *trackableObject);
 
     // FindRoots
-    void TryExternalMarkNonInterior(void * candidate);
-    void TryMarkNonInterior(void* candidate, void* parentReference = nullptr);
-    void TryMarkInterior(void *candidate, void* parentReference = nullptr);
+    void TryExternalMarkNonInterior(void *candidate);
+    void TryMarkNonInterior(void *candidate, void *parentReference = nullptr);
+    void TryMarkInterior(void *candidate, void *parentReference = nullptr);
 
     bool InCacheCleanupCollection() { return inCacheCleanupCollection; }
-    void ClearCacheCleanupCollection() { Assert(inCacheCleanupCollection); inCacheCleanupCollection = false; }
 
-    ArenaAllocator * CreateGuestArena(char16_t const * name, void (*outOfMemoryFunc)());
-    void DeleteGuestArena(ArenaAllocator * arenaAllocator);
-    ArenaData ** RegisterExternalGuestArena(ArenaData* guestArena)
-    {
+    void ClearCacheCleanupCollection() {
+        Assert(inCacheCleanupCollection);
+        inCacheCleanupCollection = false;
+    }
+
+    ArenaAllocator *CreateGuestArena(char16_t const *name, void (*outOfMemoryFunc)());
+    void DeleteGuestArena(ArenaAllocator *arenaAllocator);
+
+    ArenaData **RegisterExternalGuestArena(ArenaData *guestArena) {
         return externalGuestArenaList.PrependNode(&NoThrowHeapAllocator::Instance, guestArena);
     }
-    void UnregisterExternalGuestArena(ArenaData* guestArena)
-    {
+
+    void UnregisterExternalGuestArena(ArenaData *guestArena) {
         externalGuestArenaList.Remove(&NoThrowHeapAllocator::Instance, guestArena);
 
         // Any time a root is removed during a GC, it indicates that an exhaustive
@@ -1041,8 +1069,7 @@ public:
         this->CollectNow<CollectExhaustiveCandidate>();
     }
 
-    void UnregisterExternalGuestArena(ArenaData** guestArena)
-    {
+    void UnregisterExternalGuestArena(ArenaData **guestArena) {
         externalGuestArenaList.RemoveElement(&NoThrowHeapAllocator::Instance, guestArena);
 
         // Any time a root is removed during a GC, it indicates that an exhaustive
@@ -1051,9 +1078,12 @@ public:
         this->CollectNow<CollectExhaustiveCandidate>();
     }
 
-    void SetCollectionWrapper(RecyclerCollectionWrapper * wrapper);
+    void SetCollectionWrapper(RecyclerCollectionWrapper *wrapper);
+
     static size_t GetAlignedSize(size_t size) { return HeapInfo::GetAlignedSize(size); }
-    HeapInfo* GetDefaultHeapInfo() { return autoHeap.GetDefaultHeap(); }
+
+    HeapInfo *GetDefaultHeapInfo() { return autoHeap.GetDefaultHeap(); }
+
     template <CollectionFlags flags>
     BOOL CollectNow();
 
@@ -1071,33 +1101,31 @@ public:
     bool DoExternalAllocation(size_t size, ExternalAllocFunc externalAllocFunc);
 
 #define DEFINE_RECYCLER_ALLOC_TRACE(AllocFunc, AllocWithAttributeFunc, attributes)
-#define DEFINE_RECYCLER_ALLOC_BASE(AllocFunc, AllocWithAttributesFunc, attributes) \
-    inline char * AllocFunc(size_t size) \
-    { \
-        return AllocWithAttributesFunc<attributes, /* nothrow = */ false>(size); \
-    } \
-    inline char * AllocFunc##Inlined(size_t size) \
-    { \
-        return AllocWithAttributesFunc##Inlined<attributes, /* nothrow = */ false>(size);  \
-    } \
+#define DEFINE_RECYCLER_ALLOC_BASE(AllocFunc, AllocWithAttributesFunc, attributes)                                     \
+    inline char *AllocFunc(size_t size) { return AllocWithAttributesFunc<attributes, /* nothrow = */ false>(size); }   \
+    inline char *AllocFunc##Inlined(size_t size) {                                                                     \
+        return AllocWithAttributesFunc##Inlined<attributes, /* nothrow = */ false>(size);                              \
+    }                                                                                                                  \
     DEFINE_RECYCLER_ALLOC_TRACE(AllocFunc, AllocWithAttributesFunc, attributes);
 
-#define DEFINE_RECYCLER_NOTHROW_ALLOC_BASE(AllocFunc, AllocWithAttributesFunc, attributes) \
-    inline char * NoThrow##AllocFunc(size_t size) \
-    { \
-        return AllocWithAttributesFunc<attributes, /* nothrow = */ true>(size); \
-    } \
-    inline char * NoThrow##AllocFunc##Inlined(size_t size) \
-    { \
-        return AllocWithAttributesFunc##Inlined<attributes, /* nothrow = */ true>(size);  \
-    } \
+#define DEFINE_RECYCLER_NOTHROW_ALLOC_BASE(AllocFunc, AllocWithAttributesFunc, attributes)                             \
+    inline char *NoThrow##AllocFunc(size_t size) {                                                                     \
+        return AllocWithAttributesFunc<attributes, /* nothrow = */ true>(size);                                        \
+    }                                                                                                                  \
+    inline char *NoThrow##AllocFunc##Inlined(size_t size) {                                                            \
+        return AllocWithAttributesFunc##Inlined<attributes, /* nothrow = */ true>(size);                               \
+    }                                                                                                                  \
     DEFINE_RECYCLER_ALLOC_TRACE(AllocFunc, AllocWithAttributesFunc, attributes);
 
-#define DEFINE_RECYCLER_ALLOC(AllocFunc, attributes) DEFINE_RECYCLER_ALLOC_BASE(AllocFunc, AllocWithAttributes, attributes)
-#define DEFINE_RECYCLER_ALLOC_ZERO(AllocFunc, attributes) DEFINE_RECYCLER_ALLOC_BASE(AllocFunc, AllocZeroWithAttributes, attributes)
+#define DEFINE_RECYCLER_ALLOC(AllocFunc, attributes)                                                                   \
+    DEFINE_RECYCLER_ALLOC_BASE(AllocFunc, AllocWithAttributes, attributes)
+#define DEFINE_RECYCLER_ALLOC_ZERO(AllocFunc, attributes)                                                              \
+    DEFINE_RECYCLER_ALLOC_BASE(AllocFunc, AllocZeroWithAttributes, attributes)
 
-#define DEFINE_RECYCLER_NOTHROW_ALLOC(AllocFunc, attributes) DEFINE_RECYCLER_NOTHROW_ALLOC_BASE(AllocFunc, AllocWithAttributes, attributes)
-#define DEFINE_RECYCLER_NOTHROW_ALLOC_ZERO(AllocFunc, attributes) DEFINE_RECYCLER_NOTHROW_ALLOC_BASE(AllocFunc, AllocZeroWithAttributes, attributes)
+#define DEFINE_RECYCLER_NOTHROW_ALLOC(AllocFunc, attributes)                                                           \
+    DEFINE_RECYCLER_NOTHROW_ALLOC_BASE(AllocFunc, AllocWithAttributes, attributes)
+#define DEFINE_RECYCLER_NOTHROW_ALLOC_ZERO(AllocFunc, attributes)                                                      \
+    DEFINE_RECYCLER_NOTHROW_ALLOC_BASE(AllocFunc, AllocZeroWithAttributes, attributes)
 
     DEFINE_RECYCLER_ALLOC(Alloc, WithBarrierBit);
     DEFINE_RECYCLER_ALLOC_ZERO(AllocZero, WithBarrierBit);
@@ -1123,112 +1151,113 @@ public:
     DEFINE_RECYCLER_NOTHROW_ALLOC_ZERO(AllocImplicitRoot, ImplicitRootBit);
 
     template <ObjectInfoBits enumClass>
-    char * AllocEnumClass(size_t size)
-    {
+    char *AllocEnumClass(size_t size) {
         Assert((enumClass & EnumClassMask) != 0);
-        //Assert((enumClass & ~EnumClassMask & ~WithBarrierBit) == 0);
+        // Assert((enumClass & ~EnumClassMask & ~WithBarrierBit) == 0);
         return AllocWithAttributes<(ObjectInfoBits)(enumClass), /* nothrow = */ false>(size);
     }
 
     template <ObjectInfoBits infoBits>
-    char * AllocWithInfoBits(size_t size)
-    {
+    char *AllocWithInfoBits(size_t size) {
         return AllocWithAttributes<infoBits, /* nothrow = */ false>(size);
     }
+
     template <ObjectInfoBits infoBits>
-    char * AllocVisitedHost(size_t size)
-    {
+    char *AllocVisitedHost(size_t size) {
         return AllocWithAttributes<infoBits, /* nothrow = */ true>(size);
     }
 
-    template<typename T>
-    RecyclerWeakReference<T>* CreateWeakReferenceHandle(T* pStrongReference);
-    template<typename T>
-    RecyclerWeakReferenceRegionItem<T>* CreateWeakReferenceRegion(size_t count);
+    template <typename T>
+    RecyclerWeakReference<T> *CreateWeakReferenceHandle(T *pStrongReference);
+    template <typename T>
+    RecyclerWeakReferenceRegionItem<T> *CreateWeakReferenceRegion(size_t count);
 
     uint GetWeakReferenceCleanupId() const { return weakReferenceCleanupId; }
 
-    template<typename T>
-    bool FindOrCreateWeakReferenceHandle(T* pStrongReference, RecyclerWeakReference<T> **ppWeakRef);
+    template <typename T>
+    bool FindOrCreateWeakReferenceHandle(T *pStrongReference, RecyclerWeakReference<T> **ppWeakRef);
 
-    template<typename T>
-    bool TryGetWeakReferenceHandle(T* pStrongReference, RecyclerWeakReference<T> **weakReference);
+    template <typename T>
+    bool TryGetWeakReferenceHandle(T *pStrongReference, RecyclerWeakReference<T> **weakReference);
 
     template <ObjectInfoBits attributes>
-    char* GetAddressOfAllocator(size_t sizeCat)
-    {
+    char *GetAddressOfAllocator(size_t sizeCat) {
         Assert(HeapInfo::IsAlignedSmallObjectSize(sizeCat));
-        return reinterpret_cast<char*>(this->GetHeapInfo<attributes>()->template GetBucket<static_cast<ObjectInfoBits>(attributes &
-            GetBlockTypeBitMask)>(sizeCat).GetAllocator());
+        return reinterpret_cast<char *>(
+            this->GetHeapInfo<attributes>()
+                ->template GetBucket<static_cast<ObjectInfoBits>(attributes & GetBlockTypeBitMask)>(sizeCat)
+                .GetAllocator());
     }
 
     template <ObjectInfoBits attributes>
-    uint32_t GetEndAddressOffset(size_t sizeCat)
-    {
+    uint32_t GetEndAddressOffset(size_t sizeCat) {
         Assert(HeapInfo::IsAlignedSmallObjectSize(sizeCat));
-        return this->GetHeapInfo<attributes>()->template GetBucket<static_cast<ObjectInfoBits>(attributes & GetBlockTypeBitMask)>(sizeCat).GetAllocator()->GetEndAddressOffset();
+        return this->GetHeapInfo<attributes>()
+            ->template GetBucket<static_cast<ObjectInfoBits>(attributes & GetBlockTypeBitMask)>(sizeCat)
+            .GetAllocator()
+            ->GetEndAddressOffset();
     }
 
     template <ObjectInfoBits attributes>
-    uint32_t GetFreeObjectListOffset(size_t sizeCat)
-    {
+    uint32_t GetFreeObjectListOffset(size_t sizeCat) {
         Assert(HeapInfo::IsAlignedSmallObjectSize(sizeCat));
-        return this->GetHeapInfo<attributes>()->template GetBucket<static_cast<ObjectInfoBits>(attributes & GetBlockTypeBitMask)>(sizeCat).GetAllocator()->GetFreeObjectListOffset();
+        return this->GetHeapInfo<attributes>()
+            ->template GetBucket<static_cast<ObjectInfoBits>(attributes & GetBlockTypeBitMask)>(sizeCat)
+            .GetAllocator()
+            ->GetFreeObjectListOffset();
     }
 
-    void GetNormalHeapBlockAllocatorInfoForNativeAllocation(size_t sizeCat, void*& allocatorAddress, uint32_t& endAddressOffset, uint32_t& freeListOffset, bool allowBumpAllocation);
-    static void GetNormalHeapBlockAllocatorInfoForNativeAllocation(void* recyclerAddr, size_t sizeCat, void*& allocatorAddress, uint32_t& endAddressOffset, uint32_t& freeListOffset, bool allowBumpAllocation);
+    void GetNormalHeapBlockAllocatorInfoForNativeAllocation(size_t sizeCat, void *&allocatorAddress,
+                                                            uint32_t &endAddressOffset, uint32_t &freeListOffset,
+                                                            bool allowBumpAllocation);
+    static void GetNormalHeapBlockAllocatorInfoForNativeAllocation(void *recyclerAddr, size_t sizeCat,
+                                                                   void *&allocatorAddress, uint32_t &endAddressOffset,
+                                                                   uint32_t &freeListOffset, bool allowBumpAllocation);
     bool AllowNativeCodeBumpAllocation();
-    static void TrackNativeAllocatedMemoryBlock(Recycler * recycler, void * memBlock, size_t sizeCat);
+    static void TrackNativeAllocatedMemoryBlock(Recycler *recycler, void *memBlock, size_t sizeCat);
 
-    void Free(void* buffer, size_t size)
-    {
-        Assert(false);
-    }
+    void Free(void *buffer, size_t size) { Assert(false); }
 
-    bool ExplicitFreeLeaf(void* buffer, size_t size);
-    bool ExplicitFreeNonLeaf(void* buffer, size_t size);
+    bool ExplicitFreeLeaf(void *buffer, size_t size);
+    bool ExplicitFreeNonLeaf(void *buffer, size_t size);
 
     template <ObjectInfoBits attributes>
-    bool ExplicitFreeInternalWrapper(void* buffer, size_t allocSize);
+    bool ExplicitFreeInternalWrapper(void *buffer, size_t allocSize);
 
     template <ObjectInfoBits attributes, typename TBlockAttributes>
-    bool ExplicitFreeInternal(void* buffer, size_t size, size_t sizeCat);
+    bool ExplicitFreeInternal(void *buffer, size_t size, size_t sizeCat);
 
     size_t GetAllocSize(size_t size);
 
     template <typename TBlockAttributes>
-    void SetExplicitFreeBitOnSmallBlock(HeapBlock* heapBlock, size_t sizeCat, void* buffer, ObjectInfoBits attributes);
+    void SetExplicitFreeBitOnSmallBlock(HeapBlock *heapBlock, size_t sizeCat, void *buffer, ObjectInfoBits attributes);
 
-    char* HeapAllocR(HeapInfo* eHeap, size_t size)
-    {
-        return RealAlloc<LeafBit, /* nothrow = */ false>(eHeap, size);
-    }
+    char *HeapAllocR(HeapInfo *eHeap, size_t size) { return RealAlloc<LeafBit, /* nothrow = */ false>(eHeap, size); }
 
-    void HeapFree(HeapInfo* eHeap,void* candidate);
+    void HeapFree(HeapInfo *eHeap, void *candidate);
 
-    void EnumerateObjects(ObjectInfoBits infoBits, void (*CallBackFunction)(void * address, size_t size));
+    void EnumerateObjects(ObjectInfoBits infoBits, void (*CallBackFunction)(void *address, size_t size));
 
-    void RootAddRef(void* obj, uint *count = nullptr);
-    void RootRelease(void* obj, uint *count = nullptr);
+    void RootAddRef(void *obj, uint *count = nullptr);
+    void RootRelease(void *obj, uint *count = nullptr);
 
     template <ObjectInfoBits attributes, bool nothrow>
-    char * RealAlloc(HeapInfo* heap, size_t size);
+    char *RealAlloc(HeapInfo *heap, size_t size);
 
     template <ObjectInfoBits attributes, bool isSmallAlloc, bool nothrow>
-    char * RealAllocFromBucket(HeapInfo* heap, size_t size);
+    char *RealAllocFromBucket(HeapInfo *heap, size_t size);
 
     void EnterIdleDecommit();
     void LeaveIdleDecommit();
 
     void DisposeObjects();
-    BOOL IsValidObject(void* candidate, size_t minimumSize = 0);
+    BOOL IsValidObject(void *candidate, size_t minimumSize = 0);
 
 #if DBG
     void SetDisableThreadAccessCheck();
     void SetDisableConcurrentThreadExitedCheck();
     void CheckAllocExternalMark() const;
-    BOOL IsFreeObject(void * candidate);
+    BOOL IsFreeObject(void *candidate);
     BOOL IsReentrantState() const;
 #endif
 #if DBG_DUMP
@@ -1236,39 +1265,44 @@ public:
 #endif
 
 #ifdef PROFILE_EXEC
-    Js::Profiler * GetProfiler() const { return this->profiler; }
-    ArenaAllocator * AddBackgroundProfilerArena();
-    void ReleaseBackgroundProfilerArena(ArenaAllocator * arena);
-    void SetProfiler(Js::Profiler * profiler, Js::Profiler * backgroundProfiler);
+    Js::Profiler *GetProfiler() const { return this->profiler; }
+
+    ArenaAllocator *AddBackgroundProfilerArena();
+    void ReleaseBackgroundProfilerArena(ArenaAllocator *arena);
+    void SetProfiler(Js::Profiler *profiler, Js::Profiler *backgroundProfiler);
 #endif
 #ifdef RECYCLER_MEMORY_VERIFY
     BOOL VerifyEnabled() const { return verifyEnabled; }
+
     uint GetVerifyPad() const { return verifyPad; }
+
     void Verify(Js::Phase phase);
 
-    static void VerifyCheck(bool cond, std::string_view msg, void * address, void * corruptedAddress);
-    static void VerifyCheckFill(void * address, size_t size);
-    void FillCheckPad(void * address, size_t size, size_t alignedAllocSize, bool objectAlreadyInitialized);
-    void FillCheckPad(void * address, size_t size, size_t alignedAllocSize)
-    {
+    static void VerifyCheck(bool cond, std::string_view msg, void *address, void *corruptedAddress);
+    static void VerifyCheckFill(void *address, size_t size);
+    void FillCheckPad(void *address, size_t size, size_t alignedAllocSize, bool objectAlreadyInitialized);
+
+    void FillCheckPad(void *address, size_t size, size_t alignedAllocSize) {
         FillCheckPad(address, size, alignedAllocSize, false);
     }
-    static void FillPadNoCheck(void * address, size_t size, size_t alignedAllocSize, bool objectAlreadyInitialized);
 
-    void VerifyCheckPad(void * address, size_t size);
-    void VerifyCheckPadExplicitFreeList(void * address, size_t size);
+    static void FillPadNoCheck(void *address, size_t size, size_t alignedAllocSize, bool objectAlreadyInitialized);
+
+    void VerifyCheckPad(void *address, size_t size);
+    void VerifyCheckPadExplicitFreeList(void *address, size_t size);
     static const byte VerifyMemFill = 0xCA;
 #endif
 #ifdef RECYCLER_ZERO_MEM_CHECK
-    void VerifyZeroFill(void * address, size_t size);
-    void VerifyLargeAllocZeroFill(void * address, size_t size, ObjectInfoBits attributes);
+    void VerifyZeroFill(void *address, size_t size);
+    void VerifyLargeAllocZeroFill(void *address, size_t size, ObjectInfoBits attributes);
 #endif
 #ifdef RECYCLER_DUMP_OBJECT_GRAPH
-    bool DumpObjectGraph(RecyclerObjectGraphDumper::Param * param = nullptr);
+    bool DumpObjectGraph(RecyclerObjectGraphDumper::Param *param = nullptr);
     void DumpObjectDescription(void *object);
 #endif
 #ifdef RECYCLER_TRACE
     void SetDomCollect(bool isDomCollect) { collectionParam.domCollect = isDomCollect; }
+
     void CaptureCollectionParam(CollectionFlags flags, bool repeat = false);
 #endif
 
@@ -1276,9 +1310,9 @@ private:
     // RecyclerRootPtr has implicit conversion to pointers, prevent it to be
     // passed to RootAddRef/RootRelease directly
     template <typename T>
-    void RootAddRef(RecyclerRootPtr<T>& ptr, uint *count = nullptr);
+    void RootAddRef(RecyclerRootPtr<T> &ptr, uint *count = nullptr);
     template <typename T>
-    void RootRelease(RecyclerRootPtr<T>& ptr, uint *count = nullptr);
+    void RootRelease(RecyclerRootPtr<T> &ptr, uint *count = nullptr);
 
     template <CollectionFlags flags>
     BOOL CollectInternal();
@@ -1301,45 +1335,42 @@ private:
 
     // Small Allocator
     template <typename SmallHeapBlockAllocatorType>
-    void AddSmallAllocator(SmallHeapBlockAllocatorType * allocator, size_t sizeCat);
+    void AddSmallAllocator(SmallHeapBlockAllocatorType *allocator, size_t sizeCat);
     template <typename SmallHeapBlockAllocatorType>
-    void RemoveSmallAllocator(SmallHeapBlockAllocatorType * allocator, size_t sizeCat);
+    void RemoveSmallAllocator(SmallHeapBlockAllocatorType *allocator, size_t sizeCat);
     template <ObjectInfoBits attributes, typename SmallHeapBlockAllocatorType>
-    char * SmallAllocatorAlloc(SmallHeapBlockAllocatorType * allocator, size_t sizeCat, size_t size);
+    char *SmallAllocatorAlloc(SmallHeapBlockAllocatorType *allocator, size_t sizeCat, size_t size);
 
     // Allocation
     template <ObjectInfoBits attributes, bool nothrow>
-    char * AllocWithAttributesInlined(size_t size);
+    char *AllocWithAttributesInlined(size_t size);
+
     template <ObjectInfoBits attributes, bool nothrow>
-    char * AllocWithAttributes(size_t size)
-    {
+    char *AllocWithAttributes(size_t size) {
         return AllocWithAttributesInlined<attributes, nothrow>(size);
     }
 
     template <ObjectInfoBits attributes, bool nothrow>
-    char * AllocZeroWithAttributesInlined(size_t size);
+    char *AllocZeroWithAttributesInlined(size_t size);
 
     template <ObjectInfoBits attributes, bool nothrow>
-    char* AllocZeroWithAttributes(size_t size)
-    {
+    char *AllocZeroWithAttributes(size_t size) {
         return AllocZeroWithAttributesInlined<attributes, nothrow>(size);
     }
 
-    char* AllocWeakReferenceEntry(size_t size)
-    {
+    char *AllocWeakReferenceEntry(size_t size) {
         return AllocWithAttributes<WeakReferenceEntryBits, /* nothrow = */ false>(size);
     }
 
-    bool NeedDisposeTimed()
-    {
+    bool NeedDisposeTimed() {
         uint32_t ticks = ::GetTickCount();
         return (ticks > tickCountNextDispose && this->hasDisposableObject);
     }
 
-    char* TryLargeAlloc(HeapInfo* heap, size_t size, ObjectInfoBits attributes, bool nothrow);
+    char *TryLargeAlloc(HeapInfo *heap, size_t size, ObjectInfoBits attributes, bool nothrow);
 
     template <bool nothrow>
-    char* LargeAlloc(HeapInfo* heap, size_t size, ObjectInfoBits attributes);
+    char *LargeAlloc(HeapInfo *heap, size_t size, ObjectInfoBits attributes);
     void OutOfMemory();
 
     // Collection
@@ -1354,15 +1385,15 @@ private:
     template <bool background>
     size_t ScanPinnedObjects();
     size_t ScanStack();
-    size_t ScanArena(ArenaData * alloc, bool background);
+    size_t ScanArena(ArenaData *alloc, bool background);
     void ScanImplicitRoots();
     void ScanInitialImplicitRoots();
     void ScanNewImplicitRoots();
     size_t FindRoots();
-    size_t TryMarkArenaMemoryBlockList(ArenaMemoryBlock * memoryBlocks);
-    size_t TryMarkBigBlockList(BigBlock * memoryBlocks);
+    size_t TryMarkArenaMemoryBlockList(ArenaMemoryBlock *memoryBlocks);
+    size_t TryMarkBigBlockList(BigBlock *memoryBlocks);
 #if FALSE // REVIEW: remove this code since not using
-    size_t TryMarkBigBlockListWithWriteWatch(BigBlock * memoryBlocks);
+    size_t TryMarkBigBlockListWithWriteWatch(BigBlock *memoryBlocks);
 #endif
 
     // Mark
@@ -1378,48 +1409,49 @@ private:
     size_t RootMark(CollectionState markState);
 
     void ProcessMark(bool background);
-    void ProcessParallelMark(bool background, MarkContext * markContext);
+    void ProcessParallelMark(bool background, MarkContext *markContext);
     template <bool parallel, bool interior>
-    void ProcessMarkContext(MarkContext * markContext);
+    void ProcessMarkContext(MarkContext *markContext);
 
 public:
-    bool IsObjectMarked(void* candidate) { return this->heapBlockMap.IsMarked(candidate); }
+    bool IsObjectMarked(void *candidate) { return this->heapBlockMap.IsMarked(candidate); }
 #ifdef RECYCLER_STRESS
     bool StressCollectNow();
 #endif
 private:
-    HeapBlock* FindHeapBlock(void * candidate);
+    HeapBlock *FindHeapBlock(void *candidate);
 
-    struct FindBlockCache
-    {
-        FindBlockCache():
-            heapBlock(nullptr),
-            candidate(nullptr)
-        {
-        }
+    struct FindBlockCache {
+        FindBlockCache() : heapBlock(nullptr), candidate(nullptr) {}
 
-        HeapBlock* heapBlock;
-        void* candidate;
+        HeapBlock *heapBlock;
+        void *candidate;
     } blockCache;
 
-    inline void ScanObjectInline(void ** obj, size_t byteCount);
-    inline void ScanObjectInlineInterior(void ** obj, size_t byteCount);
+    inline void ScanObjectInline(void **obj, size_t byteCount);
+    inline void ScanObjectInlineInterior(void **obj, size_t byteCount);
 
     template <bool doSpecialMark, bool forceInterior = false>
-    void ScanMemoryInline(void ** obj, size_t byteCount);
+    void ScanMemoryInline(void **obj, size_t byteCount);
 
     template <bool doSpecialMark>
-    void ScanMemory(void ** obj, size_t byteCount) { if (byteCount != 0) { ScanMemoryInline<doSpecialMark>(obj, byteCount); } }
-    bool AddMark(void * candidate, size_t byteCount) throw();
+    void ScanMemory(void **obj, size_t byteCount) {
+        if (byteCount != 0) {
+            ScanMemoryInline<doSpecialMark>(obj, byteCount);
+        }
+    }
+
+    bool AddMark(void *candidate, size_t byteCount) throw();
 #ifdef RECYCLER_VISITED_HOST
-    bool AddPreciselyTracedMark(IRecyclerVisitedObject * candidate) throw();
+    bool AddPreciselyTracedMark(IRecyclerVisitedObject *candidate) throw();
 #endif
 
     // Sweep
-    bool Sweep(size_t rescanRootBytes = static_cast<size_t>(-1), bool concurrent = false, bool adjustPartialHeuristics = false);
+    bool Sweep(size_t rescanRootBytes = static_cast<size_t>(-1), bool concurrent = false,
+               bool adjustPartialHeuristics = false);
     void SweepWeakReference();
-    void SweepHeap(bool concurrent, RecyclerSweepManager& recyclerSweepManager);
-    void FinishSweep(RecyclerSweepManager& recyclerSweepManager);
+    void SweepHeap(bool concurrent, RecyclerSweepManager &recyclerSweepManager);
+    void FinishSweep(RecyclerSweepManager &recyclerSweepManager);
 
     bool FinishDisposeObjects();
     template <CollectionFlags flags>
@@ -1445,22 +1477,24 @@ private:
 
     void ProcessClientTrackedObjects();
     bool PartialCollect(bool concurrent);
-    void FinishPartialCollect(RecyclerSweepManager * recyclerSweep = nullptr);
+    void FinishPartialCollect(RecyclerSweepManager *recyclerSweep = nullptr);
     void ClearPartialCollect();
-    void BackgroundFinishPartialCollect(RecyclerSweepManager * recyclerSweep);
-
+    void BackgroundFinishPartialCollect(RecyclerSweepManager *recyclerSweep);
 
     size_t RescanMark(uint32_t waitTime);
     size_t FinishMark(uint32_t waitTime);
     size_t FinishMarkRescan(bool background);
     void ProcessTrackedObjects();
 
-    BOOL IsAllocatableCallbackState()
-    {
+    BOOL IsAllocatableCallbackState() {
         return (collectionState & (Collection_PostSweepRedeferralCallback | Collection_PostCollectionCallback));
     }
+
     // Concurrent GC
-    BOOL IsConcurrentEnabled() const { return this->enableConcurrentMark || this->enableParallelMark || this->enableConcurrentSweep; }
+    BOOL IsConcurrentEnabled() const {
+        return this->enableConcurrentMark || this->enableParallelMark || this->enableConcurrentSweep;
+    }
+
     BOOL IsConcurrentMarkState() const;
     BOOL IsConcurrentMarkExecutingState() const;
     BOOL IsConcurrentResetMarksState() const;
@@ -1470,25 +1504,23 @@ private:
     BOOL IsConcurrentSweepSetupState() const;
     BOOL IsConcurrentSweepState() const;
     BOOL IsConcurrentState() const;
-    BOOL InConcurrentSweep()
-    {
-        return ((collectionState & Collection_ConcurrentSweep) == Collection_ConcurrentSweep);
-    }
+
+    BOOL InConcurrentSweep() { return ((collectionState & Collection_ConcurrentSweep) == Collection_ConcurrentSweep); }
 
 #if DBG
     BOOL IsConcurrentFinishedState() const;
 #endif // DBG
 
-    bool InitializeConcurrent(JsUtil::ThreadService* threadService);
+    bool InitializeConcurrent(JsUtil::ThreadService *threadService);
     bool AbortConcurrent(bool restoreState);
     void FinalizeConcurrent(bool restoreState);
 
-    static unsigned int CALLBACK StaticThreadProc(void * lpParameter, void *threadHandle);
+    static unsigned int CALLBACK StaticThreadProc(void *lpParameter, void *threadHandle);
     static int ExceptFilter(LPEXCEPTION_POINTERS pEP);
     uint32_t ThreadProc();
 
     void DoBackgroundWork(bool forceForeground = false);
-    static void CALLBACK StaticBackgroundWorkCallback(void * callbackData);
+    static void CALLBACK StaticBackgroundWorkCallback(void *callbackData);
 
     BOOL CollectOnConcurrentThread();
     bool StartConcurrent(CollectionState const state);
@@ -1518,26 +1550,31 @@ private:
     void BackgroundResetWriteWatchAll();
     size_t BackgroundFinishMark();
 
-    void SweepPendingObjects(RecyclerSweepManager& recyclerSweepManager);
-    void ConcurrentTransferSweptObjects(RecyclerSweepManager& recyclerSweepManager);
-    void ConcurrentPartialTransferSweptObjects(RecyclerSweepManager& recyclerSweepManager);
+    void SweepPendingObjects(RecyclerSweepManager &recyclerSweepManager);
+    void ConcurrentTransferSweptObjects(RecyclerSweepManager &recyclerSweepManager);
+    void ConcurrentPartialTransferSweptObjects(RecyclerSweepManager &recyclerSweepManager);
 
     bool ForceSweepObject();
-    void NotifyFree(char * address, size_t size);
+    void NotifyFree(char *address, size_t size);
     template <typename T>
-    void NotifyFree(T * heapBlock);
+    void NotifyFree(T *heapBlock);
 
     void CleanupPendingUnroot();
 
     template <ObjectInfoBits attributes>
-    bool IntegrateBlock(char * blockAddress, PageSegment * segment, size_t allocSize, size_t objectSize);
+    bool IntegrateBlock(char *blockAddress, PageSegment *segment, size_t allocSize, size_t objectSize);
 
-    template <class TBlockAttributes> friend class SmallHeapBlockT;
-    template <class TBlockAttributes> friend class SmallNormalHeapBlockT;
-    template <class TBlockAttributes> friend class SmallLeafHeapBlockT;
-    template <class TBlockAttributes> friend class SmallFinalizableHeapBlockT;
+    template <class TBlockAttributes>
+    friend class SmallHeapBlockT;
+    template <class TBlockAttributes>
+    friend class SmallNormalHeapBlockT;
+    template <class TBlockAttributes>
+    friend class SmallLeafHeapBlockT;
+    template <class TBlockAttributes>
+    friend class SmallFinalizableHeapBlockT;
 #ifdef RECYCLER_VISITED_HOST
-    template <class TBlockAttributes> friend class SmallRecyclerVisitedHostHeapBlockT;
+    template <class TBlockAttributes>
+    friend class SmallRecyclerVisitedHostHeapBlockT;
 #endif
     friend class LargeHeapBlock;
     friend class HeapInfo;
@@ -1557,11 +1594,11 @@ private:
 #ifdef RECYCLER_VERIFY_MARK
     void VerifyMark();
     void VerifyMarkRoots();
-    void VerifyMarkArena(ArenaData * arena);
-    void VerifyMarkBigBlockList(BigBlock * memoryBlocks);
-    void VerifyMarkArenaMemoryBlockList(ArenaMemoryBlock * memoryBlocks);
-    bool VerifyMark(void * objectAddress, void * target);
-    bool VerifyMark(void * target);
+    void VerifyMarkArena(ArenaData *arena);
+    void VerifyMarkBigBlockList(BigBlock *memoryBlocks);
+    void VerifyMarkArenaMemoryBlockList(ArenaMemoryBlock *memoryBlocks);
+    bool VerifyMark(void *objectAddress, void *target);
+    bool VerifyMark(void *target);
 #endif
 #if DBG_DUMP
     bool forceTraceMark;
@@ -1579,17 +1616,16 @@ private:
 
 public:
     // Enumeration
-    class AutoSetupRecyclerForNonCollectingMark
-    {
+    class AutoSetupRecyclerForNonCollectingMark {
     private:
-        Recycler& m_recycler;
+        Recycler &m_recycler;
         bool m_setupDone;
         CollectionState m_previousCollectionState;
 #ifdef RECYCLER_STATS
         RecyclerCollectionStats m_previousCollectionStats;
 #endif
     public:
-        AutoSetupRecyclerForNonCollectingMark(Recycler& recycler, bool setupForHeapEnumeration = false);
+        AutoSetupRecyclerForNonCollectingMark(Recycler &recycler, bool setupForHeapEnumeration = false);
         ~AutoSetupRecyclerForNonCollectingMark();
         void DoCommonSetup();
         void SetupForHeapEnumeration();
@@ -1597,11 +1633,16 @@ public:
 
     friend class RecyclerHeapObjectInfo;
 
-    bool FindImplicitRootObject(void* candidate, RecyclerHeapObjectInfo& heapObject);
-    bool FindHeapObject(void* candidate, FindHeapObjectFlags flags, RecyclerHeapObjectInfo& heapObject);
-    bool FindHeapObjectWithClearedAllocators(void* candidate, RecyclerHeapObjectInfo& heapObject);
+    bool FindImplicitRootObject(void *candidate, RecyclerHeapObjectInfo &heapObject);
+    bool FindHeapObject(void *candidate, FindHeapObjectFlags flags, RecyclerHeapObjectInfo &heapObject);
+    bool FindHeapObjectWithClearedAllocators(void *candidate, RecyclerHeapObjectInfo &heapObject);
+
     bool IsCollectionDisabled() const { return isCollectionDisabled; }
-    bool IsHeapEnumInProgress() const { Assert(isHeapEnumInProgress ? isCollectionDisabled : true); return isHeapEnumInProgress; }
+
+    bool IsHeapEnumInProgress() const {
+        Assert(isHeapEnumInProgress ? isCollectionDisabled : true);
+        return isHeapEnumInProgress;
+    }
 
 #if DBG
     // There are limited cases that we have to allow allocation during heap enumeration. GC is explicitly
@@ -1610,20 +1651,21 @@ public:
     // so we can use the propertyId as the relation Id.
     // Allocation during enumeration is still frown upon and should still be avoid if possible.
     bool AllowAllocationDuringHeapEnum() const { return allowAllocationDuringHeapEnum; }
-    class AutoAllowAllocationDuringHeapEnum : public AutoBooleanToggle
-    {
+
+    class AutoAllowAllocationDuringHeapEnum : public AutoBooleanToggle {
     public:
-        AutoAllowAllocationDuringHeapEnum(Recycler * recycler) : AutoBooleanToggle(&recycler->allowAllocationDuringHeapEnum) {};
+        AutoAllowAllocationDuringHeapEnum(Recycler *recycler)
+            : AutoBooleanToggle(&recycler->allowAllocationDuringHeapEnum) {};
     };
 #endif
 
-    class AutoAllowAllocationDuringReentrance : public AutoBooleanToggle
-    {
+    class AutoAllowAllocationDuringReentrance : public AutoBooleanToggle {
     public:
-        AutoAllowAllocationDuringReentrance(Recycler * recycler) :
-            AutoBooleanToggle(&recycler->isCollectionDisabled)
+        AutoAllowAllocationDuringReentrance(Recycler *recycler)
+            : AutoBooleanToggle(&recycler->isCollectionDisabled)
 #if DBG
-            , allowAllocationDuringRenentrance(&recycler->allowAllocationDuringRenentrance)
+              ,
+              allowAllocationDuringRenentrance(&recycler->allowAllocationDuringRenentrance)
 #endif
         {};
 #if DBG
@@ -1633,7 +1675,7 @@ public:
     };
 
 public:
-    void* GetRealAddressFromInterior(void* candidate);
+    void *GetRealAddressFromInterior(void *candidate);
 
 private:
     void BeginNonCollectingMark();
@@ -1643,61 +1685,72 @@ private:
     bool isPrimaryMarkContextInitialized;
 #endif
 public:
-    typedef void (CALLBACK *ObjectBeforeCollectCallback)(void* object, void* callbackState);
+    typedef void(CALLBACK *ObjectBeforeCollectCallback)(void *object, void *callbackState);
     // same as jsrt JsObjectBeforeCollectCallbackWrapper
-    typedef void (CALLBACK *ObjectBeforeCollectCallbackWrapper)(ObjectBeforeCollectCallback callback, void* object, void* callbackState, void* threadContext);
+    typedef void(CALLBACK *ObjectBeforeCollectCallbackWrapper)(ObjectBeforeCollectCallback callback, void *object,
+                                                               void *callbackState, void *threadContext);
     void ClearObjectBeforeCollectCallbacks();
-    void SetDOMWrapperTracingCallback(void * state, DOMWrapperTracingCallback tracingCallback, DOMWrapperTracingDoneCallback tracingDoneCallback, DOMWrapperTracingEnterFinalPauseCallback enterFinalPauseCallback);
+    void SetDOMWrapperTracingCallback(void *state, DOMWrapperTracingCallback tracingCallback,
+                                      DOMWrapperTracingDoneCallback tracingDoneCallback,
+                                      DOMWrapperTracingEnterFinalPauseCallback enterFinalPauseCallback);
     void ClearDOMWrapperTracingCallback();
-    bool IsInObjectBeforeCollectCallback() const { return objectBeforeCollectCallbackState != ObjectBeforeCollectCallback_None; }
+
+    bool IsInObjectBeforeCollectCallback() const {
+        return objectBeforeCollectCallbackState != ObjectBeforeCollectCallback_None;
+    }
+
 private:
-    struct ObjectBeforeCollectCallbackData
-    {
-        void* object;
+    struct ObjectBeforeCollectCallbackData {
+        void *object;
         ObjectBeforeCollectCallback callback;
-        void* callbackState;
-        void* threadContext;
+        void *callbackState;
+        void *threadContext;
         ObjectBeforeCollectCallbackWrapper callbackWrapper;
 
         ObjectBeforeCollectCallbackData() {}
-        ObjectBeforeCollectCallbackData(void* object, ObjectBeforeCollectCallbackWrapper callbackWrapper, ObjectBeforeCollectCallback callback, void* callbackState, void* threadContext) :
-            object(object), callbackWrapper(callbackWrapper), callback(callback), callbackState(callbackState), threadContext(threadContext) {}
+
+        ObjectBeforeCollectCallbackData(void *object, ObjectBeforeCollectCallbackWrapper callbackWrapper,
+                                        ObjectBeforeCollectCallback callback, void *callbackState, void *threadContext)
+            : object(object), callbackWrapper(callbackWrapper), callback(callback), callbackState(callbackState),
+              threadContext(threadContext) {}
     };
+
     typedef SList<ObjectBeforeCollectCallbackData> ObjectBeforeCollectCallbackList;
-    ObjectBeforeCollectCallbackList* objectBeforeCollectCallbackList;
+    ObjectBeforeCollectCallbackList *objectBeforeCollectCallbackList;
     ArenaAllocator objectBeforeCollectCallbackArena;
 
-    enum ObjectBeforeCollectCallbackState
-    {
-      ObjectBeforeCollectCallback_None,
-      ObjectBeforeCollectCallback_Normal,   // Normal GC BeforeCollect callback
-      ObjectBeforeCollectCallback_Shutdown, // At shutdown invoke all BeforeCollect callback
+    enum ObjectBeforeCollectCallbackState {
+        ObjectBeforeCollectCallback_None,
+        ObjectBeforeCollectCallback_Normal, // Normal GC BeforeCollect callback
+        ObjectBeforeCollectCallback_Shutdown, // At shutdown invoke all BeforeCollect callback
     } objectBeforeCollectCallbackState;
 
     bool ProcessObjectBeforeCollectCallbacks(bool atShutdown = false);
 
 private:
-    typedef JsUtil::BaseDictionary<void *, size_t, HeapAllocator, PrimeSizePolicy, RecyclerPointerComparer, JsUtil::SimpleDictionaryEntry, JsUtil::AsymetricResizeLock> PendingWriteBarrierBlockMap;
+    typedef JsUtil::BaseDictionary<void *, size_t, HeapAllocator, PrimeSizePolicy, RecyclerPointerComparer,
+                                   JsUtil::SimpleDictionaryEntry, JsUtil::AsymetricResizeLock>
+        PendingWriteBarrierBlockMap;
 
     PendingWriteBarrierBlockMap pendingWriteBarrierBlockMap;
+
 public:
-    void RegisterPendingWriteBarrierBlock(void* address, size_t bytes);
-    void UnRegisterPendingWriteBarrierBlock(void* address);
+    void RegisterPendingWriteBarrierBlock(void *address, size_t bytes);
+    void UnRegisterPendingWriteBarrierBlock(void *address);
 
 #if DBG
 private:
-    static Recycler* recyclerList;
+    static Recycler *recyclerList;
     static std::recursive_mutex recyclerListLock;
-    Recycler* next;
+    Recycler *next;
+
 public:
-    static void WBSetBitJIT(char* addr)
-    {
-        return WBSetBit(addr);
-    }
-    static void WBSetBit(char* addr);
-    static void WBSetBitRange(char* addr, uint length);
-    static void WBVerifyBitIsSet(char* addr, char* target);
-    static bool WBCheckIsRecyclerAddress(char* addr);
+    static void WBSetBitJIT(char *addr) { return WBSetBit(addr); }
+
+    static void WBSetBit(char *addr);
+    static void WBSetBitRange(char *addr, uint length);
+    static void WBVerifyBitIsSet(char *addr, char *target);
+    static bool WBCheckIsRecyclerAddress(char *addr);
 #endif
 
 #ifdef RECYCLER_FINALIZE_CHECK
@@ -1705,77 +1758,76 @@ public:
 #endif
 };
 
+class RecyclerHeapObjectInfo {
+    void *m_address;
+    Recycler *m_recycler;
+    HeapBlock *m_heapBlock;
 
-class RecyclerHeapObjectInfo
-{
-    void* m_address;
-    Recycler * m_recycler;
-    HeapBlock* m_heapBlock;
-
-    union
-    {
-        byte * m_attributes;
-        LargeObjectHeader * m_largeHeapBlockHeader;
+    union {
+        byte *m_attributes;
+        LargeObjectHeader *m_largeHeapBlockHeader;
     };
+
     bool isUsingLargeHeapBlock = false;
 
 public:
     RecyclerHeapObjectInfo() : m_address(NULL), m_recycler(NULL), m_heapBlock(NULL), m_attributes(NULL) {}
-    RecyclerHeapObjectInfo(void* address, Recycler * recycler, HeapBlock* heapBlock, byte * attributes) :
-        m_address(address), m_recycler(recycler), m_heapBlock(heapBlock), m_attributes(attributes) { }
 
-    void* GetObjectAddress() const { return m_address; }
+    RecyclerHeapObjectInfo(void *address, Recycler *recycler, HeapBlock *heapBlock, byte *attributes)
+        : m_address(address), m_recycler(recycler), m_heapBlock(heapBlock), m_attributes(attributes) {}
 
-    bool IsPageHeapAlloc() const
-    {
-        return isUsingLargeHeapBlock && static_cast<LargeHeapBlock*>(m_heapBlock)->InPageHeapMode();
+    void *GetObjectAddress() const { return m_address; }
+
+    bool IsPageHeapAlloc() const {
+        return isUsingLargeHeapBlock && static_cast<LargeHeapBlock *>(m_heapBlock)->InPageHeapMode();
     }
-    void PageHeapLockPages() const
-    {
+
+    void PageHeapLockPages() const {
         Assert(IsPageHeapAlloc());
-        static_cast<LargeHeapBlock*>(m_heapBlock)->PageHeapLockPages();
+        static_cast<LargeHeapBlock *>(m_heapBlock)->PageHeapLockPages();
     }
 
-    bool IsLeaf() const
-    {
-        if (isUsingLargeHeapBlock)
-        {
+    bool IsLeaf() const {
+        if (isUsingLargeHeapBlock) {
             return (m_largeHeapBlockHeader->GetAttributes(m_recycler->Cookie) & LeafBit) != 0;
         }
         return ((*m_attributes & LeafBit) != 0 || this->m_heapBlock->IsLeafBlock());
     }
 
-    bool IsImplicitRoot() const
-    {
-        if (isUsingLargeHeapBlock)
-        {
+    bool IsImplicitRoot() const {
+        if (isUsingLargeHeapBlock) {
             return (m_largeHeapBlockHeader->GetAttributes(m_recycler->Cookie) & ImplicitRootBit) != 0;
         }
         return (*m_attributes & ImplicitRootBit) != 0;
     }
-    bool IsObjectMarked() const { Assert(m_recycler); return m_recycler->heapBlockMap.IsMarked(m_address); }
-    void SetObjectMarked()  { Assert(m_recycler); m_recycler->heapBlockMap.SetMark(m_address); }
-    ObjectInfoBits GetAttributes() const
-    {
-        if (isUsingLargeHeapBlock)
-        {
+
+    bool IsObjectMarked() const {
+        Assert(m_recycler);
+        return m_recycler->heapBlockMap.IsMarked(m_address);
+    }
+
+    void SetObjectMarked() {
+        Assert(m_recycler);
+        m_recycler->heapBlockMap.SetMark(m_address);
+    }
+
+    ObjectInfoBits GetAttributes() const {
+        if (isUsingLargeHeapBlock) {
             return static_cast<ObjectInfoBits>(m_largeHeapBlockHeader->GetAttributes(m_recycler->Cookie));
         }
         return static_cast<ObjectInfoBits>(*m_attributes);
     }
+
     size_t GetSize() const;
 
-    void SetLargeHeapBlockHeader(LargeObjectHeader * largeHeapBlockHeader)
-    {
+    void SetLargeHeapBlockHeader(LargeObjectHeader *largeHeapBlockHeader) {
         m_largeHeapBlockHeader = largeHeapBlockHeader;
         isUsingLargeHeapBlock = true;
     }
 
-    bool SetMemoryProfilerHasEnumerated()
-    {
+    bool SetMemoryProfilerHasEnumerated() {
         Assert(m_heapBlock);
-        if (isUsingLargeHeapBlock)
-        {
+        if (isUsingLargeHeapBlock) {
             return SetMemoryProfilerHasEnumeratedForLargeHeapBlock();
         }
         bool wasMemoryProfilerOldObject = (*m_attributes & MemoryProfilerOldObjectBit) != 0;
@@ -1783,30 +1835,25 @@ public:
         return wasMemoryProfilerOldObject;
     }
 
-    bool ClearImplicitRootBit()
-    {
+    bool ClearImplicitRootBit() {
         // This can only be called on the main thread for non-finalizable block
         // As finalizable block requires that the bit not be change during concurrent mark
         // since the background thread change the NewTrackBit
         Assert(!m_heapBlock->IsAnyFinalizableBlock());
 
-        Recycler* recycler = this->m_recycler;
-        if (recycler->IsPageHeapEnabled() && recycler->ShouldCapturePageHeapFreeStack())
-        {
+        Recycler *recycler = this->m_recycler;
+        if (recycler->IsPageHeapEnabled() && recycler->ShouldCapturePageHeapFreeStack()) {
 #ifdef STACK_BACK_TRACE
-            if (this->isUsingLargeHeapBlock)
-            {
-                LargeHeapBlock* largeHeapBlock = static_cast<LargeHeapBlock*>(this->m_heapBlock);
-                if (largeHeapBlock->InPageHeapMode())
-                {
+            if (this->isUsingLargeHeapBlock) {
+                LargeHeapBlock *largeHeapBlock = static_cast<LargeHeapBlock *>(this->m_heapBlock);
+                if (largeHeapBlock->InPageHeapMode()) {
                     largeHeapBlock->CapturePageHeapFreeStack();
                 }
             }
 #endif
         }
 
-        if (isUsingLargeHeapBlock)
-        {
+        if (isUsingLargeHeapBlock) {
             return ClearImplicitRootBitsForLargeHeapBlock();
         }
         Assert(m_attributes);
@@ -1816,21 +1863,16 @@ public:
         return wasImplicitRoot;
     }
 
-    void ExplicitFree()
-    {
-        if (*m_attributes == ObjectInfoBits::LeafBit)
-        {
+    void ExplicitFree() {
+        if (*m_attributes == ObjectInfoBits::LeafBit) {
             m_recycler->ExplicitFreeLeaf(m_address, GetSize());
-        }
-        else
-        {
+        } else {
             Assert(*m_attributes == ObjectInfoBits::NoBit);
             m_recycler->ExplicitFreeNonLeaf(m_address, GetSize());
         }
     }
 
-    bool ClearImplicitRootBitsForLargeHeapBlock()
-    {
+    bool ClearImplicitRootBitsForLargeHeapBlock() {
         Assert(m_largeHeapBlockHeader);
         byte attributes = m_largeHeapBlockHeader->GetAttributes(m_recycler->Cookie);
         bool wasImplicitRoot = (attributes & ImplicitRootBit) != 0;
@@ -1838,78 +1880,103 @@ public:
         return wasImplicitRoot;
     }
 
-    bool SetMemoryProfilerHasEnumeratedForLargeHeapBlock()
-    {
+    bool SetMemoryProfilerHasEnumeratedForLargeHeapBlock() {
         Assert(m_largeHeapBlockHeader);
         byte attributes = m_largeHeapBlockHeader->GetAttributes(m_recycler->Cookie);
         bool wasMemoryProfilerOldObject = (attributes & MemoryProfilerOldObjectBit) != 0;
         m_largeHeapBlockHeader->SetAttributes(m_recycler->Cookie, attributes | MemoryProfilerOldObjectBit);
         return wasMemoryProfilerOldObject;
     }
-
 };
+
 // A fake heap block to replace the original heap block where the strong ref is when it has been collected
 // as the original heap block may have been freed
-class CollectedRecyclerWeakRefHeapBlock : public HeapBlock
-{
+class CollectedRecyclerWeakRefHeapBlock : public HeapBlock {
 public:
 #if DBG
-    virtual void WBVerifyBitIsSet(char* addr) override { Assert(false); }
-    virtual void WBSetBit(char* addr) override { Assert(false); }
-    virtual void WBSetBitRange(char* addr, uint count) override { Assert(false); }
-    virtual void WBClearBit(char* addr) override { Assert(false); }
-    virtual void WBClearObject(char* addr) override { Assert(false); }
+    virtual void WBVerifyBitIsSet(char *addr) override { Assert(false); }
+
+    virtual void WBSetBit(char *addr) override { Assert(false); }
+
+    virtual void WBSetBitRange(char *addr, uint count) override { Assert(false); }
+
+    virtual void WBClearBit(char *addr) override { Assert(false); }
+
+    virtual void WBClearObject(char *addr) override { Assert(false); }
 #endif
 
 #if DBG
-    virtual HeapInfo * GetHeapInfo() const override { Assert(false); return nullptr; }
-    virtual BOOL IsFreeObject(void* objectAddress) override { Assert(false); return false; }
+    virtual HeapInfo *GetHeapInfo() const override {
+        Assert(false);
+        return nullptr;
+    }
+
+    virtual BOOL IsFreeObject(void *objectAddress) override {
+        Assert(false);
+        return false;
+    }
 #endif
-    virtual BOOL IsValidObject(void* objectAddress) override { Assert(false); return false; }
-    virtual byte* GetRealAddressFromInterior(void* interiorAddress) override { Assert(false); return nullptr; }
-    virtual size_t GetObjectSize(void* object) const override { Assert(false); return 0; }
-    virtual bool FindHeapObject(void* objectAddress, Recycler * recycler, FindHeapObjectFlags flags, RecyclerHeapObjectInfo& heapObject) override { Assert(false); return false; }
-    virtual bool TestObjectMarkedBit(void* objectAddress) override { Assert(false); return false; }
-    virtual void SetObjectMarkedBit(void* objectAddress) override { Assert(false); }
+    virtual BOOL IsValidObject(void *objectAddress) override {
+        Assert(false);
+        return false;
+    }
+
+    virtual byte *GetRealAddressFromInterior(void *interiorAddress) override {
+        Assert(false);
+        return nullptr;
+    }
+
+    virtual size_t GetObjectSize(void *object) const override {
+        Assert(false);
+        return 0;
+    }
+
+    virtual bool FindHeapObject(void *objectAddress, Recycler *recycler, FindHeapObjectFlags flags,
+                                RecyclerHeapObjectInfo &heapObject) override {
+        Assert(false);
+        return false;
+    }
+
+    virtual bool TestObjectMarkedBit(void *objectAddress) override {
+        Assert(false);
+        return false;
+    }
+
+    virtual void SetObjectMarkedBit(void *objectAddress) override { Assert(false); }
 #ifdef RECYCLER_VERIFY_MARK
-    virtual bool VerifyMark(void * objectAddress, void * target) override { Assert(false); return false; }
+    virtual bool VerifyMark(void *objectAddress, void *target) override {
+        Assert(false);
+        return false;
+    }
 #endif
     static CollectedRecyclerWeakRefHeapBlock Instance;
-private:
 
-    CollectedRecyclerWeakRefHeapBlock() : HeapBlock(BlockTypeCount)
-    {
-        isPendingConcurrentSweep = false;
-    }
+private:
+    CollectedRecyclerWeakRefHeapBlock() : HeapBlock(BlockTypeCount) { isPendingConcurrentSweep = false; }
 };
 
-class AutoIdleDecommit
-{
+class AutoIdleDecommit {
 public:
-    AutoIdleDecommit(Recycler * recycler) : recycler(recycler) { recycler->EnterIdleDecommit(); }
+    AutoIdleDecommit(Recycler *recycler) : recycler(recycler) { recycler->EnterIdleDecommit(); }
+
     ~AutoIdleDecommit() { recycler->LeaveIdleDecommit(); }
+
 private:
-    Recycler * recycler;
+    Recycler *recycler;
 };
 
 template <typename SmallHeapBlockAllocatorType>
-void
-Recycler::AddSmallAllocator(SmallHeapBlockAllocatorType * allocator, size_t sizeCat)
-{
+void Recycler::AddSmallAllocator(SmallHeapBlockAllocatorType *allocator, size_t sizeCat) {
     this->GetDefaultHeapInfo()->AddSmallAllocator(allocator, sizeCat);
 }
 
 template <typename SmallHeapBlockAllocatorType>
-void
-Recycler::RemoveSmallAllocator(SmallHeapBlockAllocatorType * allocator, size_t sizeCat)
-{
+void Recycler::RemoveSmallAllocator(SmallHeapBlockAllocatorType *allocator, size_t sizeCat) {
     this->GetDefaultHeapInfo()->RemoveSmallAllocator(allocator, sizeCat);
 }
 
 template <ObjectInfoBits attributes, typename SmallHeapBlockAllocatorType>
-char *
-Recycler::SmallAllocatorAlloc(SmallHeapBlockAllocatorType * allocator, size_t sizeCat, size_t size)
-{
+char *Recycler::SmallAllocatorAlloc(SmallHeapBlockAllocatorType *allocator, size_t sizeCat, size_t size) {
     return this->GetDefaultHeapInfo()->SmallAllocatorAlloc<attributes>(this, allocator, sizeCat, size);
 }
 
@@ -1920,136 +1987,97 @@ class _RecyclerNonLeafPolicy;
 class _RecyclerWriteBarrierPolicy;
 
 template <typename Policy>
-class _RecyclerAllocatorFunc
-{};
+class _RecyclerAllocatorFunc {};
 
 template <>
-class _RecyclerAllocatorFunc<_RecyclerLeafPolicy>
-{
+class _RecyclerAllocatorFunc<_RecyclerLeafPolicy> {
 public:
-    typedef char * (Recycler::*AllocFuncType)(size_t);
-    typedef bool (Recycler::*FreeFuncType)(void*, size_t);
+    typedef char *(Recycler::*AllocFuncType)(size_t);
+    typedef bool (Recycler::*FreeFuncType)(void *, size_t);
 
-    static AllocFuncType GetAllocFunc()
-    {
-        return &Recycler::AllocLeaf;
-    }
+    static AllocFuncType GetAllocFunc() { return &Recycler::AllocLeaf; }
 
-    static AllocFuncType GetAllocZeroFunc()
-    {
-        return &Recycler::AllocLeafZero;
-    }
+    static AllocFuncType GetAllocZeroFunc() { return &Recycler::AllocLeafZero; }
 
-    static FreeFuncType GetFreeFunc()
-    {
-        return &Recycler::ExplicitFreeLeaf;
-    }
+    static FreeFuncType GetFreeFunc() { return &Recycler::ExplicitFreeLeaf; }
 };
 
 template <>
-class _RecyclerAllocatorFunc<_RecyclerNonLeafPolicy>
-{
+class _RecyclerAllocatorFunc<_RecyclerNonLeafPolicy> {
 public:
-    typedef char * (Recycler::*AllocFuncType)(size_t);
-    typedef bool (Recycler::*FreeFuncType)(void*, size_t);
+    typedef char *(Recycler::*AllocFuncType)(size_t);
+    typedef bool (Recycler::*FreeFuncType)(void *, size_t);
 
-    static AllocFuncType GetAllocFunc()
-    {
-        return &Recycler::Alloc;
-    }
+    static AllocFuncType GetAllocFunc() { return &Recycler::Alloc; }
 
-    static AllocFuncType GetAllocZeroFunc()
-    {
-        return &Recycler::AllocZero;
-    }
+    static AllocFuncType GetAllocZeroFunc() { return &Recycler::AllocZero; }
 
-    static FreeFuncType GetFreeFunc()
-    {
-        return &Recycler::ExplicitFreeNonLeaf;
-    }
+    static FreeFuncType GetFreeFunc() { return &Recycler::ExplicitFreeNonLeaf; }
 };
 
 template <>
-class _RecyclerAllocatorFunc<_RecyclerWriteBarrierPolicy>
-{
+class _RecyclerAllocatorFunc<_RecyclerWriteBarrierPolicy> {
 public:
-    typedef char * (Recycler::*AllocFuncType)(size_t);
-    typedef bool (Recycler::*FreeFuncType)(void*, size_t);
+    typedef char *(Recycler::*AllocFuncType)(size_t);
+    typedef bool (Recycler::*FreeFuncType)(void *, size_t);
 
-    static AllocFuncType GetAllocFunc()
-    {
-        return &Recycler::AllocWithBarrier;
-    }
+    static AllocFuncType GetAllocFunc() { return &Recycler::AllocWithBarrier; }
 
-    static AllocFuncType GetAllocZeroFunc()
-    {
-        return &Recycler::AllocZeroWithBarrier;
-    }
+    static AllocFuncType GetAllocZeroFunc() { return &Recycler::AllocZeroWithBarrier; }
 
-    static FreeFuncType GetFreeFunc()
-    {
-        return &Recycler::ExplicitFreeNonLeaf;
-    }
+    static FreeFuncType GetFreeFunc() { return &Recycler::ExplicitFreeNonLeaf; }
 };
 
 // This is used by the compiler; when T is NOT a pointer i.e. a value type - it causes leaf allocation
 template <typename T>
-class TypeAllocatorFunc<Recycler, T> : public _RecyclerAllocatorFunc<_RecyclerLeafPolicy>
-{
-};
+class TypeAllocatorFunc<Recycler, T> : public _RecyclerAllocatorFunc<_RecyclerLeafPolicy> {};
 
 template <typename T>
-class TypeAllocatorFunc<Recycler, T *> : public _RecyclerAllocatorFunc<_RecyclerWriteBarrierPolicy>
-{
-};
+class TypeAllocatorFunc<Recycler, T *> : public _RecyclerAllocatorFunc<_RecyclerWriteBarrierPolicy> {};
 
 // Dummy class to choose the allocation function
-class RecyclerLeafAllocator
-{
+class RecyclerLeafAllocator {
 public:
     static const bool FakeZeroLengthArray = true;
 };
-class RecyclerNonLeafAllocator
-{
+
+class RecyclerNonLeafAllocator {
 public:
     static const bool FakeZeroLengthArray = true;
 };
-class RecyclerWriteBarrierAllocator
-{
+
+class RecyclerWriteBarrierAllocator {
 public:
     static const bool FakeZeroLengthArray = true;
 };
 
 // Choose RecyclerLeafAllocator / RecyclerNonLeafAllocator based on "bool isLeaf"
 template <bool isLeaf>
-struct _RecyclerLeaf { typedef RecyclerLeafAllocator AllocatorType; };
+struct _RecyclerLeaf {
+    typedef RecyclerLeafAllocator AllocatorType;
+};
+
 template <>
-struct _RecyclerLeaf<false> { typedef RecyclerNonLeafAllocator AllocatorType; };
+struct _RecyclerLeaf<false> {
+    typedef RecyclerNonLeafAllocator AllocatorType;
+};
 
 template <bool isLeaf>
-class ListTypeAllocatorFunc<Recycler, isLeaf>
-{
+class ListTypeAllocatorFunc<Recycler, isLeaf> {
 public:
     // RecyclerLeafAllocator / RecyclerNonLeafAllocator based on "bool isLeaf"
     // used by write barrier type traits
     typedef typename _RecyclerLeaf<isLeaf>::AllocatorType EffectiveAllocatorType;
 
-    typedef char * (Recycler::*AllocFuncType)(size_t);
-    typedef bool (Recycler::*FreeFuncType)(void*, size_t);
+    typedef char *(Recycler::*AllocFuncType)(size_t);
+    typedef bool (Recycler::*FreeFuncType)(void *, size_t);
 
-    static AllocFuncType GetAllocFunc()
-    {
-        return isLeaf ? &Recycler::AllocLeaf : &Recycler::Alloc;
-    }
+    static AllocFuncType GetAllocFunc() { return isLeaf ? &Recycler::AllocLeaf : &Recycler::Alloc; }
 
-    static FreeFuncType GetFreeFunc()
-    {
-        if (isLeaf)
-        {
+    static FreeFuncType GetFreeFunc() {
+        if (isLeaf) {
             return &Recycler::ExplicitFreeLeaf;
-        }
-        else
-        {
+        } else {
             return &Recycler::ExplicitFreeNonLeaf;
         }
     }
@@ -2057,74 +2085,61 @@ public:
 
 // Partial template specialization to allocate as non leaf
 template <typename T>
-class TypeAllocatorFunc<RecyclerNonLeafAllocator, T> :
-    public _RecyclerAllocatorFunc<_RecyclerWriteBarrierPolicy>
-{
+class TypeAllocatorFunc<RecyclerNonLeafAllocator, T> : public _RecyclerAllocatorFunc<_RecyclerWriteBarrierPolicy> {};
+
+template <typename T>
+class TypeAllocatorFunc<RecyclerWriteBarrierAllocator, T> : public _RecyclerAllocatorFunc<_RecyclerWriteBarrierPolicy> {
 };
 
 template <typename T>
-class TypeAllocatorFunc<RecyclerWriteBarrierAllocator, T> : public _RecyclerAllocatorFunc<_RecyclerWriteBarrierPolicy>
-{
-};
-
-template <typename T>
-class TypeAllocatorFunc<RecyclerLeafAllocator, T> : public _RecyclerAllocatorFunc<_RecyclerLeafPolicy>
-{
-};
+class TypeAllocatorFunc<RecyclerLeafAllocator, T> : public _RecyclerAllocatorFunc<_RecyclerLeafPolicy> {};
 
 template <typename TAllocType>
-struct AllocatorInfo<Recycler, TAllocType>
-{
+struct AllocatorInfo<Recycler, TAllocType> {
     typedef Recycler AllocatorType;
     typedef TypeAllocatorFunc<Recycler, TAllocType> AllocatorFunc;
-    typedef _RecyclerAllocatorFunc<_RecyclerNonLeafPolicy> InstAllocatorFunc; // By default any instance considered non-leaf
+    typedef _RecyclerAllocatorFunc<_RecyclerNonLeafPolicy>
+        InstAllocatorFunc; // By default any instance considered non-leaf
 };
 
 template <typename TAllocType>
-struct AllocatorInfo<RecyclerNonLeafAllocator, TAllocType>
-{
+struct AllocatorInfo<RecyclerNonLeafAllocator, TAllocType> {
     typedef Recycler AllocatorType;
     typedef TypeAllocatorFunc<RecyclerNonLeafAllocator, TAllocType> AllocatorFunc;
     typedef TypeAllocatorFunc<RecyclerNonLeafAllocator, TAllocType> InstAllocatorFunc; // Same as TypeAllocatorFunc
 };
 
 template <typename TAllocType>
-struct AllocatorInfo<RecyclerWriteBarrierAllocator, TAllocType>
-{
+struct AllocatorInfo<RecyclerWriteBarrierAllocator, TAllocType> {
     typedef Recycler AllocatorType;
     typedef TypeAllocatorFunc<RecyclerWriteBarrierAllocator, TAllocType> AllocatorFunc;
     typedef TypeAllocatorFunc<RecyclerWriteBarrierAllocator, TAllocType> InstAllocatorFunc; // Same as TypeAllocatorFunc
 };
 
 template <typename TAllocType>
-struct AllocatorInfo<RecyclerLeafAllocator, TAllocType>
-{
+struct AllocatorInfo<RecyclerLeafAllocator, TAllocType> {
     typedef Recycler AllocatorType;
     typedef TypeAllocatorFunc<RecyclerLeafAllocator, TAllocType> AllocatorFunc;
     typedef TypeAllocatorFunc<RecyclerLeafAllocator, TAllocType> InstAllocatorFunc; // Same as TypeAllocatorFunc
 };
 
 template <>
-struct ForceNonLeafAllocator<Recycler>
-{
+struct ForceNonLeafAllocator<Recycler> {
     typedef RecyclerNonLeafAllocator AllocatorType;
 };
 
 template <>
-struct ForceNonLeafAllocator<RecyclerLeafAllocator>
-{
+struct ForceNonLeafAllocator<RecyclerLeafAllocator> {
     typedef RecyclerNonLeafAllocator AllocatorType;
 };
 
 template <>
-struct ForceLeafAllocator<Recycler>
-{
+struct ForceLeafAllocator<Recycler> {
     typedef RecyclerLeafAllocator AllocatorType;
 };
 
 template <>
-struct ForceLeafAllocator<RecyclerNonLeafAllocator>
-{
+struct ForceLeafAllocator<RecyclerNonLeafAllocator> {
     typedef RecyclerLeafAllocator AllocatorType;
 };
 
@@ -2132,17 +2147,51 @@ struct ForceLeafAllocator<RecyclerNonLeafAllocator>
 // access the same profiler object from multiple GC threads which shares one recycler object,
 // but profiler object is not thread safe
 #if defined(PROFILE_EXEC) && 0
-#define RECYCLER_PROFILE_EXEC_BEGIN(recycler, phase) if (recycler->profiler != nullptr) { recycler->profiler->Begin(phase); }
-#define RECYCLER_PROFILE_EXEC_END(recycler, phase) if (recycler->profiler != nullptr) { recycler->profiler->End(phase); }
+#define RECYCLER_PROFILE_EXEC_BEGIN(recycler, phase)                                                                   \
+    if (recycler->profiler != nullptr) {                                                                               \
+        recycler->profiler->Begin(phase);                                                                              \
+    }
+#define RECYCLER_PROFILE_EXEC_END(recycler, phase)                                                                     \
+    if (recycler->profiler != nullptr) {                                                                               \
+        recycler->profiler->End(phase);                                                                                \
+    }
 
-#define RECYCLER_PROFILE_EXEC_BEGIN2(recycler, phase1, phase2) if (recycler->profiler != nullptr) { recycler->profiler->Begin(phase1); recycler->profiler->Begin(phase2);}
-#define RECYCLER_PROFILE_EXEC_END2(recycler, phase1, phase2) if (recycler->profiler != nullptr) { recycler->profiler->End(phase1); recycler->profiler->End(phase2);}
-#define RECYCLER_PROFILE_EXEC_CHANGE(recycler, phase1, phase2) if  (recycler->profiler != nullptr) { recycler->profiler->End(phase1); recycler->profiler->Begin(phase2); }
-#define RECYCLER_PROFILE_EXEC_BACKGROUND_BEGIN(recycler, phase) if (recycler->backgroundProfiler != nullptr) { recycler->backgroundProfiler->Begin(phase); }
-#define RECYCLER_PROFILE_EXEC_BACKGROUND_END(recycler, phase) if (recycler->backgroundProfiler != nullptr) { recycler->backgroundProfiler->End(phase); }
+#define RECYCLER_PROFILE_EXEC_BEGIN2(recycler, phase1, phase2)                                                         \
+    if (recycler->profiler != nullptr) {                                                                               \
+        recycler->profiler->Begin(phase1);                                                                             \
+        recycler->profiler->Begin(phase2);                                                                             \
+    }
+#define RECYCLER_PROFILE_EXEC_END2(recycler, phase1, phase2)                                                           \
+    if (recycler->profiler != nullptr) {                                                                               \
+        recycler->profiler->End(phase1);                                                                               \
+        recycler->profiler->End(phase2);                                                                               \
+    }
+#define RECYCLER_PROFILE_EXEC_CHANGE(recycler, phase1, phase2)                                                         \
+    if (recycler->profiler != nullptr) {                                                                               \
+        recycler->profiler->End(phase1);                                                                               \
+        recycler->profiler->Begin(phase2);                                                                             \
+    }
+#define RECYCLER_PROFILE_EXEC_BACKGROUND_BEGIN(recycler, phase)                                                        \
+    if (recycler->backgroundProfiler != nullptr) {                                                                     \
+        recycler->backgroundProfiler->Begin(phase);                                                                    \
+    }
+#define RECYCLER_PROFILE_EXEC_BACKGROUND_END(recycler, phase)                                                          \
+    if (recycler->backgroundProfiler != nullptr) {                                                                     \
+        recycler->backgroundProfiler->End(phase);                                                                      \
+    }
 
-#define RECYCLER_PROFILE_EXEC_THREAD_BEGIN(background, recycler, phase) if (background) { RECYCLER_PROFILE_EXEC_BACKGROUND_BEGIN(recycler, phase); } else { RECYCLER_PROFILE_EXEC_BEGIN(recycler, phase); }
-#define RECYCLER_PROFILE_EXEC_THREAD_END(background, recycler, phase) if (background) { RECYCLER_PROFILE_EXEC_BACKGROUND_END(recycler, phase); } else { RECYCLER_PROFILE_EXEC_END(recycler, phase); }
+#define RECYCLER_PROFILE_EXEC_THREAD_BEGIN(background, recycler, phase)                                                \
+    if (background) {                                                                                                  \
+        RECYCLER_PROFILE_EXEC_BACKGROUND_BEGIN(recycler, phase);                                                       \
+    } else {                                                                                                           \
+        RECYCLER_PROFILE_EXEC_BEGIN(recycler, phase);                                                                  \
+    }
+#define RECYCLER_PROFILE_EXEC_THREAD_END(background, recycler, phase)                                                  \
+    if (background) {                                                                                                  \
+        RECYCLER_PROFILE_EXEC_BACKGROUND_END(recycler, phase);                                                         \
+    } else {                                                                                                           \
+        RECYCLER_PROFILE_EXEC_END(recycler, phase);                                                                    \
+    }
 #else
 #define RECYCLER_PROFILE_EXEC_BEGIN(recycler, phase)
 #define RECYCLER_PROFILE_EXEC_END(recycler, phase)
@@ -2154,34 +2203,23 @@ struct ForceLeafAllocator<RecyclerNonLeafAllocator>
 #define RECYCLER_PROFILE_EXEC_THREAD_BEGIN(background, recycler, phase)
 #define RECYCLER_PROFILE_EXEC_THREAD_END(background, recycler, phase)
 #endif
-}
+} // namespace Memory
 
-_Ret_notnull_ inline void *
-operator new(size_t byteSize, Recycler * alloc, HeapInfo * heapInfo)
-{
+_Ret_notnull_ inline void *operator new(size_t byteSize, Recycler *alloc, HeapInfo *heapInfo) {
     return alloc->HeapAllocR(heapInfo, byteSize);
 }
 
-inline void
-operator delete(void * obj, Recycler * alloc, HeapInfo * heapInfo)
-{
-    alloc->HeapFree(heapInfo, obj);
-}
+inline void operator delete(void *obj, Recycler *alloc, HeapInfo *heapInfo) { alloc->HeapFree(heapInfo, obj); }
 
-template<ObjectInfoBits infoBits>
-_Ret_notnull_ void *
-operator new(size_t byteSize, Recycler * recycler, const InfoBitsWrapper<infoBits>&)
-{
+template <ObjectInfoBits infoBits>
+_Ret_notnull_ void *operator new(size_t byteSize, Recycler *recycler, const InfoBitsWrapper<infoBits> &) {
     AssertCanHandleOutOfMemory();
     Assert(byteSize != 0);
-    void * buffer;
+    void *buffer;
 
-    if (infoBits & EnumClass_1_Bit)
-    {
+    if (infoBits & EnumClass_1_Bit) {
         buffer = recycler->AllocEnumClass<infoBits>(byteSize);
-    }
-    else
-    {
+    } else {
         buffer = recycler->AllocWithInfoBits<infoBits>(byteSize);
     }
     // All of our allocation should throw on out of memory
@@ -2190,46 +2228,44 @@ operator new(size_t byteSize, Recycler * recycler, const InfoBitsWrapper<infoBit
 }
 
 #if DBG && defined(RECYCLER_VERIFY_MARK)
-extern bool IsLikelyRuntimeFalseReference(
-    char* objectStartAddress, size_t offset, const char* typeName);
-#define DECLARE_RECYCLER_VERIFY_MARK_FRIEND() \
-    private: \
-        friend bool ::IsLikelyRuntimeFalseReference( \
-            char* objectStartAddress, size_t offset, const char* typeName);
-#define IMPLEMENT_STUB_IsLikelyRuntimeFalseReference() \
-    bool IsLikelyRuntimeFalseReference( \
-            char* objectStartAddress, size_t offset, const char* typeName) \
-    {  return false; }
+extern bool IsLikelyRuntimeFalseReference(char *objectStartAddress, size_t offset, const char *typeName);
+#define DECLARE_RECYCLER_VERIFY_MARK_FRIEND()                                                                          \
+private:                                                                                                               \
+    friend bool ::IsLikelyRuntimeFalseReference(char *objectStartAddress, size_t offset, const char *typeName);
+#define IMPLEMENT_STUB_IsLikelyRuntimeFalseReference()                                                                 \
+    bool IsLikelyRuntimeFalseReference(char *objectStartAddress, size_t offset, const char *typeName) { return false; }
 #else
 #define DECLARE_RECYCLER_VERIFY_MARK_FRIEND()
 #define IMPLEMENT_STUB_IsLikelyRuntimeFalseReference()
 #endif
 
 template <typename ExternalAllocFunc>
-bool Recycler::DoExternalAllocation(size_t size, ExternalAllocFunc externalAllocFunc)
-{
+bool Recycler::DoExternalAllocation(size_t size, ExternalAllocFunc externalAllocFunc) {
     // Request external memory allocation
-    if (!RequestExternalMemoryAllocation(size))
-    {
+    if (!RequestExternalMemoryAllocation(size)) {
         // Attempt to free some memory then try again
         CollectNow<CollectOnTypedArrayAllocation>();
-        if (!RequestExternalMemoryAllocation(size))
-        {
+        if (!RequestExternalMemoryAllocation(size)) {
             return false;
         }
     }
-    struct AutoExternalAllocation
-    {
+
+    struct AutoExternalAllocation {
         bool allocationSucceeded = false;
-        Recycler* recycler;
+        Recycler *recycler;
         size_t size;
-        AutoExternalAllocation(Recycler* recycler, size_t size): recycler(recycler), size(size) {}
+
+        AutoExternalAllocation(Recycler *recycler, size_t size) : recycler(recycler), size(size) {}
+
         // In case the externalAllocFunc throws or fails, the destructor will report the failure
-        ~AutoExternalAllocation() { if (!allocationSucceeded) recycler->ReportExternalMemoryFailure(size); }
+        ~AutoExternalAllocation() {
+            if (!allocationSucceeded)
+                recycler->ReportExternalMemoryFailure(size);
+        }
     };
+
     AutoExternalAllocation externalAllocation(this, size);
-    if (externalAllocFunc())
-    {
+    if (externalAllocFunc()) {
         externalAllocation.allocationSucceeded = true;
         return true;
     }

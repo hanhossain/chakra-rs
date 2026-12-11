@@ -36,9 +36,7 @@ constexpr size_t MaxSingleAllocSizeInMB = 2048;
 namespace Memory {
 DefaultRecyclerCollectionWrapper DefaultRecyclerCollectionWrapper::Instance;
 
-inline bool
-DefaultRecyclerCollectionWrapper::IsCollectionDisabled(Recycler * recycler)
-{
+inline bool DefaultRecyclerCollectionWrapper::IsCollectionDisabled(Recycler *recycler) {
     // GC shouldn't be triggered during heap enum, unless we missed a case where it allocate memory (which
     // shouldn't happen during heap enum) or for the case we explicitly allow allocation
     // REVIEW: isHeapEnumInProgress should have been a collection state and checked before to avoid a check here.
@@ -46,8 +44,7 @@ DefaultRecyclerCollectionWrapper::IsCollectionDisabled(Recycler * recycler)
     // QI/AddRef/Release to come back.
     bool collectionDisabled = recycler->IsCollectionDisabled();
 #if DBG
-    if (collectionDisabled)
-    {
+    if (collectionDisabled) {
         // disabled collection should only happen if we allowed allocation during heap enum
         Assert(recycler->IsHeapEnumInProgress() && recycler->AllowAllocationDuringHeapEnum());
     }
@@ -55,152 +52,104 @@ DefaultRecyclerCollectionWrapper::IsCollectionDisabled(Recycler * recycler)
     return collectionDisabled;
 }
 
-
-BOOL DefaultRecyclerCollectionWrapper::ExecuteRecyclerCollectionFunction(Recycler * recycler, CollectionFunction function, CollectionFlags flags)
-{
-    if (IsCollectionDisabled(recycler))
-    {
+BOOL DefaultRecyclerCollectionWrapper::ExecuteRecyclerCollectionFunction(Recycler *recycler,
+                                                                         CollectionFunction function,
+                                                                         CollectionFlags flags) {
+    if (IsCollectionDisabled(recycler)) {
         return FALSE;
     }
     BOOL ret = FALSE;
-    BEGIN_NO_EXCEPTION
-    {
-        ret = (recycler->*(function))(flags);
-    }
+    BEGIN_NO_EXCEPTION { ret = (recycler->*(function))(flags); }
     END_NO_EXCEPTION;
     return ret;
 }
 
-void
-DefaultRecyclerCollectionWrapper::DisposeObjects(Recycler * recycler)
-{
-    if (IsCollectionDisabled(recycler))
-    {
+void DefaultRecyclerCollectionWrapper::DisposeObjects(Recycler *recycler) {
+    if (IsCollectionDisabled(recycler)) {
         return;
     }
 
-    BEGIN_NO_EXCEPTION
-    {
-        recycler->DisposeObjects();
-    }
+    BEGIN_NO_EXCEPTION { recycler->DisposeObjects(); }
     END_NO_EXCEPTION;
 }
 
-static void* GetStackBase();
+static void *GetStackBase();
 
-template char * Recycler::AllocWithAttributesInlined<NoBit, false>(size_t size);
-template char* Recycler::RealAlloc<NoBit, false>(HeapInfo* heap, size_t size);
-template _Ret_notnull_ void * operator new<Recycler>(size_t byteSize, Recycler * alloc, char * (Recycler::*AllocFunc)(size_t));
+template char *Recycler::AllocWithAttributesInlined<NoBit, false>(size_t size);
+template char *Recycler::RealAlloc<NoBit, false>(HeapInfo *heap, size_t size);
 
-Recycler::Recycler(AllocationPolicyManager * policyManager, IdleDecommitPageAllocator * pageAllocator, void (*outOfMemoryFunc)(), Js::ConfigFlagsTable& configFlagsTable) :
-    collectionStateChangedObserver(this),
-    collectionState(CollectionStateNotCollecting, &collectionStateChangedObserver),
-    recyclerFlagsTable(configFlagsTable),
-    autoHeap(policyManager, configFlagsTable, pageAllocator),
-    threadService(nullptr),
-    markPagePool(configFlagsTable),
-    parallelMarkPagePool1(configFlagsTable),
-    parallelMarkPagePool2(configFlagsTable),
-    parallelMarkPagePool3(configFlagsTable),
-    markContext(this, &this->markPagePool),
-    parallelMarkContext1(this, &this->parallelMarkPagePool1),
-    parallelMarkContext2(this, &this->parallelMarkPagePool2),
-    parallelMarkContext3(this, &this->parallelMarkPagePool3),
-    clientTrackedObjectAllocator(u"CTO-List", pageAllocator, Js::Throw::OutOfMemory),
-    outOfMemoryFunc(outOfMemoryFunc),
-    recyclerSweepManager(nullptr),
-    inEndMarkOnLowMemory(false),
-    enableScanInteriorPointers(false),
-    enableScanImplicitRoots(false),
-    disableCollectOnAllocationHeuristics(false),
-    skipStack(false),
-    backgroundFinishMarkCount(0),
-    hasPendingUnpinnedObject(false),
-    hasPendingConcurrentFindRoot(false),
-    queueTrackedObject(false),
-    enableConcurrentMark(false),  // Default to non-concurrent
-    enableParallelMark(false),
-    enableConcurrentSweep(false),
-    concurrentThread(NULL),
-    concurrentWorkReadyEvent(NULL),
-    concurrentWorkDoneEvent(NULL),
-    parallelThread1(this, &Recycler::ParallelWorkFunc<0>),
-    parallelThread2(this, &Recycler::ParallelWorkFunc<1>),
-    priorityBoost(false),
-    isAborting(false),
+struct Recycler::GuestArenaAllocator : public ArenaAllocator {
+    GuestArenaAllocator(__in_z char16_t const *name, PageAllocator *pageAllocator, void (*outOfMemoryFunc)())
+        : ArenaAllocator(name, pageAllocator, outOfMemoryFunc), pendingDelete(false) {}
+
+    bool pendingDelete;
+};
+
+Recycler::Recycler(AllocationPolicyManager *policyManager, IdleDecommitPageAllocator *pageAllocator,
+                   void (*outOfMemoryFunc)(), Js::ConfigFlagsTable &configFlagsTable)
+    : collectionStateChangedObserver(this),
+      collectionState(CollectionStateNotCollecting, &collectionStateChangedObserver),
+      recyclerFlagsTable(configFlagsTable), autoHeap(policyManager, configFlagsTable, pageAllocator),
+      threadService(nullptr), markPagePool(configFlagsTable), parallelMarkPagePool1(configFlagsTable),
+      parallelMarkPagePool2(configFlagsTable), parallelMarkPagePool3(configFlagsTable),
+      markContext(this, &this->markPagePool), parallelMarkContext1(this, &this->parallelMarkPagePool1),
+      parallelMarkContext2(this, &this->parallelMarkPagePool2),
+      parallelMarkContext3(this, &this->parallelMarkPagePool3),
+      clientTrackedObjectAllocator(u"CTO-List", pageAllocator, Js::Throw::OutOfMemory),
+      outOfMemoryFunc(outOfMemoryFunc), recyclerSweepManager(nullptr), inEndMarkOnLowMemory(false),
+      enableScanInteriorPointers(false), enableScanImplicitRoots(false), disableCollectOnAllocationHeuristics(false),
+      skipStack(false), backgroundFinishMarkCount(0), hasPendingUnpinnedObject(false),
+      hasPendingConcurrentFindRoot(false), queueTrackedObject(false),
+      enableConcurrentMark(false), // Default to non-concurrent
+      enableParallelMark(false), enableConcurrentSweep(false), concurrentThread(NULL), concurrentWorkReadyEvent(NULL),
+      concurrentWorkDoneEvent(NULL), parallelThread1(this, &Recycler::ParallelWorkFunc<0>),
+      parallelThread2(this, &Recycler::ParallelWorkFunc<1>), priorityBoost(false), isAborting(false),
 #if DBG
-    concurrentThreadExited(true),
-    isProcessingTrackedObjects(false),
-    hasIncompleteDoCollect(false),
-    isConcurrentGCOnIdle(false),
-    isFinishGCOnIdle(false),
+      concurrentThreadExited(true), isProcessingTrackedObjects(false), hasIncompleteDoCollect(false),
+      isConcurrentGCOnIdle(false), isFinishGCOnIdle(false),
 #endif
-    concurrentIdleDecommitEvent(nullptr),
+      concurrentIdleDecommitEvent(nullptr),
 #if DBG
-    isExternalStackSkippingGC(false),
-    isProcessingRescan(false),
+      isExternalStackSkippingGC(false), isProcessingRescan(false),
 #endif
-    inPartialCollectMode(false),
-    scanPinnedObjectMap(false),
-    partialUncollectedAllocBytes(0),
-    uncollectedNewPageCountPartialCollect(static_cast<size_t>(-1)),
-    partialConcurrentNextCollection(false),
+      inPartialCollectMode(false), scanPinnedObjectMap(false), partialUncollectedAllocBytes(0),
+      uncollectedNewPageCountPartialCollect(static_cast<size_t>(-1)), partialConcurrentNextCollection(false),
 #if defined(RECYCLER_DUMP_OBJECT_GRAPH)
-    isPrimaryMarkContextInitialized(false),
+      isPrimaryMarkContextInitialized(false),
 #endif
-    allowDispose(false),
-    inDisposeWrapper(false),
-    hasDisposableObject(false),
-    hasNativeGCHost(false),
-    needExternalWrapperTracing(false),
-    tickCountNextDispose(0),
-    transientPinnedObject(nullptr),
-    pinnedObjectMap(1024, HeapAllocator::GetNoMemProtectInstance()),
-    weakReferenceMap(1024, HeapAllocator::GetNoMemProtectInstance()),
-    weakReferenceCleanupId(0),
-    weakReferenceRegionList(HeapAllocator::GetNoMemProtectInstance()),
-    collectionWrapper(&DefaultRecyclerCollectionWrapper::Instance),
-    isScriptActive(false),
-    isInScript(false),
-    isShuttingDown(false),
-    inExhaustiveCollection(false),
-    hasExhaustiveCandidate(false),
-    inDecommitNowCollection(false),
-    inCacheCleanupCollection(false),
-    hasPendingDeleteGuestArena(false),
-    needOOMRescan(false),
-    hasBackgroundFinishPartial(false),
-    decommitOnFinish(false)
+      allowDispose(false), inDisposeWrapper(false), hasDisposableObject(false), hasNativeGCHost(false),
+      needExternalWrapperTracing(false), tickCountNextDispose(0), transientPinnedObject(nullptr),
+      pinnedObjectMap(1024, HeapAllocator::GetNoMemProtectInstance()),
+      weakReferenceMap(1024, HeapAllocator::GetNoMemProtectInstance()), weakReferenceCleanupId(0),
+      weakReferenceRegionList(HeapAllocator::GetNoMemProtectInstance()),
+      collectionWrapper(&DefaultRecyclerCollectionWrapper::Instance), isScriptActive(false), isInScript(false),
+      isShuttingDown(false), inExhaustiveCollection(false), hasExhaustiveCandidate(false),
+      inDecommitNowCollection(false), inCacheCleanupCollection(false), hasPendingDeleteGuestArena(false),
+      needOOMRescan(false), hasBackgroundFinishPartial(false), decommitOnFinish(false)
 #ifdef PROFILE_EXEC
-    , profiler(nullptr)
-    , backgroundProfiler(nullptr)
-    , backgroundProfilerPageAllocator(nullptr, configFlagsTable, PageAllocatorType_GCThread)
-    , backgroundProfilerArena()
+      ,
+      profiler(nullptr), backgroundProfiler(nullptr),
+      backgroundProfilerPageAllocator(nullptr, configFlagsTable, PageAllocatorType_GCThread), backgroundProfilerArena()
 #endif
 #ifdef RECYCLER_DUMP_OBJECT_GRAPH
-    , objectGraphDumper(nullptr)
-    , dumpObjectOnceOnCollect(false)
+      ,
+      objectGraphDumper(nullptr), dumpObjectOnceOnCollect(false)
 #endif
-    , isPageHeapEnabled(false)
-    , capturePageHeapAllocStack(false)
-    , capturePageHeapFreeStack(false)
-    , objectBeforeCollectCallbackList(nullptr)
-    , objectBeforeCollectCallbackState(ObjectBeforeCollectCallback_None)
-    , objectBeforeCollectCallbackArena(u"BeforeCollect-List", pageAllocator, Js::Throw::OutOfMemory)
-    , pendingWriteBarrierBlockMap(&HeapAllocator::Instance)
-{
+      ,
+      isPageHeapEnabled(false), capturePageHeapAllocStack(false), capturePageHeapFreeStack(false),
+      objectBeforeCollectCallbackList(nullptr), objectBeforeCollectCallbackState(ObjectBeforeCollectCallback_None),
+      objectBeforeCollectCallbackArena(u"BeforeCollect-List", pageAllocator, Js::Throw::OutOfMemory),
+      pendingWriteBarrierBlockMap(&HeapAllocator::Instance) {
 
 #ifdef RECYCLER_MEMORY_VERIFY
-    verifyEnabled =  GetRecyclerFlagsTable().IsEnabled(Js::RecyclerVerifyFlag);
-    if (verifyEnabled)
-    {
+    verifyEnabled = GetRecyclerFlagsTable().IsEnabled(Js::RecyclerVerifyFlag);
+    if (verifyEnabled) {
         autoHeap.EnableVerify();
     }
 #endif
 
 #ifdef RECYCLER_NO_PAGE_REUSE
-    if (GetRecyclerFlagsTable().RecyclerNoPageReuse)
-    {
+    if (GetRecyclerFlagsTable().RecyclerNoPageReuse) {
         autoHeap.DisablePageReuse();
     }
 #endif
@@ -234,25 +183,23 @@ Recycler::Recycler(AllocationPolicyManager * policyManager, IdleDecommitPageAllo
     ScheduleNextCollection();
     constexpr size_t maxMarkStackPageCount = -1;
 
-    // recycler requires at least Recycler::PrimaryMarkStackReservedPageCount to function properly for the main mark context
-    this->markContext.SetMaxPageCount(std::max(maxMarkStackPageCount, static_cast<size_t>(Recycler::PrimaryMarkStackReservedPageCount)));
+    // recycler requires at least Recycler::PrimaryMarkStackReservedPageCount to function properly for the main mark
+    // context
+    this->markContext.SetMaxPageCount(
+        std::max(maxMarkStackPageCount, static_cast<size_t>(Recycler::PrimaryMarkStackReservedPageCount)));
     this->parallelMarkContext1.SetMaxPageCount(maxMarkStackPageCount);
     this->parallelMarkContext2.SetMaxPageCount(maxMarkStackPageCount);
     this->parallelMarkContext3.SetMaxPageCount(maxMarkStackPageCount);
 }
 
 #if DBG
-void
-Recycler::SetDisableThreadAccessCheck()
-{
+void Recycler::SetDisableThreadAccessCheck() {
     autoHeap.SetDisableThreadAccessCheck();
     disableThreadAccessCheck = true;
 }
 #endif
 
-void
-Recycler::SetMemProtectMode()
-{
+void Recycler::SetMemProtectMode() {
     this->enableScanInteriorPointers = true;
     this->enableScanImplicitRoots = true;
     this->disableCollectOnAllocationHeuristics = true;
@@ -261,16 +208,10 @@ Recycler::SetMemProtectMode()
 #endif
 }
 
-void
-Recycler::LogMemProtectHeapSize(bool fromGC)
-{
-    Assert(IsMemProtectMode());
-}
+void Recycler::LogMemProtectHeapSize(bool fromGC) { Assert(IsMemProtectMode()); }
 
 #if DBG
-void
-Recycler::SetDisableConcurrentThreadExitedCheck()
-{
+void Recycler::SetDisableConcurrentThreadExitedCheck() {
     disableConcurrentThreadExitedCheck = true;
 #ifdef RECYCLER_STRESS
     this->recyclerStress = false;
@@ -279,12 +220,9 @@ Recycler::SetDisableConcurrentThreadExitedCheck()
 #endif
 
 #if DBG
-void
-Recycler::ResetThreadId()
-{
+void Recycler::ResetThreadId() {
     autoHeap.ResetThreadId();
-    if (this->IsConcurrentEnabled())
-    {
+    if (this->IsConcurrentEnabled()) {
         markContext.GetPageAllocator()->ClearConcurrentThreadId();
     }
 #if defined(DBG) && defined(PROFILE_EXEC)
@@ -293,20 +231,15 @@ Recycler::ResetThreadId()
 }
 #endif
 
-Recycler::~Recycler()
-{
+Recycler::~Recycler() {
     Assert(!this->isAborting);
 #if DBG
     recyclerListLock.lock();
-    if (recyclerList == this)
-    {
+    if (recyclerList == this) {
         recyclerList = this->next;
-    }
-    else if(recyclerList)
-    {
-        Recycler* list = recyclerList;
-        while (list->next != this)
-        {
+    } else if (recyclerList) {
+        Recycler *list = recyclerList;
+        while (list->next != this) {
             list = list->next;
         }
         list->next = this->next;
@@ -324,10 +257,9 @@ Recycler::~Recycler()
     ClearObjectBeforeCollectCallbacks();
 
 #ifdef RECYCLER_DUMP_OBJECT_GRAPH
-    if (GetRecyclerFlagsTable().DumpObjectGraphOnExit)
-    {
+    if (GetRecyclerFlagsTable().DumpObjectGraphOnExit) {
         // Always skip stack here, as we may be running the dtor on another thread.
-        RecyclerObjectGraphDumper::Param param = { 0 };
+        RecyclerObjectGraphDumper::Param param = {0};
         param.skipStack = true;
         this->DumpObjectGraph(&param);
     }
@@ -337,8 +269,7 @@ Recycler::~Recycler()
 
     // We only sometime clean up the state after abort concurrent to not collection
     // Still need to delete heap block that is held by the recyclerSweep
-    if (recyclerSweepManager != nullptr)
-    {
+    if (recyclerSweepManager != nullptr) {
         recyclerSweepManager->ShutdownCleanup();
         recyclerSweepManager = nullptr;
     }
@@ -358,8 +289,7 @@ Recycler::~Recycler()
     // When the recycler is shutting down, all objects are going to be reclaimed
     // so null out the weak references so that anyone relying on weak
     // references simply thinks the object has been reclaimed
-    weakReferenceMap.Map([](RecyclerWeakReferenceBase * weakRef) -> bool
-    {
+    weakReferenceMap.Map([](RecyclerWeakReferenceBase *weakRef) -> bool {
         weakRef->strongRef = nullptr;
 
         // Put in a dummy heap block so that we can still do the isPendingConcurrentSweep check first.
@@ -379,53 +309,39 @@ Recycler::~Recycler()
     Assert(this->disableConcurrentThreadExitedCheck || this->concurrentThreadExited == true);
 }
 
-void
-Recycler::RootAddRef(void* obj, uint *count)
-{
+void Recycler::RootAddRef(void *obj, uint *count) {
     Assert(this->IsValidObject(obj));
 
-    if (transientPinnedObject)
-    {
-        PinRecord& refCount = pinnedObjectMap.GetReference(transientPinnedObject);
+    if (transientPinnedObject) {
+        PinRecord &refCount = pinnedObjectMap.GetReference(transientPinnedObject);
         ++refCount;
-        if (refCount == 1)
-        {
+        if (refCount == 1) {
             this->scanPinnedObjectMap = true;
-            ;
         }
     }
 
-    if (count != nullptr)
-    {
-        PinRecord* refCount = pinnedObjectMap.TryGetReference(obj);
+    if (count != nullptr) {
+        PinRecord *refCount = pinnedObjectMap.TryGetReference(obj);
         *count = (refCount != nullptr) ? (*refCount + 1) : 1;
     }
 
     transientPinnedObject = obj;
 }
 
-void
-Recycler::RootRelease(void* obj, uint *count)
-{
+void Recycler::RootRelease(void *obj, uint *count) {
     Assert(this->IsValidObject(obj));
 
-    if (transientPinnedObject == obj)
-    {
+    if (transientPinnedObject == obj) {
         transientPinnedObject = nullptr;
 
-        if (count != nullptr)
-        {
+        if (count != nullptr) {
             PinRecord *refCount = pinnedObjectMap.TryGetReference(obj);
             *count = (refCount != nullptr) ? *refCount : 0;
         }
-    }
-    else
-    {
+    } else {
         PinRecord *refCount = pinnedObjectMap.TryGetReference(obj);
-        if (refCount == nullptr)
-        {
-            if (count != nullptr)
-            {
+        if (refCount == nullptr) {
+            if (count != nullptr) {
                 *count = static_cast<uint>(-1);
             }
             // REVIEW: throw if not found
@@ -435,27 +351,21 @@ Recycler::RootRelease(void* obj, uint *count)
 
         uint newRefCount = (--(*refCount));
 
-        if (count != nullptr)
-        {
+        if (count != nullptr) {
             *count = newRefCount;
         }
 
-        if (newRefCount != 0)
-        {
+        if (newRefCount != 0) {
             return;
         }
         // Don't delete the entry if we are in concurrent find root state
         // We will delete it later on in-thread find root
-        if (this->hasPendingConcurrentFindRoot)
-        {
+        if (this->hasPendingConcurrentFindRoot) {
             this->hasPendingUnpinnedObject = true;
-        }
-        else
-        {
+        } else {
             pinnedObjectMap.Remove(obj);
         }
 
-        ;
     }
 
     // Any time a root is removed during a GC, it indicates that an exhaustive
@@ -464,17 +374,12 @@ Recycler::RootRelease(void* obj, uint *count)
     this->CollectNow<CollectExhaustiveCandidate>();
 }
 #if DBG
-Recycler* Recycler::recyclerList = nullptr;
+Recycler *Recycler::recyclerList = nullptr;
 std::recursive_mutex Recycler::recyclerListLock;
 #endif
 
-void
-Recycler::Initialize(const bool forceInThread, JsUtil::ThreadService *threadService, const bool deferThreadStartup
-    , PageHeapMode pageheapmode
-    , bool captureAllocCallStack
-    , bool captureFreeCallStack
-)
-{
+void Recycler::Initialize(const bool forceInThread, JsUtil::ThreadService *threadService, const bool deferThreadStartup,
+                          PageHeapMode pageheapmode, bool captureAllocCallStack, bool captureFreeCallStack) {
     this->disableCollection = CUSTOM_PHASE_OFF1(GetRecyclerFlagsTable(), Js::RecyclerPhase);
     this->skipStack = false;
 
@@ -495,30 +400,16 @@ Recycler::Initialize(const bool forceInThread, JsUtil::ThreadService *threadServ
     dontNeedDetailedTracking = dontNeedDetailedTracking || !this->verifyEnabled;
 #endif
 
-    // If we need detailed tracking we force allocation fast path in the JIT to fail and go to the helper, so there is no
-    // need for the TrackNativeAllocatedMemoryBlock callback.
-    if (dontNeedDetailedTracking)
-    {
-        autoHeap.Initialize(this, TrackNativeAllocatedMemoryBlock
-            , pageheapmode
-            , captureAllocCallStack
-            , captureFreeCallStack
-        );
-    }
-    else
-    {
-        autoHeap.Initialize(this
-            , pageheapmode
-            , captureAllocCallStack
-            , captureFreeCallStack
-        );
+    // If we need detailed tracking we force allocation fast path in the JIT to fail and go to the helper, so there is
+    // no need for the TrackNativeAllocatedMemoryBlock callback.
+    if (dontNeedDetailedTracking) {
+        autoHeap.Initialize(this, TrackNativeAllocatedMemoryBlock, pageheapmode, captureAllocCallStack,
+                            captureFreeCallStack);
+    } else {
+        autoHeap.Initialize(this, pageheapmode, captureAllocCallStack, captureFreeCallStack);
     }
 #else
-    autoHeap.Initialize(this
-        , pageheapmode
-        , captureAllocCallStack
-        , captureFreeCallStack
-    );
+    autoHeap.Initialize(this, pageheapmode, captureAllocCallStack, captureFreeCallStack);
 #endif
 
     markContext.Init(Recycler::PrimaryMarkStackReservedPageCount);
@@ -528,8 +419,7 @@ Recycler::Initialize(const bool forceInThread, JsUtil::ThreadService *threadServ
 #endif
 
     isPageHeapEnabled = autoHeap.IsPageHeapEnabled();
-    if (IsPageHeapEnabled())
-    {
+    if (IsPageHeapEnabled()) {
         capturePageHeapAllocStack = autoHeap.DoCaptureAllocCallStack();
         capturePageHeapFreeStack = autoHeap.DoCaptureFreeCallStack();
     }
@@ -540,31 +430,24 @@ Recycler::Initialize(const bool forceInThread, JsUtil::ThreadService *threadServ
 
     // Default to non-concurrent
     uint numProcs = AutoSystemInfo::Data.GetNumberOfPhysicalProcessors();
-    this->maxParallelism = (numProcs > 4) || CUSTOM_PHASE_FORCE1(GetRecyclerFlagsTable(), Js::ParallelMarkPhase) ? 4 : numProcs;
+    this->maxParallelism =
+        (numProcs > 4) || CUSTOM_PHASE_FORCE1(GetRecyclerFlagsTable(), Js::ParallelMarkPhase) ? 4 : numProcs;
 
-    if (forceInThread)
-    {
+    if (forceInThread) {
         // Requested a non-concurrent recycler
         this->disableConcurrent = true;
-    }
-    else if (CUSTOM_PHASE_OFF1(GetRecyclerFlagsTable(), Js::ConcurrentCollectPhase))
-    {
+    } else if (CUSTOM_PHASE_OFF1(GetRecyclerFlagsTable(), Js::ConcurrentCollectPhase)) {
         // Concurrent collection disabled
         this->disableConcurrent = true;
-    }
-    else if (CUSTOM_PHASE_OFF1(GetRecyclerFlagsTable(), Js::ConcurrentMarkPhase) &&
-        CUSTOM_PHASE_OFF1(GetRecyclerFlagsTable(), Js::ParallelMarkPhase) &&
-        CUSTOM_PHASE_OFF1(GetRecyclerFlagsTable(), Js::ConcurrentSweepPhase))
-    {
+    } else if (CUSTOM_PHASE_OFF1(GetRecyclerFlagsTable(), Js::ConcurrentMarkPhase) &&
+               CUSTOM_PHASE_OFF1(GetRecyclerFlagsTable(), Js::ParallelMarkPhase) &&
+               CUSTOM_PHASE_OFF1(GetRecyclerFlagsTable(), Js::ConcurrentSweepPhase)) {
         // All concurrent collection phases disabled
         this->disableConcurrent = true;
-    }
-    else
-    {
+    } else {
         this->disableConcurrent = false;
 
-        if (deferThreadStartup || EnableConcurrent(threadService, false))
-        {
+        if (deferThreadStartup || EnableConcurrent(threadService, false)) {
         }
     }
 
@@ -576,81 +459,39 @@ Recycler::Initialize(const bool forceInThread, JsUtil::ThreadService *threadServ
 #endif
 }
 
-BOOL
-Recycler::CollectionInProgress() const
-{
-    return collectionState != CollectionStateNotCollecting;
-}
+BOOL Recycler::CollectionInProgress() const { return collectionState != CollectionStateNotCollecting; }
 
-BOOL
-Recycler::IsExiting() const
-{
-    return (collectionState == Collection_Exit);
-}
+BOOL Recycler::IsExiting() const { return (collectionState == Collection_Exit); }
 
-BOOL
-Recycler::IsSweeping() const
-{
-    return ((collectionState & Collection_Sweep) == Collection_Sweep);
-}
+BOOL Recycler::IsSweeping() const { return ((collectionState & Collection_Sweep) == Collection_Sweep); }
 
-void
-Recycler::SetIsScriptActive(bool isScriptActive)
-{
+void Recycler::SetIsScriptActive(bool isScriptActive) {
     Assert(this->isInScript);
     Assert(this->isScriptActive != isScriptActive);
     this->isScriptActive = isScriptActive;
-    if (isScriptActive)
-    {
+    if (isScriptActive) {
         this->tickCountNextDispose = ::GetTickCount() + RecyclerHeuristic::TickCountFinishCollection;
     }
 }
-void
-Recycler::SetIsInScript(bool isInScript)
-{
+
+void Recycler::SetIsInScript(bool isInScript) {
     Assert(this->isInScript != isInScript);
     this->isInScript = isInScript;
 }
 
-bool
-Recycler::HasNativeGCHost() const
-{
-    return this->hasNativeGCHost;
-}
+bool Recycler::HasNativeGCHost() const { return this->hasNativeGCHost; }
 
-void
-Recycler::SetHasNativeGCHost()
-{
-    this->hasNativeGCHost = true;
-}
+void Recycler::SetHasNativeGCHost() { this->hasNativeGCHost = true; }
 
-void
-Recycler::SetNeedExternalWrapperTracing()
-{
-    this->needExternalWrapperTracing = true;
-}
+void Recycler::SetNeedExternalWrapperTracing() { this->needExternalWrapperTracing = true; }
 
-void
-Recycler::ClearNeedExternalWrapperTracing()
-{
-    this->needExternalWrapperTracing = false;
-}
+void Recycler::ClearNeedExternalWrapperTracing() { this->needExternalWrapperTracing = false; }
 
-bool
-Recycler::NeedOOMRescan() const
-{
-    return this->needOOMRescan;
-}
+bool Recycler::NeedOOMRescan() const { return this->needOOMRescan; }
 
-void
-Recycler::SetNeedOOMRescan()
-{
-    this->needOOMRescan = true;
-}
+void Recycler::SetNeedOOMRescan() { this->needOOMRescan = true; }
 
-void
-Recycler::ClearNeedOOMRescan()
-{
+void Recycler::ClearNeedOOMRescan() {
     this->needOOMRescan = false;
     markContext.GetPageAllocator()->ResetDisableAllocationOutOfMemory();
     parallelMarkContext1.GetPageAllocator()->ResetDisableAllocationOutOfMemory();
@@ -658,57 +499,39 @@ Recycler::ClearNeedOOMRescan()
     parallelMarkContext3.GetPageAllocator()->ResetDisableAllocationOutOfMemory();
 }
 
-bool
-Recycler::IsMemProtectMode()
-{
-    return this->enableScanImplicitRoots;
-}
+bool Recycler::IsMemProtectMode() { return this->enableScanImplicitRoots; }
 
-size_t
-Recycler::GetUsedBytes()
-{
-    return autoHeap.GetUsedBytes();
-}
+size_t Recycler::GetUsedBytes() { return autoHeap.GetUsedBytes(); }
 
 #if DBG
-BOOL
-Recycler::IsFreeObject(void * candidate)
-{
-    HeapBlock * heapBlock = this->FindHeapBlock(candidate);
-    if (heapBlock != NULL)
-    {
+BOOL Recycler::IsFreeObject(void *candidate) {
+    HeapBlock *heapBlock = this->FindHeapBlock(candidate);
+    if (heapBlock != NULL) {
         return heapBlock->IsFreeObject(candidate);
     }
     return false;
 }
 #endif
 
-BOOL
-Recycler::IsValidObject(void* candidate, size_t minimumSize)
-{
-    HeapBlock * heapBlock = this->FindHeapBlock(candidate);
-    if (heapBlock != NULL)
-    {
-        return heapBlock->IsValidObject(candidate) && (minimumSize == 0 || heapBlock->GetObjectSize(candidate) >= minimumSize);
+BOOL Recycler::IsValidObject(void *candidate, size_t minimumSize) {
+    HeapBlock *heapBlock = this->FindHeapBlock(candidate);
+    if (heapBlock != NULL) {
+        return heapBlock->IsValidObject(candidate) &&
+            (minimumSize == 0 || heapBlock->GetObjectSize(candidate) >= minimumSize);
     }
 
     return false;
 }
 
-void
-Recycler::Prime()
-{
-    if (GetRecyclerFlagsTable().IsEnabled(Js::ForceFragmentAddressSpaceFlag))
-    {
+void Recycler::Prime() {
+    if (GetRecyclerFlagsTable().IsEnabled(Js::ForceFragmentAddressSpaceFlag)) {
         // Never prime the recycler if we are forced to fragment address space
         return;
     }
     autoHeap.Prime();
 }
 
-void
-Recycler::AddExternalMemoryUsage(size_t size)
-{
+void Recycler::AddExternalMemoryUsage(size_t size) {
     this->autoHeap.uncollectedAllocBytes += size;
     this->autoHeap.uncollectedExternalBytes += size;
     // Generally normal GC can cleanup the uncollectedAllocBytes. But if external components
@@ -717,26 +540,21 @@ Recycler::AddExternalMemoryUsage(size_t size)
     CollectNow<CollectOnAllocation>();
 }
 
-bool Recycler::RequestExternalMemoryAllocation(size_t size)
-{
-    AllocationPolicyManager * allocationPolicyManager = autoHeap.GetAllocationPolicyManager();
+bool Recycler::RequestExternalMemoryAllocation(size_t size) {
+    AllocationPolicyManager *allocationPolicyManager = autoHeap.GetAllocationPolicyManager();
     return !allocationPolicyManager || allocationPolicyManager->RequestAlloc(size);
 }
 
-void Recycler::ReportExternalMemoryFailure(size_t size)
-{
-    AllocationPolicyManager * allocationPolicyManager = autoHeap.GetAllocationPolicyManager();
-    if (allocationPolicyManager)
-    {
+void Recycler::ReportExternalMemoryFailure(size_t size) {
+    AllocationPolicyManager *allocationPolicyManager = autoHeap.GetAllocationPolicyManager();
+    if (allocationPolicyManager) {
         allocationPolicyManager->ReportFailure(size);
     }
 }
 
-void Recycler::ReportExternalMemoryFree(size_t size)
-{
-    AllocationPolicyManager * allocationPolicyManager = autoHeap.GetAllocationPolicyManager();
-    if (allocationPolicyManager)
-    {
+void Recycler::ReportExternalMemoryFree(size_t size) {
+    AllocationPolicyManager *allocationPolicyManager = autoHeap.GetAllocationPolicyManager();
+    if (allocationPolicyManager) {
         allocationPolicyManager->ReportFree(size);
     }
 }
@@ -745,60 +563,51 @@ void Recycler::ReportExternalMemoryFree(size_t size)
  * Idle Decommit
  *------------------------------------------------------------------------------------------------*/
 
-void
-Recycler::EnterIdleDecommit()
-{
+void Recycler::EnterIdleDecommit() {
     autoHeap.EnterIdleDecommit();
     ::InterlockedCompareExchange(&needIdleDecommitSignal, IdleDecommitSignal_None, IdleDecommitSignal_NeedTimer);
 }
 
-void
-Recycler::LeaveIdleDecommit()
-{
+void Recycler::LeaveIdleDecommit() {
     bool allowTimer = (this->concurrentIdleDecommitEvent != nullptr);
     IdleDecommitSignal idleDecommitSignal = autoHeap.LeaveIdleDecommit(allowTimer);
 
-    if (idleDecommitSignal != IdleDecommitSignal_None)
-    {
+    if (idleDecommitSignal != IdleDecommitSignal_None) {
         Assert(allowTimer);
         // Reduce the number of times we need to signal the background thread
         // by detecting whether the thread is waiting on a time out or not
         if (idleDecommitSignal == IdleDecommitSignal_NeedSignal ||
-            ::InterlockedCompareExchange(&needIdleDecommitSignal, IdleDecommitSignal_NeedTimer, IdleDecommitSignal_None) == IdleDecommitSignal_NeedSignal)
-        {
+            ::InterlockedCompareExchange(&needIdleDecommitSignal, IdleDecommitSignal_NeedTimer,
+                                         IdleDecommitSignal_None) == IdleDecommitSignal_NeedSignal) {
 #if DBG
-            if (GetRecyclerFlagsTable().Trace.IsEnabled(Js::IdleDecommitPhase))
-            {
+            if (GetRecyclerFlagsTable().Trace.IsEnabled(Js::IdleDecommitPhase)) {
                 Output::Print(u"Recycler Thread IdleDecommit Need Signal\n");
                 Output::Flush();
             }
 #endif
 
-#pragma prefast(suppress:6387, "INVALID_PARAM_VALUE_1 We will never reach here if concurrentIdleDecommitEvent is NULL.");
+#pragma prefast(suppress : 6387,                                                                                       \
+                "INVALID_PARAM_VALUE_1 We will never reach here if concurrentIdleDecommitEvent is NULL.");
             SetEvent(this->concurrentIdleDecommitEvent);
         }
     }
 }
 
 /*------------------------------------------------------------------------------------------------
-* Freeing
-*------------------------------------------------------------------------------------------------*/
-bool Recycler::ExplicitFreeLeaf(void* buffer, size_t size)
-{
+ * Freeing
+ *------------------------------------------------------------------------------------------------*/
+bool Recycler::ExplicitFreeLeaf(void *buffer, size_t size) {
     return ExplicitFreeInternalWrapper<ObjectInfoBits::LeafBit>(buffer, size);
 }
 
-bool Recycler::ExplicitFreeNonLeaf(void* buffer, size_t size)
-{
+bool Recycler::ExplicitFreeNonLeaf(void *buffer, size_t size) {
     return ExplicitFreeInternalWrapper<ObjectInfoBits::NoBit>(buffer, size);
 }
 
-size_t Recycler::GetAllocSize(size_t size)
-{
+size_t Recycler::GetAllocSize(size_t size) {
     size_t allocSize = size;
 #ifdef RECYCLER_MEMORY_VERIFY
-    if (this->VerifyEnabled())
-    {
+    if (this->VerifyEnabled()) {
         allocSize += verifyPad + sizeof(size_t);
         Assert(allocSize > size);
     }
@@ -808,20 +617,17 @@ size_t Recycler::GetAllocSize(size_t size)
 }
 
 template <typename TBlockAttributes>
-void Recycler::SetExplicitFreeBitOnSmallBlock(HeapBlock* heapBlock, size_t sizeCat, void* buffer, ObjectInfoBits attributes)
-{
+void Recycler::SetExplicitFreeBitOnSmallBlock(HeapBlock *heapBlock, size_t sizeCat, void *buffer,
+                                              ObjectInfoBits attributes) {
     Assert(!heapBlock->IsLargeHeapBlock());
     Assert(heapBlock->GetObjectSize(buffer) == sizeCat);
-    [[maybe_unused]] SmallHeapBlockT<TBlockAttributes>* smallBlock = static_cast<SmallHeapBlockT<TBlockAttributes>*>(heapBlock);
-    if ((attributes & ObjectInfoBits::LeafBit) == LeafBit)
-    {
+    [[maybe_unused]] SmallHeapBlockT<TBlockAttributes> *smallBlock =
+        static_cast<SmallHeapBlockT<TBlockAttributes> *>(heapBlock);
+    if ((attributes & ObjectInfoBits::LeafBit) == LeafBit) {
         Assert(smallBlock->IsLeafBlock());
-    }
-    else
-    {
+    } else {
         Assert(smallBlock->IsAnyNormalBlock());
     }
-
 
 #ifdef RECYCLER_MEMORY_VERIFY
     smallBlock->SetExplicitFreeBitForObject(buffer);
@@ -829,40 +635,36 @@ void Recycler::SetExplicitFreeBitOnSmallBlock(HeapBlock* heapBlock, size_t sizeC
 }
 
 template <ObjectInfoBits attributes>
-bool Recycler::ExplicitFreeInternalWrapper(void* buffer, size_t size)
-{
+bool Recycler::ExplicitFreeInternalWrapper(void *buffer, size_t size) {
     Assert(buffer != nullptr);
     Assert(size > 0);
 
-    if (CUSTOM_PHASE_OFF1(GetRecyclerFlagsTable(), Js::ExplicitFreePhase))
-    {
+    if (CUSTOM_PHASE_OFF1(GetRecyclerFlagsTable(), Js::ExplicitFreePhase)) {
         return false;
     }
 
     size_t allocSize = GetAllocSize(size);
 
-    if (HeapInfo::IsSmallObject(allocSize))
-    {
-        return ExplicitFreeInternal<attributes, SmallAllocationBlockAttributes>(buffer, size, HeapInfo::GetAlignedSizeNoCheck(allocSize));
+    if (HeapInfo::IsSmallObject(allocSize)) {
+        return ExplicitFreeInternal<attributes, SmallAllocationBlockAttributes>(
+            buffer, size, HeapInfo::GetAlignedSizeNoCheck(allocSize));
     }
 
-    if (HeapInfo::IsMediumObject(allocSize))
-    {
-        return ExplicitFreeInternal<attributes, MediumAllocationBlockAttributes>(buffer, size, HeapInfo::GetMediumObjectAlignedSizeNoCheck(allocSize));
+    if (HeapInfo::IsMediumObject(allocSize)) {
+        return ExplicitFreeInternal<attributes, MediumAllocationBlockAttributes>(
+            buffer, size, HeapInfo::GetMediumObjectAlignedSizeNoCheck(allocSize));
     }
 
     return false;
 }
 
 template <ObjectInfoBits attributes, typename TBlockAttributes>
-bool Recycler::ExplicitFreeInternal(void* buffer, size_t size, size_t sizeCat)
-{
+bool Recycler::ExplicitFreeInternal(void *buffer, size_t size, size_t sizeCat) {
     // If the GC is in sweep state while FreeInternal is called, we might be executing a finalizer
     // which called Free, which would cause a "sweepable" buffer to be free-listed. Don't allow this.
     // Also don't allow freeing while we're shutting down the recycler since finalizers get executed
     // at this stage too
-    if (this->IsSweeping() || this->IsExiting())
-    {
+    if (this->IsSweeping() || this->IsExiting()) {
         return false;
     }
 
@@ -871,11 +673,11 @@ bool Recycler::ExplicitFreeInternal(void* buffer, size_t size, size_t sizeCat)
 
     DebugOnly(RecyclerHeapObjectInfo info);
     Assert(this->FindHeapObject(buffer, FindHeapObjectFlags_NoFreeBitVerify, info));
-    Assert((info.GetAttributes() & ~ObjectInfoBits::LeafBit) == 0);          // Only NoBit or LeafBit
+    Assert((info.GetAttributes() & ~ObjectInfoBits::LeafBit) == 0); // Only NoBit or LeafBit
 
-    HeapInfo * heapInfo = this->GetHeapInfo<attributes>();
+    HeapInfo *heapInfo = this->GetHeapInfo<attributes>();
 
-    HeapBlock* heapBlock = this->FindHeapBlock(buffer);
+    HeapBlock *heapBlock = this->FindHeapBlock(buffer);
 
     Assert(heapBlock != nullptr);
 
@@ -883,16 +685,12 @@ bool Recycler::ExplicitFreeInternal(void* buffer, size_t size, size_t sizeCat)
     Assert(heapInfo == heapBlock->GetHeapInfo());
 #endif
 
-    if (this->IsPageHeapEnabled())
-    {
+    if (this->IsPageHeapEnabled()) {
 #ifdef STACK_BACK_TRACE
-        if (this->ShouldCapturePageHeapFreeStack())
-        {
-            if (heapBlock->IsLargeHeapBlock())
-            {
-                LargeHeapBlock* largeHeapBlock = static_cast<LargeHeapBlock*>(heapBlock);
-                if (largeHeapBlock->InPageHeapMode())
-                {
+        if (this->ShouldCapturePageHeapFreeStack()) {
+            if (heapBlock->IsLargeHeapBlock()) {
+                LargeHeapBlock *largeHeapBlock = static_cast<LargeHeapBlock *>(heapBlock);
+                if (largeHeapBlock->InPageHeapMode()) {
                     largeHeapBlock->CapturePageHeapFreeStack();
                 }
             }
@@ -905,29 +703,24 @@ bool Recycler::ExplicitFreeInternal(void* buffer, size_t size, size_t sizeCat)
 
     SetExplicitFreeBitOnSmallBlock<TBlockAttributes>(heapBlock, sizeCat, buffer, attributes);
 
-    if (TBlockAttributes::IsMediumBlock)
-    {
+    if (TBlockAttributes::IsMediumBlock) {
         heapInfo->FreeMediumObject<attributes>(buffer, sizeCat);
-    }
-    else
-    {
+    } else {
         heapInfo->FreeSmallObject<attributes>(buffer, sizeCat);
     }
 
-    if (size > sizeof(FreeObject) || TBlockAttributes::IsMediumBlock)
-    {
+    if (size > sizeof(FreeObject) || TBlockAttributes::IsMediumBlock) {
         // Do this on the background somehow?
         byte expectedFill = 0;
         size_t fillSize = size - sizeof(FreeObject);
 
 #ifdef RECYCLER_MEMORY_VERIFY
-        if (this->VerifyEnabled())
-        {
+        if (this->VerifyEnabled()) {
             expectedFill = Recycler::VerifyMemFill;
         }
 #endif
 
-        memset(static_cast<char*>(buffer) + sizeof(FreeObject), expectedFill, fillSize);
+        memset(static_cast<char *>(buffer) + sizeof(FreeObject), expectedFill, fillSize);
     }
 
     return true;
@@ -937,31 +730,25 @@ bool Recycler::ExplicitFreeInternal(void* buffer, size_t size, size_t sizeCat)
  * Allocation
  *------------------------------------------------------------------------------------------------*/
 
-char *
-Recycler::TryLargeAlloc(HeapInfo * heap, size_t size, ObjectInfoBits attributes, bool nothrow)
-{
+char *Recycler::TryLargeAlloc(HeapInfo *heap, size_t size, ObjectInfoBits attributes, bool nothrow) {
     Assert((attributes & InternalObjectInfoBitMask) == attributes);
     Assert(size != 0);
 
     size_t sizeCat = HeapInfo::GetAlignedSizeNoCheck(size);
-    if (sizeCat == 0)
-    {
+    if (sizeCat == 0) {
         // overflow scenario
         // if onthrow is false, throw out of memory
         // otherwise, return null
-        if (nothrow == false)
-        {
+        if (nothrow == false) {
             this->OutOfMemory();
         }
         return nullptr;
     }
 
-    char * memBlock;
-    if (heap->largeObjectBucket.largeBlockList != nullptr)
-    {
+    char *memBlock;
+    if (heap->largeObjectBucket.largeBlockList != nullptr) {
         memBlock = heap->largeObjectBucket.largeBlockList->Alloc(sizeCat, attributes);
-        if (memBlock != nullptr)
-        {
+        if (memBlock != nullptr) {
 #ifdef RECYCLER_ZERO_MEM_CHECK
             VerifyLargeAllocZeroFill(memBlock, sizeCat, attributes);
 #endif
@@ -972,18 +759,15 @@ Recycler::TryLargeAlloc(HeapInfo * heap, size_t size, ObjectInfoBits attributes,
     // We don't care whether a GC happened here or not, because we are not reusing freed
     // large objects. We might try to allocate from existing block if we implement
     // large object reuse.
-    if (!this->disableCollectOnAllocationHeuristics)
-    {
+    if (!this->disableCollectOnAllocationHeuristics) {
         CollectNow<CollectOnAllocation>();
     }
 
-    if (IsPageHeapEnabled())
-    {
-        if (heap->largeObjectBucket.IsPageHeapEnabled(attributes))
-        {
-            memBlock = heap->largeObjectBucket.PageHeapAlloc(this, sizeCat, size, attributes, heap->pageHeapMode, nothrow);
-            if (memBlock != nullptr)
-            {
+    if (IsPageHeapEnabled()) {
+        if (heap->largeObjectBucket.IsPageHeapEnabled(attributes)) {
+            memBlock =
+                heap->largeObjectBucket.PageHeapAlloc(this, sizeCat, size, attributes, heap->pageHeapMode, nothrow);
+            if (memBlock != nullptr) {
 #ifdef RECYCLER_ZERO_MEM_CHECK
                 VerifyLargeAllocZeroFill(memBlock, size, attributes);
 #endif
@@ -992,9 +776,8 @@ Recycler::TryLargeAlloc(HeapInfo * heap, size_t size, ObjectInfoBits attributes,
         }
     }
 
-    LargeHeapBlock * heapBlock = heap->AddLargeHeapBlock(sizeCat);
-    if (heapBlock == nullptr)
-    {
+    LargeHeapBlock *heapBlock = heap->AddLargeHeapBlock(sizeCat);
+    if (heapBlock == nullptr) {
         return nullptr;
     }
     memBlock = heapBlock->Alloc(sizeCat, attributes);
@@ -1006,52 +789,37 @@ Recycler::TryLargeAlloc(HeapInfo * heap, size_t size, ObjectInfoBits attributes,
 }
 
 template <bool nothrow>
-char*
-Recycler::LargeAlloc(HeapInfo* heap, size_t size, ObjectInfoBits attributes)
-{
+char *Recycler::LargeAlloc(HeapInfo *heap, size_t size, ObjectInfoBits attributes) {
     Assert((attributes & InternalObjectInfoBitMask) == attributes);
 
     size_t limit = MaxSingleAllocSizeInMB * 1024 * 1024;
 
-    if (size >= limit)
-    {
-        if (nothrow == false)
-        {
-            if (GetRecyclerFlagsTable().EnableFatalErrorOnOOM)
-            {
-                if (this->IsMemProtectMode())
-                {
+    if (size >= limit) {
+        if (nothrow == false) {
+            if (GetRecyclerFlagsTable().EnableFatalErrorOnOOM) {
+                if (this->IsMemProtectMode()) {
                     MemGCSingleAllocationLimit_unrecoverable_error();
-                }
-                else
-                {
+                } else {
                     RecyclerSingleAllocationLimit_unrecoverable_error();
                 }
             }
             this->OutOfMemory();
-        }
-        else
-        {
+        } else {
             return nullptr;
         }
     }
 
-    char * addr = TryLargeAlloc(heap, size, attributes, nothrow);
-    if (addr == nullptr)
-    {
+    char *addr = TryLargeAlloc(heap, size, attributes, nothrow);
+    if (addr == nullptr) {
         // Force a collection and try to allocate again.
         this->CollectNow<CollectNowForceInThread>();
         addr = TryLargeAlloc(heap, size, attributes, nothrow);
-        if (addr == nullptr)
-        {
-            if (nothrow == false)
-            {
+        if (addr == nullptr) {
+            if (nothrow == false) {
                 // Still fails, we are out of memory
                 // Since nothrow is false, it's okay to throw here
                 this->OutOfMemory();
-            }
-            else
-            {
+            } else {
                 return nullptr;
             }
         }
@@ -1061,73 +829,71 @@ Recycler::LargeAlloc(HeapInfo* heap, size_t size, ObjectInfoBits attributes)
 }
 
 // Explicitly instantiate both versions of LargeAlloc
-template char* Recycler::LargeAlloc<true>(HeapInfo* heap, size_t size, ObjectInfoBits attributes);
-template char* Recycler::LargeAlloc<false>(HeapInfo* heap, size_t size, ObjectInfoBits attributes);
+template char *Recycler::LargeAlloc<true>(HeapInfo *heap, size_t size, ObjectInfoBits attributes);
+template char *Recycler::LargeAlloc<false>(HeapInfo *heap, size_t size, ObjectInfoBits attributes);
 
-void
-Recycler::OutOfMemory()
-{
-    outOfMemoryFunc();
-}
+void Recycler::OutOfMemory() { outOfMemoryFunc(); }
 
-void Recycler::GetNormalHeapBlockAllocatorInfoForNativeAllocation(void* recyclerAddr, size_t allocSize, void*& allocatorAddress, uint32_t& endAddressOffset, uint32_t& freeListOffset, bool allowBumpAllocation)
-{
+void Recycler::GetNormalHeapBlockAllocatorInfoForNativeAllocation(void *recyclerAddr, size_t allocSize,
+                                                                  void *&allocatorAddress, uint32_t &endAddressOffset,
+                                                                  uint32_t &freeListOffset, bool allowBumpAllocation) {
     Assert(recyclerAddr);
-    return static_cast<Recycler*>(recyclerAddr)->GetNormalHeapBlockAllocatorInfoForNativeAllocation(allocSize, allocatorAddress, endAddressOffset, freeListOffset, allowBumpAllocation);
+    return static_cast<Recycler *>(recyclerAddr)
+        ->GetNormalHeapBlockAllocatorInfoForNativeAllocation(allocSize, allocatorAddress, endAddressOffset,
+                                                             freeListOffset, allowBumpAllocation);
 }
 
-void Recycler::GetNormalHeapBlockAllocatorInfoForNativeAllocation(size_t allocSize, void*& allocatorAddress, uint32_t& endAddressOffset, uint32_t& freeListOffset, bool allowBumpAllocation)
-{
+void Recycler::GetNormalHeapBlockAllocatorInfoForNativeAllocation(size_t allocSize, void *&allocatorAddress,
+                                                                  uint32_t &endAddressOffset, uint32_t &freeListOffset,
+                                                                  bool allowBumpAllocation) {
     Assert(HeapInfo::IsAlignedSize(allocSize));
     Assert(HeapInfo::IsSmallObject(allocSize));
 
-    allocatorAddress = reinterpret_cast<char*>(this) + offsetof(Recycler, autoHeap)
-        + offsetof(HeapInfoManager, defaultHeap)
-        + offsetof(HeapInfo, heapBuckets)
-        + sizeof(HeapBucketGroup<SmallAllocationBlockAttributes>)*(static_cast<uint>(allocSize >> HeapConstants::ObjectAllocationShift) - 1)
-        + HeapBucketGroup<SmallAllocationBlockAttributes>::GetHeapBucketOffset()
-        + HeapBucketT<SmallNormalHeapBlockT<SmallAllocationBlockAttributes>>::GetAllocatorHeadOffset();
+    allocatorAddress = reinterpret_cast<char *>(this) + offsetof(Recycler, autoHeap) +
+        offsetof(HeapInfoManager, defaultHeap) + offsetof(HeapInfo, heapBuckets) +
+        sizeof(HeapBucketGroup<SmallAllocationBlockAttributes>) *
+            (static_cast<uint>(allocSize >> HeapConstants::ObjectAllocationShift) - 1) +
+        HeapBucketGroup<SmallAllocationBlockAttributes>::GetHeapBucketOffset() +
+        HeapBucketT<SmallNormalHeapBlockT<SmallAllocationBlockAttributes>>::GetAllocatorHeadOffset();
 
-    endAddressOffset = SmallHeapBlockAllocator<SmallNormalHeapBlockT<SmallAllocationBlockAttributes>>::GetEndAddressOffset();
-    freeListOffset = SmallHeapBlockAllocator<SmallNormalHeapBlockT<SmallAllocationBlockAttributes>>::GetFreeObjectListOffset();;
+    endAddressOffset =
+        SmallHeapBlockAllocator<SmallNormalHeapBlockT<SmallAllocationBlockAttributes>>::GetEndAddressOffset();
+    freeListOffset =
+        SmallHeapBlockAllocator<SmallNormalHeapBlockT<SmallAllocationBlockAttributes>>::GetFreeObjectListOffset();
 
     Assert(allocatorAddress == GetAddressOfAllocator<NoBit>(allocSize));
     Assert(endAddressOffset == GetEndAddressOffset<NoBit>(allocSize));
     Assert(freeListOffset == GetFreeObjectListOffset<NoBit>(allocSize));
     Assert(allowBumpAllocation == AllowNativeCodeBumpAllocation());
 
-    if (!allowBumpAllocation)
-    {
+    if (!allowBumpAllocation) {
         freeListOffset = endAddressOffset;
     }
 }
 
-bool Recycler::AllowNativeCodeBumpAllocation()
-{
+bool Recycler::AllowNativeCodeBumpAllocation() {
 #ifdef RECYCLER_MEMORY_VERIFY
-    if (this->verifyEnabled)
-    {
+    if (this->verifyEnabled) {
         return false;
     }
 #endif
 
     // Don't allow bump allocation in the JIT when page heap is turned on
-    if (this->IsPageHeapEnabled())
-    {
+    if (this->IsPageHeapEnabled()) {
         return false;
     }
 
     return true;
 }
 
-void Recycler::TrackNativeAllocatedMemoryBlock(Recycler * recycler, void * memBlock, size_t sizeCat)
-{
+void Recycler::TrackNativeAllocatedMemoryBlock(Recycler *recycler, void *memBlock, size_t sizeCat) {
     Assert(HeapInfo::IsAlignedSize(sizeCat));
     Assert(HeapInfo::IsSmallObject(sizeCat));
 
     RecyclerMemoryTracking::ReportAllocation(recycler, memBlock, sizeCat);
 #ifdef RECYCLER_MEMORY_VERIFY
-    AssertMsg(!recycler->VerifyEnabled(), "Why did we register allocation tracking callback if all allocations are forced to slow path?");
+    AssertMsg(!recycler->VerifyEnabled(),
+              "Why did we register allocation tracking callback if all allocations are forced to slow path?");
 #endif
 }
 
@@ -1135,37 +901,33 @@ void Recycler::TrackNativeAllocatedMemoryBlock(Recycler * recycler, void * memBl
  * FindRoots
  *------------------------------------------------------------------------------------------------*/
 
-static void* GetStackBase()
-{
+static void *GetStackBase() {
     size_t highLimit = 0;
     size_t lowLimit = 0;
     ::GetCurrentThreadStackLimits(&lowLimit, &highLimit);
-    return reinterpret_cast<void*>(highLimit);
+    return reinterpret_cast<void *>(highLimit);
 }
 
 #if _M_ARM
-#define SAVE_THREAD_CONTEXT() \
-    arm_SAVE_REGISTERS(this->savedThreadContext.GetRegisters()); \
+#define SAVE_THREAD_CONTEXT()                                                                                          \
+    arm_SAVE_REGISTERS(this->savedThreadContext.GetRegisters());                                                       \
     SAVE_THREAD_ASAN_FAKE_STACK()
 #elif _M_ARM64
-#define SAVE_THREAD_CONTEXT() \
-    arm64_SAVE_REGISTERS(this->savedThreadContext.GetRegisters()); \
+#define SAVE_THREAD_CONTEXT()                                                                                          \
+    arm64_SAVE_REGISTERS(this->savedThreadContext.GetRegisters());                                                     \
     SAVE_THREAD_ASAN_FAKE_STACK()
 #elif _M_AMD64
-#define SAVE_THREAD_CONTEXT() \
-    amd64_SAVE_REGISTERS(this->savedThreadContext.GetRegisters()); \
+#define SAVE_THREAD_CONTEXT()                                                                                          \
+    amd64_SAVE_REGISTERS(this->savedThreadContext.GetRegisters());                                                     \
     SAVE_THREAD_ASAN_FAKE_STACK()
 #else
 #error Unexpected architecture
 #endif
 
-size_t
-Recycler::ScanArena(ArenaData * alloc, bool background)
-{
+size_t Recycler::ScanArena(ArenaData *alloc, bool background) {
 #if DBG_DUMP
-    if (GetRecyclerFlagsTable().Trace.IsEnabled(Js::MarkPhase)
-        || GetRecyclerFlagsTable().Trace.IsEnabled(Js::FindRootPhase))
-    {
+    if (GetRecyclerFlagsTable().Trace.IsEnabled(Js::MarkPhase) ||
+        GetRecyclerFlagsTable().Trace.IsEnabled(Js::FindRootPhase)) {
         this->forceTraceMark = true;
         Output::Print(u"Scanning Guest Arena %p: ", alloc);
     }
@@ -1182,12 +944,10 @@ Recycler::ScanArena(ArenaData * alloc, bool background)
     bool writeWatch = alloc->GetPageAllocator() == &this->recyclerLargeBlockPageAllocator;
 
     // Only use write watch when we are doing rescan (Partial collect or finish concurrent)
-    if (writeWatch && this->collectionState == CollectionStateRescanFindRoots)
-    {
+    if (writeWatch && this->collectionState == CollectionStateRescanFindRoots) {
         scanRootBytes += TryMarkBigBlockListWithWriteWatch(alloc->GetBigBlocks(background));
         scanRootBytes += TryMarkBigBlockListWithWriteWatch(alloc->GetFullBlocks());
-    }
-    else
+    } else
 #endif
     {
         scanRootBytes += TryMarkBigBlockList(alloc->GetBigBlocks(background));
@@ -1196,9 +956,8 @@ Recycler::ScanArena(ArenaData * alloc, bool background)
     scanRootBytes += TryMarkArenaMemoryBlockList(alloc->GetMemoryBlocks());
     END_DUMP_OBJECT(this);
 #if DBG_DUMP
-    if (GetRecyclerFlagsTable().Trace.IsEnabled(Js::MarkPhase)
-        || GetRecyclerFlagsTable().Trace.IsEnabled(Js::FindRootPhase))
-    {
+    if (GetRecyclerFlagsTable().Trace.IsEnabled(Js::MarkPhase) ||
+        GetRecyclerFlagsTable().Trace.IsEnabled(Js::FindRootPhase)) {
         this->forceTraceMark = false;
         Output::Print(u"\n");
         Output::Flush();
@@ -1212,9 +971,7 @@ Recycler::ScanArena(ArenaData * alloc, bool background)
 }
 
 #if DBG
-bool
-Recycler::ExpectStackSkip() const
-{
+bool Recycler::ExpectStackSkip() const {
     // Okay to skip the stack scan if we're in leak check mode
     bool expectStackSkip = false;
 
@@ -1227,12 +984,10 @@ Recycler::ExpectStackSkip() const
 #endif
 
 #pragma warning(push)
-#pragma warning(disable:4731) // 'pointer' : frame pointer register 'register' modified by inline assembly code
-size_t
-Recycler::ScanStack()
-{
-    if (this->skipStack)
-    {
+#pragma warning(disable : 4731) // 'pointer' : frame pointer register 'register' modified by inline assembly code
+
+size_t Recycler::ScanStack() {
+    if (this->skipStack) {
         Assert(this->isFinishGCOnIdle || this->isConcurrentGCOnIdle || this->ExpectStackSkip());
         return 0;
     }
@@ -1244,89 +999,76 @@ Recycler::ScanStack()
     RECYCLER_PROFILE_EXEC_BEGIN(this, Js::ScanStackPhase);
 
     SAVE_THREAD_CONTEXT();
-    void * stackTop = this->savedThreadContext.GetStackTop();
+    void *stackTop = this->savedThreadContext.GetStackTop();
 
-    void * stackStart = GetStackBase();
+    void *stackStart = GetStackBase();
     Assert(stackStart > stackTop);
-    size_t stackScanned = static_cast<size_t>(static_cast<char*>(stackStart) - static_cast<char*>(stackTop));
+    size_t stackScanned = static_cast<size_t>(static_cast<char *>(stackStart) - static_cast<char *>(stackTop));
 
 #if DBG_DUMP
-    if (GetRecyclerFlagsTable().Trace.IsEnabled(Js::MarkPhase)
-        || GetRecyclerFlagsTable().Trace.IsEnabled(Js::ScanStackPhase))
-    {
+    if (GetRecyclerFlagsTable().Trace.IsEnabled(Js::MarkPhase) ||
+        GetRecyclerFlagsTable().Trace.IsEnabled(Js::ScanStackPhase)) {
         this->forceTraceMark = true;
-        Output::Print(u"Scanning Stack %p(%8d): ", stackTop, static_cast<char*>(stackStart) - static_cast<char*>(stackTop));
+        Output::Print(u"Scanning Stack %p(%8d): ", stackTop,
+                      static_cast<char *>(stackStart) - static_cast<char *>(stackTop));
     }
 #endif
 
-    collectionWrapper->OnScanStackCallback(static_cast<void**>(stackTop), stackScanned, this->savedThreadContext.GetRegisters(), sizeof(void*) * SavedRegisterState::NumRegistersToSave);
+    collectionWrapper->OnScanStackCallback(static_cast<void **>(stackTop), stackScanned,
+                                           this->savedThreadContext.GetRegisters(),
+                                           sizeof(void *) * SavedRegisterState::NumRegistersToSave);
 
     bool doSpecialMark = collectionWrapper->DoSpecialMarkOnScanStack();
 
     BEGIN_DUMP_OBJECT(this, u"Registers");
     // We will not scan interior pointers on stack if we are not in script or we are in mem-protect mode.
-    if (!this->HasNativeGCHost() && (!this->isInScript || this->IsMemProtectMode()))
-    {
-        if (doSpecialMark)
-        {
-            ScanMemoryInline<true>(
-                this->savedThreadContext.GetRegisters(), sizeof(void*) * SavedRegisterState::NumRegistersToSave);
+    if (!this->HasNativeGCHost() && (!this->isInScript || this->IsMemProtectMode())) {
+        if (doSpecialMark) {
+            ScanMemoryInline<true>(this->savedThreadContext.GetRegisters(),
+                                   sizeof(void *) * SavedRegisterState::NumRegistersToSave);
+        } else {
+            ScanMemoryInline<false>(this->savedThreadContext.GetRegisters(),
+                                    sizeof(void *) * SavedRegisterState::NumRegistersToSave);
         }
-        else
-        {
-            ScanMemoryInline<false>(
-                this->savedThreadContext.GetRegisters(), sizeof(void*) * SavedRegisterState::NumRegistersToSave);
-        }
-    }
-    else
-    {
-        // We may have interior pointers on the stack such as pointers in the middle of the character buffers backing a JavascriptString or SubString object.
-        // To prevent UAFs of these buffers after the GC we will always do MarkInterior for the pointers on stack. This is necessary only when we are doing a
-        // GC while running a script or when we have a host who allocates objects on the Chakra heap.
-        if (doSpecialMark)
-        {
-            ScanMemoryInline<true, true /* forceInterior */>(this->savedThreadContext.GetRegisters(), sizeof(void*) * SavedRegisterState::NumRegistersToSave);
-        }
-        else
-        {
-            ScanMemoryInline<false, true /* forceInterior */>(this->savedThreadContext.GetRegisters(), sizeof(void*) * SavedRegisterState::NumRegistersToSave);
+    } else {
+        // We may have interior pointers on the stack such as pointers in the middle of the character buffers backing a
+        // JavascriptString or SubString object. To prevent UAFs of these buffers after the GC we will always do
+        // MarkInterior for the pointers on stack. This is necessary only when we are doing a GC while running a script
+        // or when we have a host who allocates objects on the Chakra heap.
+        if (doSpecialMark) {
+            ScanMemoryInline<true, true /* forceInterior */>(this->savedThreadContext.GetRegisters(),
+                                                             sizeof(void *) * SavedRegisterState::NumRegistersToSave);
+        } else {
+            ScanMemoryInline<false, true /* forceInterior */>(this->savedThreadContext.GetRegisters(),
+                                                              sizeof(void *) * SavedRegisterState::NumRegistersToSave);
         }
     }
     END_DUMP_OBJECT(this);
 
     BEGIN_DUMP_OBJECT(this, u"Stack");
     // We will not scan interior pointers on stack if we are not in script or we are in mem-protect mode.
-    if (!this->HasNativeGCHost() && (!this->isInScript || this->IsMemProtectMode()))
-    {
-        if (doSpecialMark)
-        {
-            ScanMemoryInline<true>(static_cast<void**>(stackTop), stackScanned);
+    if (!this->HasNativeGCHost() && (!this->isInScript || this->IsMemProtectMode())) {
+        if (doSpecialMark) {
+            ScanMemoryInline<true>(static_cast<void **>(stackTop), stackScanned);
+        } else {
+            ScanMemoryInline<false>(static_cast<void **>(stackTop), stackScanned);
         }
-        else
-        {
-            ScanMemoryInline<false>(static_cast<void**>(stackTop), stackScanned);
-        }
-    }
-    else
-    {
-        // We may have interior pointers on the stack such as pointers in the middle of the character buffers backing a JavascriptString or SubString object.
-        // To prevent UAFs of these buffers after the GC we will always do MarkInterior for the pointers on stack. This is necessary only when we are doing a
-        // GC while running a script or when we have a host who allocates objects on the Chakra heap.
-        if (doSpecialMark)
-        {
-            ScanMemoryInline<true, true /* forceInterior */>(static_cast<void**>(stackTop), stackScanned);
-        }
-        else
-        {
-            ScanMemoryInline<false, true /* forceInterior */>(static_cast<void**>(stackTop), stackScanned);
+    } else {
+        // We may have interior pointers on the stack such as pointers in the middle of the character buffers backing a
+        // JavascriptString or SubString object. To prevent UAFs of these buffers after the GC we will always do
+        // MarkInterior for the pointers on stack. This is necessary only when we are doing a GC while running a script
+        // or when we have a host who allocates objects on the Chakra heap.
+        if (doSpecialMark) {
+            ScanMemoryInline<true, true /* forceInterior */>(static_cast<void **>(stackTop), stackScanned);
+        } else {
+            ScanMemoryInline<false, true /* forceInterior */>(static_cast<void **>(stackTop), stackScanned);
         }
     }
     END_DUMP_OBJECT(this);
 
 #if DBG_DUMP
-    if (GetRecyclerFlagsTable().Trace.IsEnabled(Js::MarkPhase)
-        || GetRecyclerFlagsTable().Trace.IsEnabled(Js::ScanStackPhase))
-    {
+    if (GetRecyclerFlagsTable().Trace.IsEnabled(Js::MarkPhase) ||
+        GetRecyclerFlagsTable().Trace.IsEnabled(Js::ScanStackPhase)) {
         this->forceTraceMark = false;
         Output::Print(u"\n");
         Output::Flush();
@@ -1337,34 +1079,31 @@ Recycler::ScanStack()
     RECYCLER_STATS_ADD(this, stackCount, this->collectionStats.markData.markCount - lastMarkCount);
     return stackScanned;
 }
+
 #pragma warning(pop)
 
 template <bool background>
-size_t Recycler::ScanPinnedObjects()
-{
+size_t Recycler::ScanPinnedObjects() {
     size_t scanRootBytes = 0;
     BEGIN_DUMP_OBJECT(this, u"Pinned");
     {
         this->TryMarkNonInterior(transientPinnedObject, &transientPinnedObject /* parentReference */);
-        if (this->scanPinnedObjectMap)
-        {
+        if (this->scanPinnedObjectMap) {
             // We are scanning the pinned object map now, we don't need to rescan unless
             // we reset mark or we add stuff to the map in Recycler::AddRef
             this->scanPinnedObjectMap = false;
-            pinnedObjectMap.MapAndRemoveIf([this, &scanRootBytes](void * obj, PinRecord const& refCount)
-            {
-                if (refCount == 0)
-                {
+            pinnedObjectMap.MapAndRemoveIf([this, &scanRootBytes](void *obj, PinRecord const &refCount) {
+                if (refCount == 0) {
                     // Only remove if we are not doing this in the background.
                     return !background;
                 }
-                this->TryMarkNonInterior(obj, static_cast<void*>(const_cast<PinRecord*>(&refCount)) /* parentReference */);
+                this->TryMarkNonInterior(obj,
+                                         static_cast<void *>(const_cast<PinRecord *>(&refCount)) /* parentReference */);
                 scanRootBytes += sizeof(void *);
                 return false;
             });
 
-            if (!background)
-            {
+            if (!background) {
                 this->hasPendingUnpinnedObject = false;
             }
         }
@@ -1372,23 +1111,18 @@ size_t Recycler::ScanPinnedObjects()
 
     END_DUMP_OBJECT(this);
 
-    if (background)
-    {
+    if (background) {
         // Re-enable resize now that we are done
         pinnedObjectMap.EnableResize();
     }
     return scanRootBytes;
 }
 
-void
-RecyclerScanMemoryCallback::operator()(void** obj, size_t byteCount)
-{
+void RecyclerScanMemoryCallback::operator()(void **obj, size_t byteCount) {
     this->recycler->ScanMemoryInline<false>(obj, byteCount);
 }
 
-size_t
-Recycler::FindRoots()
-{
+size_t Recycler::FindRoots() {
     size_t scanRootBytes = 0;
 #ifdef RECYCLER_STATS
     size_t lastMarkCount = this->collectionStats.markData.markCount;
@@ -1397,20 +1131,18 @@ Recycler::FindRoots()
     RECYCLER_PROFILE_EXEC_BEGIN(this, Js::FindRootPhase);
 
 #if DBG_DUMP
-    if (GetRecyclerFlagsTable().Trace.IsEnabled(Js::MarkPhase)
-        || GetRecyclerFlagsTable().Trace.IsEnabled(Js::FindRootPhase))
-    {
+    if (GetRecyclerFlagsTable().Trace.IsEnabled(Js::MarkPhase) ||
+        GetRecyclerFlagsTable().Trace.IsEnabled(Js::FindRootPhase)) {
         this->forceTraceMark = true;
         Output::Print(u"Scanning Pinned Objects: ");
     }
 #endif
 
-    scanRootBytes += this->ScanPinnedObjects</*background = */false>();
+    scanRootBytes += this->ScanPinnedObjects</*background = */ false>();
 
 #if DBG_DUMP
-    if (GetRecyclerFlagsTable().Trace.IsEnabled(Js::MarkPhase)
-        || GetRecyclerFlagsTable().Trace.IsEnabled(Js::FindRootPhase))
-    {
+    if (GetRecyclerFlagsTable().Trace.IsEnabled(Js::MarkPhase) ||
+        GetRecyclerFlagsTable().Trace.IsEnabled(Js::FindRootPhase)) {
         this->forceTraceMark = false;
         Output::Print(u"\n");
         Output::Flush();
@@ -1420,18 +1152,14 @@ Recycler::FindRoots()
     Assert(!this->hasPendingConcurrentFindRoot);
     RECYCLER_PROFILE_EXEC_BEGIN(this, Js::FindRootArenaPhase);
     DListBase<GuestArenaAllocator>::EditingIterator guestArenaIter(&guestArenaList);
-    while (guestArenaIter.Next())
-    {
-        GuestArenaAllocator& allocator = guestArenaIter.Data();
-        if (allocator.pendingDelete)
-        {
+    while (guestArenaIter.Next()) {
+        GuestArenaAllocator &allocator = guestArenaIter.Data();
+        if (allocator.pendingDelete) {
             Assert(this->hasPendingDeleteGuestArena);
             allocator.SetLockBlockList(false);
 
             guestArenaIter.RemoveCurrent(&HeapAllocator::Instance);
-        }
-        else if (this->backgroundFinishMarkCount == 0)
-        {
+        } else if (this->backgroundFinishMarkCount == 0) {
             // Only scan arena if we haven't finished mark in the background
             // (which is true if concurrent GC is disabled)
             scanRootBytes += ScanArena(&allocator, false);
@@ -1440,8 +1168,7 @@ Recycler::FindRoots()
     this->hasPendingDeleteGuestArena = false;
 
     DList<ArenaData *, HeapAllocator>::Iterator externalGuestArenaIter(&externalGuestArenaList);
-    while (externalGuestArenaIter.Next())
-    {
+    while (externalGuestArenaIter.Next()) {
         scanRootBytes += ScanArena(externalGuestArenaIter.Data(), false);
     }
     RECYCLER_PROFILE_EXEC_END(this, Js::FindRootArenaPhase);
@@ -1453,33 +1180,24 @@ Recycler::FindRoots()
     return scanRootBytes;
 }
 
-void
-Recycler::ScanImplicitRoots()
-{
-    if (this->enableScanImplicitRoots)
-    {
+void Recycler::ScanImplicitRoots() {
+    if (this->enableScanImplicitRoots) {
         RECYCLER_PROFILE_EXEC_BEGIN(this, Js::FindImplicitRootPhase);
-        if (!this->hasScannedInitialImplicitRoots)
-        {
+        if (!this->hasScannedInitialImplicitRoots) {
             this->ScanInitialImplicitRoots();
             this->hasScannedInitialImplicitRoots = true;
-        }
-        else
-        {
+        } else {
             this->ScanNewImplicitRoots();
         }
         RECYCLER_PROFILE_EXEC_END(this, Js::FindImplicitRootPhase);
     }
 }
 
-size_t
-Recycler::TryMarkArenaMemoryBlockList(ArenaMemoryBlock * memoryBlocks)
-{
+size_t Recycler::TryMarkArenaMemoryBlockList(ArenaMemoryBlock *memoryBlocks) {
     size_t scanRootBytes = 0;
     ArenaMemoryBlock *blockp = memoryBlocks;
-    while (blockp != NULL)
-    {
-        void** base=reinterpret_cast<void**>(blockp->GetBytes());
+    while (blockp != NULL) {
+        void **base = reinterpret_cast<void **>(blockp->GetBytes());
         size_t byteCount = blockp->nbytes;
         scanRootBytes += byteCount;
         this->ScanMemory<false>(base, byteCount);
@@ -1489,27 +1207,24 @@ Recycler::TryMarkArenaMemoryBlockList(ArenaMemoryBlock * memoryBlocks)
 }
 
 #if FALSE
-size_t
-Recycler::TryMarkBigBlockListWithWriteWatch(BigBlock * memoryBlocks)
-{
+size_t Recycler::TryMarkBigBlockListWithWriteWatch(BigBlock *memoryBlocks) {
     uint32_t pageSize = AutoSystemInfo::PageSize;
     size_t scanRootBytes = 0;
     BigBlock *blockp = memoryBlocks;
 
     // Reset the write watch bit if we are scanning this in the background thread
-    uint32_t const writeWatchFlags = this->IsConcurrentFindRootState()? WRITE_WATCH_FLAG_RESET : 0;
-    while (blockp != NULL)
-    {
-        char * currentAddress = (char *)blockp->GetBytes();
-        char * endAddress = currentAddress + blockp->currentByte;
-        char * currentPageStart = (char *)blockp->allocation;
-        while (currentAddress < endAddress)
-        {
-            void * written;
+    uint32_t const writeWatchFlags = this->IsConcurrentFindRootState() ? WRITE_WATCH_FLAG_RESET : 0;
+    while (blockp != NULL) {
+        char *currentAddress = (char *)blockp->GetBytes();
+        char *endAddress = currentAddress + blockp->currentByte;
+        char *currentPageStart = (char *)blockp->allocation;
+        while (currentAddress < endAddress) {
+            void *written;
             size_t count = 1;
-            if (::GetWriteWatch(writeWatchFlags, currentPageStart, AutoSystemInfo::PageSize, &written, &count, &pageSize) != 0 || count == 1)
-            {
-                char * currentEnd = std::min(currentPageStart + pageSize, endAddress);
+            if (::GetWriteWatch(writeWatchFlags, currentPageStart, AutoSystemInfo::PageSize, &written, &count,
+                                &pageSize) != 0 ||
+                count == 1) {
+                char *currentEnd = std::min(currentPageStart + pageSize, endAddress);
                 size_t byteCount = (size_t)(currentEnd - currentAddress);
                 scanRootBytes += byteCount;
                 this->ScanMemory<false>((void **)currentAddress, byteCount);
@@ -1524,44 +1239,30 @@ Recycler::TryMarkBigBlockListWithWriteWatch(BigBlock * memoryBlocks)
 }
 #endif
 
-size_t
-Recycler::TryMarkBigBlockList(BigBlock * memoryBlocks)
-{
+size_t Recycler::TryMarkBigBlockList(BigBlock *memoryBlocks) {
     size_t scanRootBytes = 0;
     BigBlock *blockp = memoryBlocks;
-    while (blockp != NULL)
-    {
-        void** base = reinterpret_cast<void**>(blockp->GetBytes());
+    while (blockp != NULL) {
+        void **base = reinterpret_cast<void **>(blockp->GetBytes());
         size_t byteCount = blockp->currentByte;
-        scanRootBytes +=  byteCount;
+        scanRootBytes += byteCount;
         this->ScanMemory<false>(base, byteCount);
         blockp = blockp->nextBigBlock;
     }
     return scanRootBytes;
 }
 
-void
-Recycler::ScanInitialImplicitRoots()
-{
-    autoHeap.ScanInitialImplicitRoots();
-}
+void Recycler::ScanInitialImplicitRoots() { autoHeap.ScanInitialImplicitRoots(); }
 
-void
-Recycler::ScanNewImplicitRoots()
-{
-    autoHeap.ScanNewImplicitRoots();
-}
+void Recycler::ScanNewImplicitRoots() { autoHeap.ScanNewImplicitRoots(); }
 
 /*------------------------------------------------------------------------------------------------
  * Mark
  *------------------------------------------------------------------------------------------------*/
-void
-Recycler::ResetMarks(ResetMarkFlags flags)
-{
+void Recycler::ResetMarks(ResetMarkFlags flags) {
     Assert(!this->CollectionInProgress());
     this->SetCollectionState(CollectionStateResetMarks);
 
-    ;
     RECYCLER_PROFILE_EXEC_BEGIN(this, Js::ResetMarksPhase);
 
     Assert(IsMarkStackEmpty());
@@ -1576,42 +1277,32 @@ Recycler::ResetMarks(ResetMarkFlags flags)
 }
 
 #if DBG
-void
-Recycler::CheckAllocExternalMark() const
-{
+void Recycler::CheckAllocExternalMark() const {
     Assert(!disableThreadAccessCheck);
     Assert(GetCurrentThreadContextId() == mainThreadId);
-    Assert(this->IsMarkState()  && collectionState != CollectionStateConcurrentMark);
+    Assert(this->IsMarkState() && collectionState != CollectionStateConcurrentMark);
 }
 #endif
 
-void
-Recycler::TryExternalMarkNonInterior(void* candidate)
-{
+void Recycler::TryExternalMarkNonInterior(void *candidate) {
     Assert(!this->IsConcurrentExecutingState());
     this->TryMarkNonInterior(candidate);
 }
 
-void
-Recycler::TryMarkNonInterior(void* candidate, void* parentReference)
-{
+void Recycler::TryMarkNonInterior(void *candidate, void *parentReference) {
     Assert(!isHeapEnumInProgress);
     Assert(this->collectionState != CollectionStateParallelMark);
     markContext.Mark</*parallel */ false, /* interior */ false, /* doSpecialMark */ false>(candidate, parentReference);
 }
 
-void
-Recycler::TryMarkInterior(void* candidate, void* parentReference)
-{
+void Recycler::TryMarkInterior(void *candidate, void *parentReference) {
     Assert(!isHeapEnumInProgress);
     Assert(this->collectionState != CollectionStateParallelMark);
     markContext.Mark</*parallel */ false, /* interior */ true, /* doSpecialMark */ false>(candidate, parentReference);
 }
 
 template <bool parallel, bool interior>
-void
-Recycler::ProcessMarkContext(MarkContext * markContext)
-{
+void Recycler::ProcessMarkContext(MarkContext *markContext) {
     // Copying the markContext onto the stack messes up tracked object handling, because
     // the tracked object will call TryMark[Non]Interior to report its references.
     // These functions implicitly use the main markContext on the Recycler, but this will
@@ -1621,12 +1312,12 @@ Recycler::ProcessMarkContext(MarkContext * markContext)
     // In this case we shouldn't be parallel anyway, so we don't need to worry about cache behavior.
     // We should revisit how we manage markContexts in general in the future, and clean this up
     // by passing the MarkContext through to the tracked object's Mark method.
-    if (this->inPartialCollectMode || DoQueueTrackedObject())
-    {
+    if (this->inPartialCollectMode || DoQueueTrackedObject()) {
         // The markContext as passed is one of the markContexts that lives on the Recycler.
         // Copy it locally for processing.
         // This serves two purposes:
-        // (1) Allow for better codegen because the markContext is local and we don't need to track the this pointer separately
+        // (1) Allow for better codegen because the markContext is local and we don't need to track the this pointer
+        // separately
         //      (because all the key processing is inlined into this function).
         // (2) Ensure we don't have weird cache behavior because we're accidentally writing to the same cache line from
         //      multiple threads during parallel marking.
@@ -1641,26 +1332,19 @@ Recycler::ProcessMarkContext(MarkContext * markContext)
 
         // Clear the local mark context.
         localMarkContext.Clear();
-    }
-    else
-    {
+    } else {
         Assert(!parallel);
         markContext->ProcessMark<parallel, interior>();
     }
 }
 
-void
-Recycler::ProcessMark(bool background)
-{
+void Recycler::ProcessMark(bool background) {
 
     RECYCLER_PROFILE_EXEC_THREAD_BEGIN(background, this, Js::MarkPhase);
 
-    if (this->enableScanInteriorPointers)
-    {
+    if (this->enableScanInteriorPointers) {
         this->ProcessMarkContext</* parallel */ false, /* interior */ true>(&markContext);
-    }
-    else
-    {
+    } else {
         this->ProcessMarkContext</* parallel */ false, /* interior */ false>(&markContext);
     }
 
@@ -1669,36 +1353,26 @@ Recycler::ProcessMark(bool background)
     DebugOnly(this->markContext.VerifyPostMarkState());
 }
 
-
-void
-Recycler::ProcessParallelMark(bool background, MarkContext * markContext)
-{
+void Recycler::ProcessParallelMark(bool background, MarkContext *markContext) {
     RECYCLER_PROFILE_EXEC_THREAD_BEGIN(background, this, Js::MarkPhase);
 
-    if (this->enableScanInteriorPointers)
-    {
+    if (this->enableScanInteriorPointers) {
         this->ProcessMarkContext</* parallel */ true, /* interior */ true>(markContext);
-    }
-    else
-    {
+    } else {
         this->ProcessMarkContext</* parallel */ true, /* interior */ false>(markContext);
     }
 
     RECYCLER_PROFILE_EXEC_THREAD_END(background, this, Js::MarkPhase);
 }
 
-void
-Recycler::Mark()
-{
+void Recycler::Mark() {
     // Marking in thread, we can just pre-mark them
     ResetMarks(this->enableScanImplicitRoots ? ResetMarkFlags_InThreadImplicitRoots : ResetMarkFlags_InThread);
     this->SetCollectionState(CollectionStateFindRoots);
     RootMark(CollectionStateMark);
 }
 
-void
-Recycler::StartQueueTrackedObject()
-{
+void Recycler::StartQueueTrackedObject() {
     Assert(!this->queueTrackedObject);
     Assert(!this->HasPendingTrackObjects());
     Assert(this->clientTrackedObjectList.Empty());
@@ -1706,21 +1380,16 @@ Recycler::StartQueueTrackedObject()
     this->queueTrackedObject = true;
 }
 
-bool
-Recycler::DoQueueTrackedObject() const
-{
+bool Recycler::DoQueueTrackedObject() const {
     Assert(this->queueTrackedObject || !this->IsConcurrentMarkState());
     Assert(this->queueTrackedObject || this->isProcessingTrackedObjects || !this->HasPendingTrackObjects());
-    Assert(this->queueTrackedObject || this->inPartialCollectMode || !(this->collectionState == CollectionStateParallelMark));
+    Assert(this->queueTrackedObject || this->inPartialCollectMode ||
+           !(this->collectionState == CollectionStateParallelMark));
     Assert(!this->queueTrackedObject || (this->clientTrackedObjectList.Empty() && !this->inPartialCollectMode));
     return this->queueTrackedObject;
 }
 
-
-
-void
-Recycler::ResetCollectionState()
-{
+void Recycler::ResetCollectionState() {
     Assert(IsMarkStackEmpty());
 
     this->SetCollectionState(CollectionStateNotCollecting);
@@ -1730,8 +1399,7 @@ Recycler::ResetCollectionState()
 
     CleanupPendingUnroot();
 
-    if (inPartialCollectMode)
-    {
+    if (inPartialCollectMode) {
         FinishPartialCollect();
     }
     Assert(!this->DoQueueTrackedObject());
@@ -1741,9 +1409,7 @@ Recycler::ResetCollectionState()
 #endif
 }
 
-void
-Recycler::ResetMarkCollectionState()
-{
+void Recycler::ResetMarkCollectionState() {
     // If we aborted after doing a background Rescan, there will be entries in the markContext.
     // Abort these entries and reset the markContext state.
     markContext.Abort();
@@ -1759,9 +1425,8 @@ Recycler::ResetMarkCollectionState()
 
     // If we're reseting the mark collection state, we need to unlock the block list
     DListBase<GuestArenaAllocator>::EditingIterator guestArenaIter(&guestArenaList);
-    while (guestArenaIter.Next())
-    {
-        GuestArenaAllocator& allocator = guestArenaIter.Data();
+    while (guestArenaIter.Next()) {
+        GuestArenaAllocator &allocator = guestArenaIter.Data();
         allocator.SetLockBlockList(false);
     }
 
@@ -1769,36 +1434,23 @@ Recycler::ResetMarkCollectionState()
     ResetCollectionState();
 }
 
-void
-Recycler::ResetHeuristicCounters()
-{
+void Recycler::ResetHeuristicCounters() {
     autoHeap.lastUncollectedAllocBytes = autoHeap.uncollectedAllocBytes;
     autoHeap.uncollectedAllocBytes = 0;
     autoHeap.uncollectedExternalBytes = 0;
     ResetPartialHeuristicCounters();
 }
 
-void Recycler::ResetPartialHeuristicCounters()
-{
-    autoHeap.uncollectedNewPageCount = 0;
-}
+void Recycler::ResetPartialHeuristicCounters() { autoHeap.uncollectedNewPageCount = 0; }
 
-void
-Recycler::ScheduleNextCollection()
-{
+void Recycler::ScheduleNextCollection() {
     this->tickCountNextCollection = ::GetTickCount() + RecyclerHeuristic::TickCountCollection;
     this->tickCountNextFinishCollection = ::GetTickCount() + RecyclerHeuristic::TickCountFinishCollection;
 }
 
-void
-Recycler::PrepareSweep()
-{
-    autoHeap.PrepareSweep();
-}
+void Recycler::PrepareSweep() { autoHeap.PrepareSweep(); }
 
-size_t
-Recycler::RescanMark(uint32_t waitTime)
-{
+size_t Recycler::RescanMark(uint32_t waitTime) {
     bool const onLowMemory = this->NeedOOMRescan();
 
     // REVIEW: Why are we asserting for DoQueueTrackedObject here?
@@ -1807,7 +1459,8 @@ Recycler::RescanMark(uint32_t waitTime)
     Assert(this->inPartialCollectMode || DoQueueTrackedObject());
 
     {
-        // We are about to do a rescan mark, which for consistency requires the runtime to stop any additional mutator threads
+        // We are about to do a rescan mark, which for consistency requires the runtime to stop any additional mutator
+        // threads
         AUTO_NO_EXCEPTION_REGION;
         collectionWrapper->PreRescanMarkCallback();
     }
@@ -1815,20 +1468,18 @@ Recycler::RescanMark(uint32_t waitTime)
     // Always called in-thread
     Assert(collectionState == CollectionStateRescanFindRoots);
     if (!onLowMemory && // Don't do background finish mark if we are low on memory
-        // Only do background finish mark if we have a time limit or it is forced
+                        // Only do background finish mark if we have a time limit or it is forced
         (CUSTOM_PHASE_FORCE1(GetRecyclerFlagsTable(), Js::BackgroundFinishMarkPhase) || waitTime != INFINITE) &&
         // Don't do background finish mark if we failed to finish mark too many times
-        (this->backgroundFinishMarkCount < RecyclerHeuristic::MaxBackgroundFinishMarkCount()))
-    {
+        (this->backgroundFinishMarkCount < RecyclerHeuristic::MaxBackgroundFinishMarkCount())) {
         this->PrepareBackgroundFindRoots();
-        if (StartConcurrent(CollectionStateConcurrentFinishMark))
-        {
+        if (StartConcurrent(CollectionStateConcurrentFinishMark)) {
             this->backgroundFinishMarkCount++;
             this->PrepareSweep();
             const BOOL waited = WaitForConcurrentThread(waitTime, RecyclerWaitReason::RescanMark);
-            if (!waited)
-            {
-                CUSTOM_PHASE_PRINT_TRACE1(GetRecyclerFlagsTable(), Js::BackgroundFinishMarkPhase, u"Finish mark timed out\n");
+            if (!waited) {
+                CUSTOM_PHASE_PRINT_TRACE1(GetRecyclerFlagsTable(), Js::BackgroundFinishMarkPhase,
+                                          u"Finish mark timed out\n");
 
                 {
                     // We timed out doing the finish mark, notify the runtime
@@ -1848,29 +1499,16 @@ Recycler::RescanMark(uint32_t waitTime)
     return FinishMarkRescan(false) * AutoSystemInfo::PageSize;
 }
 
-size_t
-Recycler::FinishMark(uint32_t waitTime)
-{
+size_t Recycler::FinishMark(uint32_t waitTime) {
     size_t scannedRootBytes = RescanMark(waitTime);
     Assert(waitTime != INFINITE || scannedRootBytes != Recycler::InvalidScanRootBytes);
-    if (scannedRootBytes != Recycler::InvalidScanRootBytes)
-    {
-#if DBG
-        ;
-#endif
-
-        if (this->inPartialCollectMode)
-        {
-            ;
+    if (scannedRootBytes != Recycler::InvalidScanRootBytes) {
+        if (this->inPartialCollectMode) {
             ProcessClientTrackedObjects();
-        }
-        else
-            if (DoQueueTrackedObject())
-            {
-                ;
+        } else if (DoQueueTrackedObject()) {
 
-                ProcessTrackedObjects();
-            }
+            ProcessTrackedObjects();
+        }
 
         // Continue to mark from root one more time
         scannedRootBytes += RootMark(CollectionStateRescanMark);
@@ -1878,22 +1516,19 @@ Recycler::FinishMark(uint32_t waitTime)
     return scannedRootBytes;
 }
 
-void
-Recycler::DoParallelMark()
-{
+void Recycler::DoParallelMark() {
     Assert(this->enableParallelMark);
     Assert(this->maxParallelism > 1 && this->maxParallelism <= 4);
 
     // Split the mark stack into [this->maxParallelism] equal pieces.
     // The actual # of splits is returned, in case the stack was too small to split that many ways.
-    MarkContext * splitContexts[3] = { &parallelMarkContext1, &parallelMarkContext2, &parallelMarkContext3 };
+    MarkContext *splitContexts[3] = {&parallelMarkContext1, &parallelMarkContext2, &parallelMarkContext3};
     uint actualSplitCount = markContext.Split(this->maxParallelism - 1, splitContexts);
 
     Assert(actualSplitCount <= 3);
 
     // If we failed to split at all, just mark in thread with no parallelism.
-    if (actualSplitCount == 0)
-    {
+    if (actualSplitCount == 0) {
         this->ProcessMark(false);
 
         return;
@@ -1901,8 +1536,7 @@ Recycler::DoParallelMark()
 
     // We need to queue tracked objects while we mark in parallel.
     // (Unless it's a partial collect, in which case we don't process tracked objects at all)
-    if (!this->inPartialCollectMode)
-    {
+    if (!this->inPartialCollectMode) {
         StartQueueTrackedObject();
     }
 
@@ -1913,11 +1547,9 @@ Recycler::DoParallelMark()
     // If the threads haven't been created yet, this will create them (or fail).
     bool parallelSuccess1 = false;
     bool parallelSuccess2 = false;
-    if (concurrentSuccess && actualSplitCount >= 2)
-    {
+    if (concurrentSuccess && actualSplitCount >= 2) {
         parallelSuccess1 = parallelThread1.StartConcurrent();
-        if (parallelSuccess1 && actualSplitCount == 3)
-        {
+        if (parallelSuccess1 && actualSplitCount == 3) {
             parallelSuccess2 = parallelThread2.StartConcurrent();
         }
     }
@@ -1927,34 +1559,23 @@ Recycler::DoParallelMark()
 
     // If we successfully launched parallel work, wait for it to complete.
     // If we failed, then process the work in-thread now.
-    if (concurrentSuccess)
-    {
+    if (concurrentSuccess) {
         WaitForConcurrentThread(INFINITE, RecyclerWaitReason::DoParallelMark);
-    }
-    else
-    {
+    } else {
         this->ProcessParallelMark(false, &markContext);
     }
 
-    if (actualSplitCount >= 2)
-    {
-        if (parallelSuccess1)
-        {
+    if (actualSplitCount >= 2) {
+        if (parallelSuccess1) {
             parallelThread1.WaitForConcurrent();
-        }
-        else
-        {
+        } else {
             this->ProcessParallelMark(false, &parallelMarkContext2);
         }
 
-        if (actualSplitCount == 3)
-        {
-            if (parallelSuccess2)
-            {
+        if (actualSplitCount == 3) {
+            if (parallelSuccess2) {
                 parallelThread2.WaitForConcurrent();
-            }
-            else
-            {
+            } else {
                 this->ProcessParallelMark(false, &parallelMarkContext3);
             }
         }
@@ -1964,31 +1585,23 @@ Recycler::DoParallelMark()
 
     // Process tracked objects, if any, then do one final mark phase in case they marked any new objects.
     // (Unless it's a partial collect, in which case we don't process tracked objects at all)
-    if (!this->inPartialCollectMode)
-    {
+    if (!this->inPartialCollectMode) {
         this->ProcessTrackedObjects();
         this->ProcessMark(false);
-    }
-    else
-    {
+    } else {
         Assert(!this->HasPendingTrackObjects());
     }
 }
 
-
-void
-Recycler::DoBackgroundParallelMark()
-{
+void Recycler::DoBackgroundParallelMark() {
     // Split the mark stack into [this->maxParallelism - 1] equal pieces (thus, "- 2" below).
     // The actual # of splits is returned, in case the stack was too small to split that many ways.
     // The parallel threads are hardwired to use parallelMarkContext2/3, so we split using those.
     uint actualSplitCount = 0;
-    MarkContext * splitContexts[2] = { &parallelMarkContext2, &parallelMarkContext3 };
-    if (this->enableParallelMark)
-    {
+    MarkContext *splitContexts[2] = {&parallelMarkContext2, &parallelMarkContext3};
+    if (this->enableParallelMark) {
         Assert(this->maxParallelism > 1 && this->maxParallelism <= 4);
-        if (this->maxParallelism > 2)
-        {
+        if (this->maxParallelism > 2) {
             actualSplitCount = markContext.Split(this->maxParallelism - 2, splitContexts);
         }
     }
@@ -1996,8 +1609,7 @@ Recycler::DoBackgroundParallelMark()
     Assert(actualSplitCount <= 2);
 
     // If we failed to split at all, just mark in thread with no parallelism.
-    if (actualSplitCount == 0)
-    {
+    if (actualSplitCount == 0) {
         this->ProcessMark(true);
         return;
     }
@@ -2012,8 +1624,7 @@ Recycler::DoBackgroundParallelMark()
     bool parallelSuccess1 = false;
     bool parallelSuccess2 = false;
     parallelSuccess1 = parallelThread1.StartConcurrent();
-    if (parallelSuccess1 && actualSplitCount == 2)
-    {
+    if (parallelSuccess1 && actualSplitCount == 2) {
         parallelSuccess2 = parallelThread2.StartConcurrent();
     }
 
@@ -2022,23 +1633,16 @@ Recycler::DoBackgroundParallelMark()
 
     // If we successfully launched parallel work, wait for it to complete.
     // If we failed, then process the work in-thread now.
-    if (parallelSuccess1)
-    {
+    if (parallelSuccess1) {
         parallelThread1.WaitForConcurrent();
-    }
-    else
-    {
+    } else {
         this->ProcessParallelMark(true, &parallelMarkContext2);
     }
 
-    if (actualSplitCount == 2)
-    {
-        if (parallelSuccess2)
-        {
+    if (actualSplitCount == 2) {
+        if (parallelSuccess2) {
             parallelThread2.WaitForConcurrent();
-        }
-        else
-        {
+        } else {
             this->ProcessParallelMark(true, &parallelMarkContext3);
         }
     }
@@ -2046,18 +1650,17 @@ Recycler::DoBackgroundParallelMark()
     this->SetCollectionState(CollectionStateConcurrentMark);
 }
 
-size_t
-Recycler::RootMark(CollectionState markState)
-{
+size_t Recycler::RootMark(CollectionState markState) {
     size_t scannedRootBytes = 0;
     Assert(!this->NeedOOMRescan() || markState == CollectionStateRescanMark);
-    ;
 
-    Assert(collectionState == (markState == CollectionStateMark? CollectionStateFindRoots : CollectionStateRescanFindRoots));
+    Assert(collectionState ==
+           (markState == CollectionStateMark ? CollectionStateFindRoots : CollectionStateRescanFindRoots));
 
     BOOL stacksScannedByRuntime = FALSE;
     {
-        // We are about to scan roots in thread, notify the runtime first so it can stop threads if necessary and also provide additional roots
+        // We are about to scan roots in thread, notify the runtime first so it can stop threads if necessary and also
+        // provide additional roots
         AUTO_NO_EXCEPTION_REGION;
         RecyclerScanMemoryCallback scanMemory(this);
         scannedRootBytes += collectionWrapper->RootMarkCallback(scanMemory, &stacksScannedByRuntime);
@@ -2065,25 +1668,20 @@ Recycler::RootMark(CollectionState markState)
 
     scannedRootBytes += FindRoots();
 
-    if (!stacksScannedByRuntime)
-    {
+    if (!stacksScannedByRuntime) {
         // The runtime did not scan the stack(s) for us, so we use the normal Recycler code.
         scannedRootBytes += ScanStack();
     }
 
     this->SetCollectionState(markState);
 
-    if (this->enableParallelMark)
-    {
+    if (this->enableParallelMark) {
         this->DoParallelMark();
-    }
-    else
-    {
+    } else {
         this->ProcessMark(false);
     }
 
-    if (this->EndMark())
-    {
+    if (this->EndMark()) {
         // REVIEW: This heuristic doesn't apply when partial is off so there's no need
         // to modify scannedRootBytes here, correct?
         // return large root scanned byte to not get into partial mode if we are low on memory
@@ -2093,21 +1691,16 @@ Recycler::RootMark(CollectionState markState)
     return scannedRootBytes;
 }
 
-bool
-Recycler::EndMarkCheckOOMRescan()
-{
+bool Recycler::EndMarkCheckOOMRescan() {
     bool oomRescan = false;
-    if (this->NeedOOMRescan())
-    {
+    if (this->NeedOOMRescan()) {
 #ifdef RECYCLER_DUMP_OBJECT_GRAPH
-        if (this->objectGraphDumper)
-        {
+        if (this->objectGraphDumper) {
             // Do not complete the mark if we are just dumping the object graph
             // Just report out of memory
             this->objectGraphDumper->isOutOfMemory = true;
             this->ClearNeedOOMRescan();
-        }
-        else
+        } else
 #endif
         {
             EndMarkOnLowMemory();
@@ -2122,14 +1715,11 @@ Recycler::EndMarkCheckOOMRescan()
     return oomRescan;
 }
 
-void
-Recycler::FinishWrapperObjectTracing()
-{
-    //TODO:akatti:Add ETW event for this.
-    // Tracing would have generated more work for mark and marking might generate more work for tracing.
-    // We continue until we find no more pending tracing work.
-    do
-    {
+void Recycler::FinishWrapperObjectTracing() {
+    // TODO:akatti:Add ETW event for this.
+    //  Tracing would have generated more work for mark and marking might generate more work for tracing.
+    //  We continue until we find no more pending tracing work.
+    do {
         this->collectionWrapper->EndMarkDomWrapperTracingCallback();
         this->ProcessMark(false);
     } while (!this->collectionWrapper->EndMarkDomWrapperTracingDoneCallback());
@@ -2139,17 +1729,14 @@ Recycler::FinishWrapperObjectTracing()
     this->ClearNeedExternalWrapperTracing();
 }
 
-bool
-Recycler::EndMark()
-{
+bool Recycler::EndMark() {
     Assert(!this->DoQueueTrackedObject());
     Assert(this->clientTrackedObjectList.Empty());
 
     {
         // We have finished marking
         AUTO_NO_EXCEPTION_REGION;
-        if (this->needExternalWrapperTracing)
-        {
+        if (this->needExternalWrapperTracing) {
             this->collectionWrapper->EndMarkDomWrapperTracingEnterFinalPauseCallback();
             this->FinishWrapperObjectTracing();
         }
@@ -2159,8 +1746,7 @@ Recycler::EndMark()
 
     bool oomRescan = EndMarkCheckOOMRescan();
 
-    if (ProcessObjectBeforeCollectCallbacks())
-    {
+    if (ProcessObjectBeforeCollectCallbacks()) {
         // callbacks may trigger additional marking, need to check OOMRescan again
         oomRescan |= EndMarkCheckOOMRescan();
     }
@@ -2181,29 +1767,24 @@ Recycler::EndMark()
     return oomRescan;
 }
 
-void
-Recycler::EndMarkOnLowMemory()
-{
+void Recycler::EndMarkOnLowMemory() {
     Assert(this->NeedOOMRescan());
     this->inEndMarkOnLowMemory = true;
 
     // Treat this as a concurrent mark reset so that we don't invalidate the allocators
-    ;
 
     // Try to release as much memory as possible
     autoHeap.DecommitNow();
 
     uint iterations = 0;
 
-    do
-    {
+    do {
         Assert(this->clientTrackedObjectList.Empty());
 
         // Always queue tracked objects during rescan, to avoid changes to mark state.
         // (Unless we're in a partial, in which case we ignore tracked objects)
         Assert(!this->DoQueueTrackedObject());
-        if (!this->inPartialCollectMode)
-        {
+        if (!this->inPartialCollectMode) {
             this->StartQueueTrackedObject();
         }
 
@@ -2216,8 +1797,7 @@ Recycler::EndMarkOnLowMemory()
         this->isProcessingRescan = true;
 #endif
 
-        if (!heapBlockMap.OOMRescan(this))
-        {
+        if (!heapBlockMap.OOMRescan(this)) {
             // Kill the process- we couldn't even rescan a single block
             // We are in pretty low memory state at this point
             // The fail-fast is present for two reasons:
@@ -2233,99 +1813,75 @@ Recycler::EndMarkOnLowMemory()
         this->ProcessMark(false);
 
         // Process any tracked objects we found
-        if (!this->inPartialCollectMode)
-        {
+        if (!this->inPartialCollectMode) {
             ProcessTrackedObjects();
         }
 
         // Drain the mark stack along with any required DOM wrapper tracing.
-        if (this->needExternalWrapperTracing)
-        {
+        if (this->needExternalWrapperTracing) {
             this->FinishWrapperObjectTracing();
-        }
-        else
-        {
+        } else {
             this->ProcessMark(false);
         }
 
         iterations++;
-    }
-    while (this->NeedOOMRescan());
+    } while (this->NeedOOMRescan());
 
     Assert(!markContext.GetPageAllocator()->DisableAllocationOutOfMemory());
     Assert(!parallelMarkContext1.GetPageAllocator()->DisableAllocationOutOfMemory());
     Assert(!parallelMarkContext2.GetPageAllocator()->DisableAllocationOutOfMemory());
     Assert(!parallelMarkContext3.GetPageAllocator()->DisableAllocationOutOfMemory());
-    CUSTOM_PHASE_PRINT_TRACE1(GetRecyclerFlagsTable(), Js::RecyclerPhase, u"EndMarkOnLowMemory iterations: %d\n", iterations);
+    CUSTOM_PHASE_PRINT_TRACE1(GetRecyclerFlagsTable(), Js::RecyclerPhase, u"EndMarkOnLowMemory iterations: %d\n",
+                              iterations);
 
     Assert(this->clientTrackedObjectList.Empty());
     Assert(!this->DoQueueTrackedObject());
     this->inEndMarkOnLowMemory = false;
-    if (this->inPartialCollectMode)
-    {
+    if (this->inPartialCollectMode) {
         this->FinishPartialCollect();
     }
 }
 
-
 #if DBG
-bool
-Recycler::IsMarkStackEmpty()
-{
-    return (markContext.IsEmpty() && parallelMarkContext1.IsEmpty() && parallelMarkContext2.IsEmpty() && parallelMarkContext3.IsEmpty());
+bool Recycler::IsMarkStackEmpty() {
+    return (markContext.IsEmpty() && parallelMarkContext1.IsEmpty() && parallelMarkContext2.IsEmpty() &&
+            parallelMarkContext3.IsEmpty());
 }
 #endif
 
-bool
-Recycler::QueueTrackedObject(FinalizableObject * trackableObject)
-{
+bool Recycler::QueueTrackedObject(FinalizableObject *trackableObject) {
     return markContext.AddTrackedObject(trackableObject);
 }
 
-bool
-Recycler::FindImplicitRootObject(void* candidate, RecyclerHeapObjectInfo& heapObject)
-{
-    HeapBlock* heapBlock = FindHeapBlock(candidate);
-    if (heapBlock == nullptr)
-    {
+bool Recycler::FindImplicitRootObject(void *candidate, RecyclerHeapObjectInfo &heapObject) {
+    HeapBlock *heapBlock = FindHeapBlock(candidate);
+    if (heapBlock == nullptr) {
         return false;
     }
 
-    if (heapBlock->GetHeapBlockType() < HeapBlock::HeapBlockType::SmallAllocBlockTypeCount)
-    {
-        return static_cast<SmallHeapBlock*>(heapBlock)->FindImplicitRootObject(candidate, this, heapObject);
-    }
-    else if (!heapBlock->IsLargeHeapBlock())
-    {
-        return static_cast<MediumHeapBlock*>(heapBlock)->FindImplicitRootObject(candidate, this, heapObject);
-    }
-    else
-    {
-        return static_cast<LargeHeapBlock*>(heapBlock)->FindImplicitRootObject(candidate, this, heapObject);
+    if (heapBlock->GetHeapBlockType() < HeapBlock::HeapBlockType::SmallAllocBlockTypeCount) {
+        return static_cast<SmallHeapBlock *>(heapBlock)->FindImplicitRootObject(candidate, this, heapObject);
+    } else if (!heapBlock->IsLargeHeapBlock()) {
+        return static_cast<MediumHeapBlock *>(heapBlock)->FindImplicitRootObject(candidate, this, heapObject);
+    } else {
+        return static_cast<LargeHeapBlock *>(heapBlock)->FindImplicitRootObject(candidate, this, heapObject);
     }
 }
 
-bool
-Recycler::FindHeapObject(void* candidate, FindHeapObjectFlags flags, RecyclerHeapObjectInfo& heapObject)
-{
-    HeapBlock* heapBlock = FindHeapBlock(candidate);
+bool Recycler::FindHeapObject(void *candidate, FindHeapObjectFlags flags, RecyclerHeapObjectInfo &heapObject) {
+    HeapBlock *heapBlock = FindHeapBlock(candidate);
     return heapBlock && heapBlock->FindHeapObject(candidate, this, flags, heapObject);
 }
 
-bool
-Recycler::FindHeapObjectWithClearedAllocators(void* candidate, RecyclerHeapObjectInfo& heapObject)
-{
+bool Recycler::FindHeapObjectWithClearedAllocators(void *candidate, RecyclerHeapObjectInfo &heapObject) {
     // Heap enum has some case where it allocates, so we can't assert
     Assert(autoHeap.AllocatorsAreEmpty() || this->isHeapEnumInProgress);
     return FindHeapObject(candidate, FindHeapObjectFlags_ClearedAllocators, heapObject);
 }
 
-void*
-Recycler::GetRealAddressFromInterior(void* candidate)
-{
-    HeapBlock * heapBlock = heapBlockMap.GetHeapBlock(candidate);
-    if (heapBlock == NULL)
-    {
+void *Recycler::GetRealAddressFromInterior(void *candidate) {
+    HeapBlock *heapBlock = heapBlockMap.GetHeapBlock(candidate);
+    if (heapBlock == NULL) {
         return NULL;
     }
     return heapBlock->GetRealAddressFromInterior(candidate);
@@ -2335,42 +1891,34 @@ Recycler::GetRealAddressFromInterior(void* candidate)
  * Sweep
  *------------------------------------------------------------------------------------------------*/
 
-bool
-Recycler::Sweep(size_t rescanRootBytes, bool concurrent, bool adjustPartialHeuristics)
-{
+bool Recycler::Sweep(size_t rescanRootBytes, bool concurrent, bool adjustPartialHeuristics) {
     Assert(!this->hasBackgroundFinishPartial);
 
-    if (!this->enableConcurrentSweep)
-    {
+    if (!this->enableConcurrentSweep) {
         concurrent = false;
     }
 
-    RECYCLER_PROFILE_EXEC_BEGIN(this, concurrent? Js::ConcurrentSweepPhase : Js::SweepPhase);
+    RECYCLER_PROFILE_EXEC_BEGIN(this, concurrent ? Js::ConcurrentSweepPhase : Js::SweepPhase);
 
     recyclerSweepManagerInstance.BeginSweep(this, rescanRootBytes, adjustPartialHeuristics);
 
     this->SweepHeap(concurrent, *recyclerSweepManager);
-    if (concurrent)
-    {
-    }
-    else
-    {
+    if (concurrent) {
+    } else {
         recyclerSweepManager->FinishSweep();
         recyclerSweepManager->EndSweep();
     }
 
-    RECYCLER_PROFILE_EXEC_END(this, concurrent? Js::ConcurrentSweepPhase : Js::SweepPhase);
+    RECYCLER_PROFILE_EXEC_END(this, concurrent ? Js::ConcurrentSweepPhase : Js::SweepPhase);
 
     this->SetCollectionState(CollectionStatePostSweepRedeferralCallback);
     // Note that PostSweepRedeferralCallback can't have exception escape.
     collectionWrapper->PostSweepRedeferralCallBack();
 
-    if (concurrent)
-    {
+    if (concurrent) {
         bool needForceForground = !StartConcurrent(CollectionStateConcurrentSweep);
 
-        if(needForceForground)
-        {
+        if (needForceForground) {
             // Failed to spawn the concurrent sweep.
             // Instead, force the concurrent sweep to happen right here in thread.
             this->SetCollectionState(CollectionStateConcurrentSweep);
@@ -2388,25 +1936,20 @@ Recycler::Sweep(size_t rescanRootBytes, bool concurrent, bool adjustPartialHeuri
 
 CollectedRecyclerWeakRefHeapBlock CollectedRecyclerWeakRefHeapBlock::Instance;
 
-void
-Recycler::SweepWeakReference()
-{
+void Recycler::SweepWeakReference() {
     RECYCLER_PROFILE_EXEC_BEGIN(this, Js::SweepWeakPhase);
 
     // REVIEW: Clean up the weak reference map concurrently?
     bool hasCleanup = false;
-    weakReferenceMap.Map([&hasCleanup](RecyclerWeakReferenceBase * weakRef) -> bool
-    {
-        if (!weakRef->weakRefHeapBlock->TestObjectMarkedBit(weakRef))
-        {
+    weakReferenceMap.Map([&hasCleanup](RecyclerWeakReferenceBase *weakRef) -> bool {
+        if (!weakRef->weakRefHeapBlock->TestObjectMarkedBit(weakRef)) {
             hasCleanup = true;
 
             // Remove
             return false;
         }
 
-        if (!weakRef->strongRefHeapBlock->TestObjectMarkedBit(weakRef->strongRef))
-        {
+        if (!weakRef->strongRefHeapBlock->TestObjectMarkedBit(weakRef->strongRef)) {
             hasCleanup = true;
             weakRef->strongRef = nullptr;
 
@@ -2421,51 +1964,41 @@ Recycler::SweepWeakReference()
     });
 
     auto edIt = this->weakReferenceRegionList.GetEditingIterator();
-    while (edIt.Next())
-    {
+    while (edIt.Next()) {
         RecyclerWeakReferenceRegion region = edIt.Data();
         // We want to see if user code has any reference to the region, if not, we can free the whole thing
-        if (!region.GetHeapBlock()->TestObjectMarkedBit(region.GetPtr()))
-        {
+        if (!region.GetHeapBlock()->TestObjectMarkedBit(region.GetPtr())) {
             edIt.RemoveCurrent();
             hasCleanup = true;
             continue;
         }
 
         // The region is referenced, clean up any stale weak references
-        RecyclerWeakReferenceRegionItem<void*>* refs = region.GetPtr();
-        for (size_t i = 0; i < region.GetCount(); ++i)
-        {
-            RecyclerWeakReferenceRegionItem<void*> &ref = refs[i];
-            if (ref.ptr == nullptr)
-            {
+        RecyclerWeakReferenceRegionItem<void *> *refs = region.GetPtr();
+        for (size_t i = 0; i < region.GetCount(); ++i) {
+            RecyclerWeakReferenceRegionItem<void *> &ref = refs[i];
+            if (ref.ptr == nullptr) {
                 continue;
             }
 
-            if ((reinterpret_cast<uintptr_t>(ref.heapBlock) & 0x1) == 0x1)
-            {
+            if ((reinterpret_cast<uintptr_t>(ref.heapBlock) & 0x1) == 0x1) {
                 // Background thread marked this ref. Unmark it, and keep it
-                ref.heapBlock = reinterpret_cast<HeapBlock*>(reinterpret_cast<uintptr_t>(ref.heapBlock) & ~0x1);
+                ref.heapBlock = reinterpret_cast<HeapBlock *>(reinterpret_cast<uintptr_t>(ref.heapBlock) & ~0x1);
                 continue;
             }
 
-            if (ref.heapBlock == nullptr)
-            {
-                HeapBlock* block = this->FindHeapBlock(ref.ptr);
-                if (block == nullptr)
-                {
+            if (ref.heapBlock == nullptr) {
+                HeapBlock *block = this->FindHeapBlock(ref.ptr);
+                if (block == nullptr) {
                     // This is not a real reference
                     AssertMsg(false, "WeakReferenceRegionItems should only contain recycler references");
                     continue;
-                }
-                else
-                {
+                } else {
                     ref.heapBlock = block;
                 }
             }
 
-            if (!ref.heapBlock->TestObjectMarkedBit(ref))
-            {
+            if (!ref.heapBlock->TestObjectMarkedBit(ref)) {
                 ref.ptr = nullptr;
                 ref.heapBlock = nullptr;
                 hasCleanup = true;
@@ -2478,21 +2011,16 @@ Recycler::SweepWeakReference()
     RECYCLER_PROFILE_EXEC_END(this, Js::SweepWeakPhase);
 }
 
-void
-Recycler::SweepHeap(bool concurrent, RecyclerSweepManager& recyclerSweepManager)
-{
+void Recycler::SweepHeap(bool concurrent, RecyclerSweepManager &recyclerSweepManager) {
     Assert(!this->hasPendingDeleteGuestArena);
     Assert(!this->isHeapEnumInProgress);
 
     Assert(!this->DoQueueTrackedObject());
-    if (concurrent)
-    {
+    if (concurrent) {
         SetCollectionState(CollectionStateSetupConcurrentSweep);
 
         autoHeap.StartQueueZeroPage();
-    }
-    else
-    {
+    } else {
         Assert(!concurrent);
         SetCollectionState(CollectionStateSweep);
     }
@@ -2501,19 +2029,14 @@ Recycler::SweepHeap(bool concurrent, RecyclerSweepManager& recyclerSweepManager)
 
     autoHeap.FinalizeAndSweep(recyclerSweepManager, concurrent);
 
-    if (concurrent)
-    {
+    if (concurrent) {
         autoHeap.StopQueueZeroPage();
-    }
-    else
-    {
+    } else {
         Assert(!autoHeap.HasZeroQueuedPages());
     }
 }
 
-void
-Recycler::BackgroundFinishPartialCollect(RecyclerSweepManager * recyclerSweepManager)
-{
+void Recycler::BackgroundFinishPartialCollect(RecyclerSweepManager *recyclerSweepManager) {
     Assert(this->inPartialCollectMode);
     Assert(recyclerSweepManager != nullptr && recyclerSweepManager->IsBackground());
     this->hasBackgroundFinishPartial = true;
@@ -2521,17 +2044,14 @@ Recycler::BackgroundFinishPartialCollect(RecyclerSweepManager * recyclerSweepMan
     this->inPartialCollectMode = false;
 }
 
-void
-Recycler::DisposeObjects()
-{
+void Recycler::DisposeObjects() {
     Assert(this->allowDispose && this->hasDisposableObject && !this->inDispose);
     Assert(!isHeapEnumInProgress);
     ASYNC_HOST_OPERATION_START(collectionWrapper);
 
     this->inDispose = true;
 
-    if (GetRecyclerFlagsTable().Trace.IsEnabled(Js::RecyclerPhase))
-    {
+    if (GetRecyclerFlagsTable().Trace.IsEnabled(Js::RecyclerPhase)) {
         Output::Print(u"Disposing objects\n");
     }
 
@@ -2553,14 +2073,13 @@ Recycler::DisposeObjects()
     ASYNC_HOST_OPERATION_END(collectionWrapper);
 }
 
-bool
-Recycler::FinishDisposeObjects()
-{
-    CUSTOM_PHASE_PRINT_TRACE1(GetRecyclerFlagsTable(), Js::DisposePhase, u"[Dispose] AllowDispose in FinishDisposeObject: %d\n", this->allowDispose);
+bool Recycler::FinishDisposeObjects() {
+    CUSTOM_PHASE_PRINT_TRACE1(GetRecyclerFlagsTable(), Js::DisposePhase,
+                              u"[Dispose] AllowDispose in FinishDisposeObject: %d\n", this->allowDispose);
 
-    if (this->hasDisposableObject && this->allowDispose)
-    {
-        CUSTOM_PHASE_PRINT_TRACE1(GetRecyclerFlagsTable(), Js::DisposePhase, u"[Dispose] FinishDisposeObject, calling Dispose: %d\n", this->allowDispose);
+    if (this->hasDisposableObject && this->allowDispose) {
+        CUSTOM_PHASE_PRINT_TRACE1(GetRecyclerFlagsTable(), Js::DisposePhase,
+                                  u"[Dispose] FinishDisposeObject, calling Dispose: %d\n", this->allowDispose);
 #ifdef RECYCLER_TRACE
         CollectionParam savedCollectionParam = collectionParam;
 #endif
@@ -2573,12 +2092,10 @@ Recycler::FinishDisposeObjects()
         return true;
     }
 
-
 #ifdef RECYCLER_TRACE
-    if (!this->inDispose && this->hasDisposableObject
-        && GetRecyclerFlagsTable().Trace.IsEnabled(Js::RecyclerPhase))
-    {
-        Output::Print(u"%04X> RC(%p): %s %d\n", this->mainThreadId, this, u"Dispose object delayed", static_cast<CollectionState>(this->collectionState));
+    if (!this->inDispose && this->hasDisposableObject && GetRecyclerFlagsTable().Trace.IsEnabled(Js::RecyclerPhase)) {
+        Output::Print(u"%04X> RC(%p): %s %d\n", this->mainThreadId, this, u"Dispose object delayed",
+                      static_cast<CollectionState>(this->collectionState));
     }
 #endif
     return false;
@@ -2588,11 +2105,8 @@ template bool Recycler::FinishDisposeObjectsNow<FinishDispose>();
 template bool Recycler::FinishDisposeObjectsNow<FinishDisposeTimed>();
 
 template <CollectionFlags flags>
-bool
-Recycler::FinishDisposeObjectsNow()
-{
-    if (inDisposeWrapper)
-    {
+bool Recycler::FinishDisposeObjectsNow() {
+    if (inDisposeWrapper) {
         return false;
     }
 
@@ -2600,22 +2114,15 @@ Recycler::FinishDisposeObjectsNow()
 }
 
 template <CollectionFlags flags>
-inline
-bool
-Recycler::FinishDisposeObjectsWrapped()
-{
+inline bool Recycler::FinishDisposeObjectsWrapped() {
     const BOOL allowDisposeFlag = flags & CollectOverride_AllowDispose;
 
-    if (allowDisposeFlag)
-    {
+    if (allowDisposeFlag) {
         // Disposing objects can have reentrancy, make sure there is no reentrancy lock when calling Dispose
         DebugOnly(collectionWrapper->CheckJsReentrancyOnDispose());
-        if (this->NeedDispose())
-        {
-            if ((flags & CollectHeuristic_TimeIfScriptActive) == CollectHeuristic_TimeIfScriptActive)
-            {
-                if (!this->NeedDisposeTimed())
-                {
+        if (this->NeedDispose()) {
+            if ((flags & CollectHeuristic_TimeIfScriptActive) == CollectHeuristic_TimeIfScriptActive) {
+                if (!this->NeedDisposeTimed()) {
                     return false;
                 }
             }
@@ -2624,8 +2131,7 @@ Recycler::FinishDisposeObjectsWrapped()
             this->inDisposeWrapper = true;
 
 #ifdef RECYCLER_TRACE
-            if (GetRecyclerFlagsTable().Trace.IsEnabled(Js::RecyclerPhase))
-            {
+            if (GetRecyclerFlagsTable().Trace.IsEnabled(Js::RecyclerPhase)) {
                 Output::Print(u"%04X> RC(%p): %s\n", this->mainThreadId, this, u"Process delayed dispose object");
             }
 #endif
@@ -2635,11 +2141,11 @@ Recycler::FinishDisposeObjectsWrapped()
             // Dispose may get into message loop and cause a reentrant GC. If those don't allow reentrant
             // it will get added to a pending collect request.
 
-            // FinishDisposedObjectsWrapped/DisposeObjectsWrapped is called at a place that might not be during a collection
-            // and won't check NeedExhaustiveRepeatCollect(), need to check it here to honor those requests
+            // FinishDisposedObjectsWrapped/DisposeObjectsWrapped is called at a place that might not be during a
+            // collection and won't check NeedExhaustiveRepeatCollect(), need to check it here to honor those requests
 
-            if (!this->CollectionInProgress() && NeedExhaustiveRepeatCollect() && ((flags & CollectOverride_NoExhaustiveCollect) != CollectOverride_NoExhaustiveCollect))
-            {
+            if (!this->CollectionInProgress() && NeedExhaustiveRepeatCollect() &&
+                ((flags & CollectOverride_NoExhaustiveCollect) != CollectOverride_NoExhaustiveCollect)) {
 #ifdef RECYCLER_TRACE
                 CaptureCollectionParam(static_cast<CollectionFlags>(flags & ~CollectMode_Partial), true);
 #endif
@@ -2656,9 +2162,7 @@ Recycler::FinishDisposeObjectsWrapped()
 /*------------------------------------------------------------------------------------------------
  * Collect
  *------------------------------------------------------------------------------------------------*/
-BOOL
-Recycler::CollectOnAllocatorThread()
-{
+BOOL Recycler::CollectOnAllocatorThread() {
     Assert(!inPartialCollectMode);
 #ifdef RECYCLER_TRACE
     PrintCollectTrace(Js::GarbageCollectPhase);
@@ -2667,11 +2171,11 @@ Recycler::CollectOnAllocatorThread()
     this->CollectionBegin<Js::GarbageCollectPhase>();
     this->Mark();
 
-    // Partial collect mode is not re-enabled after a non-partial in-thread GC because partial GC heuristics are not adjusted
-    // after a full in-thread GC. Enabling partial collect mode causes partial GC heuristics to be reset before the next full
-    // in-thread GC, thereby allowing partial GC to kick in more easily without being able to adjust heuristics after the full
-    // GCs. Until we have a way of adjusting partial GC heuristics after a full in-thread GC, once partial collect mode is
-    // turned off, it will remain off until a concurrent GC happens
+    // Partial collect mode is not re-enabled after a non-partial in-thread GC because partial GC heuristics are not
+    // adjusted after a full in-thread GC. Enabling partial collect mode causes partial GC heuristics to be reset before
+    // the next full in-thread GC, thereby allowing partial GC to kick in more easily without being able to adjust
+    // heuristics after the full GCs. Until we have a way of adjusting partial GC heuristics after a full in-thread GC,
+    // once partial collect mode is turned off, it will remain off until a concurrent GC happens
     this->Sweep();
 
     this->CollectionEnd<Js::GarbageCollectPhase>();
@@ -2706,28 +2210,23 @@ template BOOL Recycler::CollectNow<CollectNowDefaultLSCleanup>();
 template BOOL Recycler::CollectNow<CollectNowExhaustiveSkipStack>();
 
 template <CollectionFlags flags>
-BOOL
-Recycler::CollectNow()
-{
+BOOL Recycler::CollectNow() {
     // Force-in-thread cannot be concurrent or partial
-    static_assert((flags & CollectOverride_ForceInThread) == 0 || (flags & (CollectMode_Concurrent | CollectMode_Partial)) == 0);
+    static_assert((flags & CollectOverride_ForceInThread) == 0 ||
+                  (flags & (CollectMode_Concurrent | CollectMode_Partial)) == 0);
 
     // Collections not allowed when the recycler is currently executing the PostCollectionCallback
-    if (this->IsAllocatableCallbackState())
-    {
+    if (this->IsAllocatableCallbackState()) {
         return false;
     }
 
-    if ((disableCollection && (flags & CollectOverride_Explicit) == 0) || isShuttingDown)
-    {
-        Assert(collectionState == CollectionStateNotCollecting
-            || collectionState == CollectionStateExit
-            || this->isShuttingDown);
+    if ((disableCollection && (flags & CollectOverride_Explicit) == 0) || isShuttingDown) {
+        Assert(collectionState == CollectionStateNotCollecting || collectionState == CollectionStateExit ||
+               this->isShuttingDown);
         return false;
     }
 
-    if (flags & CollectOverride_ExhaustiveCandidate)
-    {
+    if (flags & CollectOverride_ExhaustiveCandidate) {
         return CollectWithExhaustiveCandidate<flags>();
     }
 
@@ -2735,17 +2234,13 @@ Recycler::CollectNow()
 }
 
 template <CollectionFlags flags>
-BOOL
-Recycler::GetPartialFlag()
-{
-#pragma prefast(suppress:6313, "flags is a template parameter and can be 0")
-    return(flags & CollectMode_Partial) && inPartialCollectMode;
+BOOL Recycler::GetPartialFlag() {
+#pragma prefast(suppress : 6313, "flags is a template parameter and can be 0")
+    return (flags & CollectMode_Partial) && inPartialCollectMode;
 }
 
 template <CollectionFlags flags>
-BOOL
-Recycler::CollectWithExhaustiveCandidate()
-{
+BOOL Recycler::CollectWithExhaustiveCandidate() {
     Assert(flags & CollectOverride_ExhaustiveCandidate);
 
     // Currently we don't have any exhaustive candidate that has heuristic.
@@ -2753,8 +2248,7 @@ Recycler::CollectWithExhaustiveCandidate()
 
     this->hasExhaustiveCandidate = true;
 
-    if (flags & CollectHeuristic_Never)
-    {
+    if (flags & CollectHeuristic_Never) {
         // This is just an exhaustive candidate notification. Don't trigger a GC.
         return false;
     }
@@ -2763,19 +2257,15 @@ Recycler::CollectWithExhaustiveCandidate()
     return CollectInternal<flags>();
 }
 
-
 template <CollectionFlags flags>
-BOOL
-Recycler::CollectInternal()
-{
+BOOL Recycler::CollectInternal() {
     // CollectHeuristic_Never flag should only be used with exhaustive candidate
     Assert((flags & CollectHeuristic_Never) == 0);
 
     // If we're in a re-entrant state, we want to allow GC to be triggered only
     // from allocation (or trigger points with AllowReentrant). This is to minimize
     // the number of reentrant GCs
-    if ((flags & CollectOverride_AllowReentrant) == 0 && this->inDispose)
-    {
+    if ((flags & CollectOverride_AllowReentrant) == 0 && this->inDispose) {
         return false;
     }
 
@@ -2789,13 +2279,11 @@ Recycler::CollectInternal()
     // If we priority boosted, we should try to finish it every chance we get
     // Otherwise, we should finishing it if we are not doing a concurrent GC,
     // or the flags tell us to always try to finish a concurrent GC (CollectOverride_FinishConcurrent)
-    if ((!concurrent || finishConcurrent || priorityBoost) && this->CollectionInProgress())
-    {
+    if ((!concurrent || finishConcurrent || priorityBoost) && this->CollectionInProgress()) {
         return TryFinishConcurrentCollect<flags>();
     }
 
-    if (flags & CollectHeuristic_Mask)
-    {
+    if (flags & CollectHeuristic_Mask) {
         // Check some heuristics first before starting a collection
         return CollectWithHeuristic<flags>();
     }
@@ -2805,9 +2293,7 @@ Recycler::CollectInternal()
 }
 
 template <CollectionFlags flags>
-BOOL
-Recycler::CollectWithHeuristic()
-{
+BOOL Recycler::CollectWithHeuristic() {
     // CollectHeuristic_Never flag should only be used with exhaustive candidate
     Assert((flags & CollectHeuristic_Never) == 0);
 
@@ -2815,53 +2301,48 @@ Recycler::CollectWithHeuristic()
     const BOOL allocSize = flags & CollectHeuristic_AllocSize;
     const BOOL timedIfScriptActive = flags & CollectHeuristic_TimeIfScriptActive;
     const BOOL timedIfInScript = flags & CollectHeuristic_TimeIfInScript;
-    const BOOL timed = (timedIfScriptActive && isScriptActive) || (timedIfInScript && isInScript) || (flags & CollectHeuristic_Time);
+    const BOOL timed =
+        (timedIfScriptActive && isScriptActive) || (timedIfInScript && isInScript) || (flags & CollectHeuristic_Time);
 
-    if ((flags & CollectOverride_CheckScriptContextClose) != 0)
-    {
+    if ((flags & CollectOverride_CheckScriptContextClose) != 0) {
         isScriptContextCloseGCPending = this->collectionWrapper->GetIsScriptContextCloseGCPending();
     }
 
     // If there is a script context close GC pending, we need to do a GC regardless
     // Otherwise, we should check the heuristics to see if a GC is necessary
-    if (!isScriptContextCloseGCPending)
-    {
-        if (GetPartialFlag<flags>())
-        {
+    if (!isScriptContextCloseGCPending) {
+        if (GetPartialFlag<flags>()) {
             Assert(enablePartialCollect);
             Assert(allocSize);
-            Assert(this->uncollectedNewPageCountPartialCollect >= RecyclerSweepManager::MinPartialUncollectedNewPageCount
-                && this->uncollectedNewPageCountPartialCollect <= RecyclerHeuristic::Instance.MaxPartialUncollectedNewPageCount);
+            Assert(this->uncollectedNewPageCountPartialCollect >=
+                       RecyclerSweepManager::MinPartialUncollectedNewPageCount &&
+                   this->uncollectedNewPageCountPartialCollect <=
+                       RecyclerHeuristic::Instance.MaxPartialUncollectedNewPageCount);
 
             // PARTIAL-GC-REVIEW: For now, we have only alloc size heuristic
             // Maybe improve this heuristic by looking at how many free pages are in the page allocator.
-            if (autoHeap.uncollectedNewPageCount > this->uncollectedNewPageCountPartialCollect)
-            {
+            if (autoHeap.uncollectedNewPageCount > this->uncollectedNewPageCountPartialCollect) {
                 return Collect<flags>();
             }
         }
 
         // allocation byte count heuristic, collect every 1 MB allocated
-        if (allocSize && (autoHeap.uncollectedAllocBytes < RecyclerHeuristic::UncollectedAllocBytesCollection()))
-        {
+        if (allocSize && (autoHeap.uncollectedAllocBytes < RecyclerHeuristic::UncollectedAllocBytesCollection())) {
             return FinishDisposeObjectsWrapped<flags>();
         }
 
         // time heuristic, allocate every 1000 clock tick, or 64 MB is allocated in a short time
-        if (timed && (autoHeap.uncollectedAllocBytes < RecyclerHeuristic::Instance.MaxUncollectedAllocBytes))
-        {
+        if (timed && (autoHeap.uncollectedAllocBytes < RecyclerHeuristic::Instance.MaxUncollectedAllocBytes)) {
             uint currentTickCount = GetTickCount();
 #ifdef RECYCLER_TRACE
             collectionParam.timeDiff = currentTickCount - tickCountNextCollection;
 #endif
-            if (static_cast<int>(tickCountNextCollection - currentTickCount) >= 0)
-            {
+            if (static_cast<int>(tickCountNextCollection - currentTickCount) >= 0) {
                 return FinishDisposeObjectsWrapped<flags>();
             }
         }
 #ifdef RECYCLER_TRACE
-        else
-        {
+        else {
             uint currentTickCount = GetTickCount();
             collectionParam.timeDiff = currentTickCount - tickCountNextCollection;
         }
@@ -2873,11 +2354,8 @@ Recycler::CollectWithHeuristic()
 }
 
 template <CollectionFlags flags>
-BOOL
-Recycler::Collect()
-{
-    if (this->CollectionInProgress())
-    {
+BOOL Recycler::Collect() {
+    if (this->CollectionInProgress()) {
         // If we are forced in thread, we can't be concurrent
         // If we are not concurrent we should have been handled before in CollectInternal and we shouldn't be here
         Assert((flags & CollectOverride_ForceInThread) == 0);
@@ -2894,8 +2372,7 @@ Recycler::Collect()
 
     const BOOL partial = GetPartialFlag<flags>();
     CollectionFlags finalFlags = flags;
-    if (!partial)
-    {
+    if (!partial) {
         finalFlags = static_cast<CollectionFlags>(flags & ~CollectMode_Partial);
     }
 
@@ -2911,56 +2388,46 @@ Recycler::Collect()
 }
 
 template <CollectionFlags flags>
-void Recycler::SetupPostCollectionFlags()
-{
+void Recycler::SetupPostCollectionFlags() {
     // If we are not in a collection (collection in progress or in dispose), inExhaustiveCollection should not be set
     // Otherwise, we have missed an exhaustive collection.
-    Assert(this->hasIncompleteDoCollect ||
-        this->CollectionInProgress() || this->inDispose || (!this->inExhaustiveCollection && !this->inDecommitNowCollection));
+    Assert(this->hasIncompleteDoCollect || this->CollectionInProgress() || this->inDispose ||
+           (!this->inExhaustiveCollection && !this->inDecommitNowCollection));
 
     // Record whether we want to start exhaustive detection or do decommit now after GC
     const BOOL exhaustive = flags & CollectMode_Exhaustive;
     const BOOL decommitNow = flags & CollectMode_DecommitNow;
     const BOOL cacheCleanup = flags & CollectMode_CacheCleanup;
 
-    if (decommitNow)
-    {
+    if (decommitNow) {
         this->inDecommitNowCollection = true;
     }
-    if (exhaustive)
-    {
+    if (exhaustive) {
         this->inExhaustiveCollection = true;
     }
-    if (cacheCleanup)
-    {
+    if (cacheCleanup) {
         this->inCacheCleanupCollection = true;
     }
 }
 
-BOOL
-Recycler::DoCollectWrapped(CollectionFlags flags)
-{
+BOOL Recycler::DoCollectWrapped(CollectionFlags flags) {
     this->skipStack = ((flags & CollectOverride_SkipStack) != 0);
     DebugOnly(this->isConcurrentGCOnIdle = (flags == CollectOnScriptIdle));
 
     this->allowDispose = (flags & CollectOverride_AllowDispose) == CollectOverride_AllowDispose;
     BOOL collected = collectionWrapper->ExecuteRecyclerCollectionFunction(this, &Recycler::DoCollect, flags);
 
-    Assert(IsConcurrentExecutingState() || IsConcurrentSweepState() || IsConcurrentFinishedState() || !CollectionInProgress());
+    Assert(IsConcurrentExecutingState() || IsConcurrentSweepState() || IsConcurrentFinishedState() ||
+           !CollectionInProgress());
 
     return collected;
 }
 
-
-bool
-Recycler::NeedExhaustiveRepeatCollect() const
-{
+bool Recycler::NeedExhaustiveRepeatCollect() const {
     return this->inExhaustiveCollection && this->hasExhaustiveCandidate;
 }
 
-BOOL
-Recycler::DoCollect(CollectionFlags flags)
-{
+BOOL Recycler::DoCollect(CollectionFlags flags) {
     // ExecuteRecyclerCollectionFunction may cause exception. In which case, we may trigger the assert
     // in SetupPostCollectionFlags because we didn't reset the inExhaustiveCollection variable if
     // an exception. We are not in DoCollect, there shouldn't be any more exception. Reset the flag
@@ -2975,8 +2442,7 @@ Recycler::DoCollect(CollectionFlags flags)
     BOOL partial = flags & CollectMode_Partial;
 
 #ifdef RECYCLER_DUMP_OBJECT_GRAPH
-    if (dumpObjectOnceOnCollect || GetRecyclerFlagsTable().DumpObjectGraphOnCollect)
-    {
+    if (dumpObjectOnceOnCollect || GetRecyclerFlagsTable().DumpObjectGraphOnCollect) {
         DumpObjectGraph();
         dumpObjectOnceOnCollect = false;
 
@@ -2994,27 +2460,23 @@ Recycler::DoCollect(CollectionFlags flags)
 
     bool collected = FinishDisposeObjects();
 
-    do
-    {
+    do {
         INC_TIMESTAMP_FIELD(exhaustiveRepeatedCount);
         RECORD_TIMESTAMP(currentCollectionStartTime);
 
         // DisposeObject may call script again and start another GC, so we may still be in concurrent GC state
 
-        if (this->CollectionInProgress())
-        {
+        if (this->CollectionInProgress()) {
             Assert(this->IsConcurrentState());
             Assert(collected);
 
-            if (forceInThread)
-            {
+            if (forceInThread) {
                 return this->FinishConcurrentCollect(flags);
             }
 
             return true;
         }
         Assert(this->backgroundFinishMarkCount == 0);
-
 
 #if DBG || defined RECYCLER_TRACE
         collectionCount++;
@@ -3023,7 +2485,7 @@ Recycler::DoCollect(CollectionFlags flags)
         collectionWrapper->PreCollectionCallBack(flags);
         this->SetCollectionState(CollectionStateNotCollecting);
 
-        hasExhaustiveCandidate = false;         // reset the candidate detection
+        hasExhaustiveCandidate = false; // reset the candidate detection
 
 #ifdef RECYCLER_STATS
         RecyclerCollectionStats oldCollectionStats = collectionStats;
@@ -3033,25 +2495,25 @@ Recycler::DoCollect(CollectionFlags flags)
         this->collectionStats.uncollectedNewPageCountPartialCollect = this->uncollectedNewPageCountPartialCollect;
 #endif
 
-        if (partial)
-        {
+        if (partial) {
             Assert(!forceInThread);
 #ifdef RECYCLER_STATS
             // We are only doing a partial GC, copy some old stats
             collectionStats.finalizeCount = oldCollectionStats.finalizeCount;
             memcpy(collectionStats.heapBlockCount, oldCollectionStats.smallNonLeafHeapBlockPartialUnusedCount,
-                sizeof(oldCollectionStats.smallNonLeafHeapBlockPartialUnusedCount));
+                   sizeof(oldCollectionStats.smallNonLeafHeapBlockPartialUnusedCount));
             memcpy(collectionStats.heapBlockFreeByteCount, oldCollectionStats.smallNonLeafHeapBlockPartialUnusedBytes,
-                sizeof(oldCollectionStats.smallNonLeafHeapBlockPartialUnusedBytes));
-            memcpy(collectionStats.smallNonLeafHeapBlockPartialUnusedCount, oldCollectionStats.smallNonLeafHeapBlockPartialUnusedCount,
-                sizeof(oldCollectionStats.smallNonLeafHeapBlockPartialUnusedCount));
-            memcpy(collectionStats.smallNonLeafHeapBlockPartialUnusedBytes, oldCollectionStats.smallNonLeafHeapBlockPartialUnusedBytes,
-                sizeof(oldCollectionStats.smallNonLeafHeapBlockPartialUnusedBytes));
+                   sizeof(oldCollectionStats.smallNonLeafHeapBlockPartialUnusedBytes));
+            memcpy(collectionStats.smallNonLeafHeapBlockPartialUnusedCount,
+                   oldCollectionStats.smallNonLeafHeapBlockPartialUnusedCount,
+                   sizeof(oldCollectionStats.smallNonLeafHeapBlockPartialUnusedCount));
+            memcpy(collectionStats.smallNonLeafHeapBlockPartialUnusedBytes,
+                   oldCollectionStats.smallNonLeafHeapBlockPartialUnusedBytes,
+                   sizeof(oldCollectionStats.smallNonLeafHeapBlockPartialUnusedBytes));
 #endif
             Assert(enablePartialCollect && inPartialCollectMode);
 
-            if (!this->PartialCollect(concurrent))
-            {
+            if (!this->PartialCollect(concurrent)) {
                 return collected;
             }
             // This disable partial if we do a repeated exhaustive GC
@@ -3063,8 +2525,7 @@ Recycler::DoCollect(CollectionFlags flags)
         // Not doing partial collect, we should decommit on finish collect
         decommitOnFinish = true;
 
-        if (inPartialCollectMode)
-        {
+        if (inPartialCollectMode) {
             // finish the partial collect first
             FinishPartialCollect();
 
@@ -3073,7 +2534,6 @@ Recycler::DoCollect(CollectionFlags flags)
             // PARTIAL-GC-CONSIDER: should we just pretend we did a GC, since we have made the free listed object
             // available to be used, instead of starting off another GC?
         }
-
 
         bool skipConcurrent = false;
 
@@ -3085,13 +2545,10 @@ Recycler::DoCollect(CollectionFlags flags)
         // any allocations that occur during concurrent collection count toward the next collection's threshold.
         ResetHeuristicCounters();
 
-        if (concurrent && !skipConcurrent)
-        {
+        if (concurrent && !skipConcurrent) {
             Assert(!forceInThread);
-            if (enableConcurrentMark)
-            {
-                if (StartBackgroundMarkCollect())
-                {
+            if (enableConcurrentMark) {
+                if (StartBackgroundMarkCollect()) {
                     // Tell the caller whether we have finish a collection and there maybe free object to reuse
                     return collected;
                 }
@@ -3100,10 +2557,8 @@ Recycler::DoCollect(CollectionFlags flags)
                 // So concurrent mark is disabled, at least for now
             }
 
-            if (enableConcurrentSweep)
-            {
-                if (StartConcurrentSweepCollect())
-                {
+            if (enableConcurrentSweep) {
+                if (StartConcurrentSweepCollect()) {
                     collected = true;
                     continue;
                 }
@@ -3115,18 +2570,13 @@ Recycler::DoCollect(CollectionFlags flags)
             // concurrent collection failed, default back to non-concurrent collection
         }
 
-        if (!forceInThread && enableConcurrentMark)
-        {
-            if (!CollectOnConcurrentThread())
-            {
+        if (!forceInThread && enableConcurrentMark) {
+            if (!CollectOnConcurrentThread()) {
                 // time out or out of memory during collection
                 return collected;
             }
-        }
-        else
-        {
-            if (!CollectOnAllocatorThread())
-            {
+        } else {
+            if (!CollectOnAllocatorThread()) {
                 // out of memory during collection
                 return collected;
             }
@@ -3136,13 +2586,11 @@ Recycler::DoCollect(CollectionFlags flags)
 #ifdef RECYCLER_TRACE
         collectionParam.repeat = true;
 #endif
-    }
-    while (this->NeedExhaustiveRepeatCollect());
+    } while (this->NeedExhaustiveRepeatCollect());
 
     // DisposeObject may call script again and start another GC, so we may still be in concurrent GC state
 
-    if (this->CollectionInProgress())
-    {
+    if (this->CollectionInProgress()) {
         Assert(this->IsConcurrentState());
         Assert(collected);
         return true;
@@ -3154,19 +2602,15 @@ Recycler::DoCollect(CollectionFlags flags)
     return collected;
 }
 
-void
-Recycler::EndCollection()
-{
+void Recycler::EndCollection() {
     Assert(this->backgroundFinishMarkCount == 0);
     Assert(!this->CollectionInProgress());
 
     // no more collection is requested, we can turn exhaustive back off
     this->inExhaustiveCollection = false;
-    if (this->inDecommitNowCollection || CUSTOM_CONFIG_FLAG(GetRecyclerFlagsTable(), ForceDecommitOnCollect))
-    {
+    if (this->inDecommitNowCollection || CUSTOM_CONFIG_FLAG(GetRecyclerFlagsTable(), ForceDecommitOnCollect)) {
 #ifdef RECYCLER_TRACE
-        if (GetRecyclerFlagsTable().Trace.IsEnabled(Js::RecyclerPhase))
-        {
+        if (GetRecyclerFlagsTable().Trace.IsEnabled(Js::RecyclerPhase)) {
             Output::Print(u"%04X> RC(%p): %s\n", this->mainThreadId, this, u"Decommit now");
         }
 #endif
@@ -3177,19 +2621,15 @@ Recycler::EndCollection()
     RECORD_TIMESTAMP(lastCollectionEndTime);
 }
 
-bool
-Recycler::PartialCollect(bool concurrent)
-{
+bool Recycler::PartialCollect(bool concurrent) {
     Assert(IsMarkStackEmpty());
     Assert(this->inPartialCollectMode);
     Assert(collectionState == CollectionStateNotCollecting);
     // Rescan again
     this->SetCollectionState(CollectionStateRescanFindRoots);
-    if (concurrent && enableConcurrentMark && this->partialConcurrentNextCollection)
-    {
+    if (concurrent && enableConcurrentMark && this->partialConcurrentNextCollection) {
         this->PrepareBackgroundFindRoots();
-        if (StartConcurrent(CollectionStateConcurrentFinishMark))
-        {
+        if (StartConcurrent(CollectionStateConcurrentFinishMark)) {
 #ifdef RECYCLER_TRACE
             PrintCollectTrace(Js::ConcurrentPartialCollectPhase);
 #endif
@@ -3219,19 +2659,15 @@ Recycler::PartialCollect(bool concurrent)
     return true;
 }
 
-void
-Recycler::ProcessClientTrackedObjects()
-{
+void Recycler::ProcessClientTrackedObjects() {
     Assert(this->inPartialCollectMode);
     Assert(!this->DoQueueTrackedObject());
 
-    if (!this->clientTrackedObjectList.Empty())
-    {
+    if (!this->clientTrackedObjectList.Empty()) {
         SListBase<void *>::Iterator iter(&this->clientTrackedObjectList);
-        while (iter.Next())
-        {
-            auto& reference = iter.Data();
-            this->TryMarkNonInterior(reference, &reference /* parentReference */);  // Reference to inside the node
+        while (iter.Next()) {
+            auto &reference = iter.Data();
+            this->TryMarkNonInterior(reference, &reference /* parentReference */); // Reference to inside the node
             RECYCLER_STATS_INC(this, clientTrackedObjectCount);
         }
 
@@ -3239,9 +2675,7 @@ Recycler::ProcessClientTrackedObjects()
     }
 }
 
-void
-Recycler::ClearPartialCollect()
-{
+void Recycler::ClearPartialCollect() {
     Assert(!this->DoQueueTrackedObject());
     this->autoHeap.unusedPartialCollectFreeBytes = 0;
     this->partialUncollectedAllocBytes = 0;
@@ -3249,9 +2683,7 @@ Recycler::ClearPartialCollect()
     this->uncollectedNewPageCountPartialCollect = static_cast<size_t>(-1);
 }
 
-void
-Recycler::FinishPartialCollect(RecyclerSweepManager * recyclerSweepManager)
-{
+void Recycler::FinishPartialCollect(RecyclerSweepManager *recyclerSweepManager) {
     Assert(recyclerSweepManager == nullptr || !recyclerSweepManager->IsBackground());
     RECYCLER_PROFILE_EXEC_BEGIN(this, Js::FinishPartialPhase);
     Assert(inPartialCollectMode);
@@ -3262,23 +2694,20 @@ Recycler::FinishPartialCollect(RecyclerSweepManager * recyclerSweepManager)
     ClearPartialCollect();
     RECYCLER_PROFILE_EXEC_END(this, Js::FinishPartialPhase);
 }
-void
-Recycler::EnsureNotCollecting()
-{
+
+void Recycler::EnsureNotCollecting() {
     FinishConcurrent<ForceFinishCollection>();
     Assert(!this->CollectionInProgress());
 }
 
-void Recycler::EnumerateObjects(ObjectInfoBits infoBits, void (*CallBackFunction)(void * address, size_t size))
-{
+void Recycler::EnumerateObjects(ObjectInfoBits infoBits, void (*CallBackFunction)(void *address, size_t size)) {
     // Make sure we are not collecting
     EnsureNotCollecting();
 
     // We are updating the free bit vector, messing up the partial collection state.
     // Just get out of partial collect mode
     // GC-CONSIDER: consider adding an option in FinishConcurrent to not get into partial collect mode during sweep.
-    if (inPartialCollectMode)
-    {
+    if (inPartialCollectMode) {
         FinishPartialCollect();
     }
 
@@ -3286,43 +2715,25 @@ void Recycler::EnumerateObjects(ObjectInfoBits infoBits, void (*CallBackFunction
     // GC-TODO: Explicit heap?
 }
 
-BOOL
-Recycler::IsMarkState() const
-{
-    return (collectionState & Collection_Mark);
-}
+BOOL Recycler::IsMarkState() const { return (collectionState & Collection_Mark); }
 
-BOOL
-Recycler::IsFindRootsState() const
-{
-    return (collectionState & Collection_FindRoots);
-}
+BOOL Recycler::IsFindRootsState() const { return (collectionState & Collection_FindRoots); }
 
 #if DBG
-BOOL
-Recycler::IsReentrantState() const
-{
-    return !this->CollectionInProgress() || this->IsConcurrentState();
-}
+BOOL Recycler::IsReentrantState() const { return !this->CollectionInProgress() || this->IsConcurrentState(); }
 #endif
 
 template <Js::Phase phase>
-void
-Recycler::CollectionBegin()
-{
+void Recycler::CollectionBegin() {
     RECYCLER_PROFILE_EXEC_BEGIN2(this, Js::RecyclerPhase, phase);
 }
 
 template <Js::Phase phase>
-void
-Recycler::CollectionEnd()
-{
+void Recycler::CollectionEnd() {
     RECYCLER_PROFILE_EXEC_END2(this, phase, Js::RecyclerPhase);
 }
 
-size_t
-Recycler::BackgroundRescan(RescanFlags rescanFlags)
-{
+size_t Recycler::BackgroundRescan(RescanFlags rescanFlags) {
     Assert(!this->isProcessingRescan);
 
     DebugOnly(this->isProcessingRescan = true);
@@ -3330,10 +2741,8 @@ Recycler::BackgroundRescan(RescanFlags rescanFlags)
     RECYCLER_PROFILE_EXEC_BACKGROUND_BEGIN(this, Js::BackgroundRescanPhase);
 
     pendingWriteBarrierBlockMap.LockResize();
-    pendingWriteBarrierBlockMap.Map([](void* address, size_t size)
-    {
-        RecyclerWriteBarrierManager::WriteBarrier(address, size);
-    });
+    pendingWriteBarrierBlockMap.Map(
+        [](void *address, size_t size) { RecyclerWriteBarrierManager::WriteBarrier(address, size); });
     pendingWriteBarrierBlockMap.UnlockResize();
 
     size_t rescannedPageCount = heapBlockMap.Rescan(this, ((rescanFlags & RescanFlags_ResetWriteWatch) != 0));
@@ -3343,10 +2752,8 @@ Recycler::BackgroundRescan(RescanFlags rescanFlags)
     RECYCLER_PROFILE_EXEC_BACKGROUND_END(this, Js::BackgroundRescanPhase);
     this->backgroundRescanCount++;
 
-    if (!this->NeedOOMRescan())
-    {
-        if ((rescanFlags & RescanFlags_ResetWriteWatch) != 0)
-        {
+    if (!this->NeedOOMRescan()) {
+        if ((rescanFlags & RescanFlags_ResetWriteWatch) != 0) {
             DebugOnly(this->isProcessingRescan = false);
         }
 
@@ -3358,15 +2765,9 @@ Recycler::BackgroundRescan(RescanFlags rescanFlags)
     return Recycler::InvalidScanRootBytes;
 }
 
-void
-Recycler::BackgroundResetWriteWatchAll()
-{
-    heapBlockMap.ResetDirtyPages(this);
-}
+void Recycler::BackgroundResetWriteWatchAll() { heapBlockMap.ResetDirtyPages(this); }
 
-size_t
-Recycler::FinishMarkRescan(bool background)
-{
+size_t Recycler::FinishMarkRescan(bool background) {
     RECYCLER_PROFILE_EXEC_THREAD_BEGIN(background, this, Js::RescanPhase);
 
     RescanFlags const flags = (background ? RescanFlags_ResetWriteWatch : RescanFlags_None);
@@ -3387,10 +2788,7 @@ Recycler::FinishMarkRescan(bool background)
     return scannedPageCount;
 }
 
-
-void
-Recycler::ProcessTrackedObjects()
-{
+void Recycler::ProcessTrackedObjects() {
     Assert(this->clientTrackedObjectList.Empty());
     Assert(!this->inPartialCollectMode);
     Assert(this->DoQueueTrackedObject());
@@ -3409,17 +2807,14 @@ Recycler::ProcessTrackedObjects()
     DebugOnly(this->isProcessingTrackedObjects = false);
 }
 
-BOOL
-Recycler::RequestConcurrentWrapperCallback()
-{
+BOOL Recycler::RequestConcurrentWrapperCallback() {
     Assert(!IsConcurrentExecutingState() && !IsConcurrentSweepState());
 
     // Save the original collection state
     CollectionState oldState = this->collectionState;
 
     // Get the background thread to start the callback
-    if (StartConcurrent(CollectionStateConcurrentWrapperCallback))
-    {
+    if (StartConcurrent(CollectionStateConcurrentWrapperCallback)) {
         // Wait for the callback to complete
         WaitForConcurrentThread(INFINITE, RecyclerWaitReason::RequestConcurrentCallbackWrapper);
 
@@ -3435,30 +2830,26 @@ Recycler::RequestConcurrentWrapperCallback()
 /*------------------------------------------------------------------------------------------------
  * Concurrent
  *------------------------------------------------------------------------------------------------*/
-BOOL
-Recycler::CollectOnConcurrentThread()
-{
+BOOL Recycler::CollectOnConcurrentThread() {
     Assert(!inPartialCollectMode);
 #ifdef RECYCLER_TRACE
     PrintCollectTrace(Js::ThreadCollectPhase);
 #endif
     this->CollectionBegin<Js::ThreadCollectPhase>();
     // Synchronous concurrent mark
-    if (!StartSynchronousBackgroundMark())
-    {
+    if (!StartSynchronousBackgroundMark()) {
         this->CollectionEnd<Js::ThreadCollectPhase>();
         return false;
     }
 
     const uint32_t waitTime = RecyclerHeuristic::FinishConcurrentCollectWaitTime(this->GetRecyclerFlagsTable());
     const BOOL waited = WaitForConcurrentThread(waitTime, RecyclerWaitReason::CollectOnConcurrentThread);
-    if (!waited)
-    {
+    if (!waited) {
 #ifdef RECYCLER_TRACE
-        if (GetRecyclerFlagsTable().Trace.IsEnabled(Js::RecyclerPhase)
-            || GetRecyclerFlagsTable().Trace.IsEnabled(Js::ThreadCollectPhase))
-        {
-            Output::Print(u"%04X> RC(%p): %s: %s\n", this->mainThreadId, this, Js::PhaseNames[Js::ThreadCollectPhase], u"Timeout");
+        if (GetRecyclerFlagsTable().Trace.IsEnabled(Js::RecyclerPhase) ||
+            GetRecyclerFlagsTable().Trace.IsEnabled(Js::ThreadCollectPhase)) {
+            Output::Print(u"%04X> RC(%p): %s: %s\n", this->mainThreadId, this, Js::PhaseNames[Js::ThreadCollectPhase],
+                          u"Timeout");
         }
 #endif
         this->CollectionEnd<Js::ThreadCollectPhase>();
@@ -3480,11 +2871,11 @@ Recycler::CollectOnConcurrentThread()
     this->ProcessMark(false);
     this->EndMark();
 
-    // Partial collect mode is not re-enabled after a non-partial in-thread GC because partial GC heuristics are not adjusted
-    // after a full in-thread GC. Enabling partial collect mode causes partial GC heuristics to be reset before the next full
-    // in-thread GC, thereby allowing partial GC to kick in more easily without being able to adjust heuristics after the full
-    // GCs. Until we have a way of adjusting partial GC heuristics after a full in-thread GC, once partial collect mode is
-    // turned off, it will remain off until a concurrent GC happens
+    // Partial collect mode is not re-enabled after a non-partial in-thread GC because partial GC heuristics are not
+    // adjusted after a full in-thread GC. Enabling partial collect mode causes partial GC heuristics to be reset before
+    // the next full in-thread GC, thereby allowing partial GC to kick in more easily without being able to adjust
+    // heuristics after the full GCs. Until we have a way of adjusting partial GC heuristics after a full in-thread GC,
+    // once partial collect mode is turned off, it will remain off until a concurrent GC happens
     this->Sweep();
     this->CollectionEnd<Js::ThreadCollectPhase>();
     FinishCollection();
@@ -3498,24 +2889,20 @@ template BOOL Recycler::FinishConcurrent<FinishConcurrentDefault>();
 template BOOL Recycler::FinishConcurrent<ForceFinishCollection>();
 
 template <CollectionFlags flags>
-BOOL
-Recycler::FinishConcurrent()
-{
-    static_assert((flags & ~(CollectOverride_AllowDispose | CollectOverride_ForceFinish | CollectOverride_ForceInThread
-        | CollectMode_Concurrent | CollectOverride_DisableIdleFinish | CollectOverride_BackgroundFinishMark
-        | CollectOverride_SkipStack | CollectOverride_FinishConcurrentTimeout)) == 0);
+BOOL Recycler::FinishConcurrent() {
+    static_assert((flags &
+                   ~(CollectOverride_AllowDispose | CollectOverride_ForceFinish | CollectOverride_ForceInThread |
+                     CollectMode_Concurrent | CollectOverride_DisableIdleFinish | CollectOverride_BackgroundFinishMark |
+                     CollectOverride_SkipStack | CollectOverride_FinishConcurrentTimeout)) == 0);
 
-    if (this->CollectionInProgress())
-    {
+    if (this->CollectionInProgress()) {
         Assert(this->IsConcurrentEnabled());
         Assert(IsConcurrentState());
 
         const BOOL forceFinish = flags & CollectOverride_ForceFinish;
 
-        if (forceFinish || !IsConcurrentExecutingState())
-        {
-            if (this->IsConcurrentSweepState())
-            {
+        if (forceFinish || !IsConcurrentExecutingState()) {
+            if (this->IsConcurrentSweepState()) {
                 // Help with the background thread to zero and flush zero pages
                 // if we are going to wait anyways.
                 autoHeap.ZeroQueuedPages();
@@ -3540,11 +2927,8 @@ Recycler::FinishConcurrent()
     return false;
 }
 
-
 template <CollectionFlags flags>
-BOOL
-Recycler::TryFinishConcurrentCollect()
-{
+BOOL Recycler::TryFinishConcurrentCollect() {
     Assert(this->CollectionInProgress());
 
     RECYCLER_STATS_INC(this, finishCollectTryCount);
@@ -3556,28 +2940,25 @@ Recycler::TryFinishConcurrentCollect()
     Assert(this->IsConcurrentEnabled());
     Assert(IsConcurrentState() || IsCollectionDisabled());
     Assert(!concurrent || !forceInThread);
-    if (concurrent && concurrentThread != NULL)
-    {
-        if (IsConcurrentExecutingState())
-        {
-            if (!this->priorityBoost)
-            {
+    if (concurrent && concurrentThread != NULL) {
+        if (IsConcurrentExecutingState()) {
+            if (!this->priorityBoost) {
                 uint tickCount = GetTickCount();
-                if ((autoHeap.uncollectedAllocBytes > RecyclerHeuristic::Instance.UncollectedAllocBytesConcurrentPriorityBoost)
-                    || (tickCount - this->tickCountStartConcurrent > RecyclerHeuristic::PriorityBoostTimeout(this->GetRecyclerFlagsTable())))
-                {
+                if ((autoHeap.uncollectedAllocBytes >
+                     RecyclerHeuristic::Instance.UncollectedAllocBytesConcurrentPriorityBoost) ||
+                    (tickCount - this->tickCountStartConcurrent >
+                     RecyclerHeuristic::PriorityBoostTimeout(this->GetRecyclerFlagsTable()))) {
 
 #ifdef RECYCLER_TRACE
-                    if (GetRecyclerFlagsTable().Trace.IsEnabled(Js::RecyclerPhase))
-                    {
+                    if (GetRecyclerFlagsTable().Trace.IsEnabled(Js::RecyclerPhase)) {
                         Output::Print(u"%04X> RC(%p): %s: ", this->mainThreadId, this, u"Set priority normal");
-                        if (autoHeap.uncollectedAllocBytes > RecyclerHeuristic::Instance.UncollectedAllocBytesConcurrentPriorityBoost)
-                        {
-                            Output::Print(u"AllocBytes=%d (Time=%d)\n", autoHeap.uncollectedAllocBytes, tickCount - this->tickCountStartConcurrent);
-                        }
-                        else
-                        {
-                            Output::Print(u"Time=%d (AllocBytes=%d\n", tickCount - this->tickCountStartConcurrent, autoHeap.uncollectedAllocBytes);
+                        if (autoHeap.uncollectedAllocBytes >
+                            RecyclerHeuristic::Instance.UncollectedAllocBytesConcurrentPriorityBoost) {
+                            Output::Print(u"AllocBytes=%d (Time=%d)\n", autoHeap.uncollectedAllocBytes,
+                                          tickCount - this->tickCountStartConcurrent);
+                        } else {
+                            Output::Print(u"Time=%d (AllocBytes=%d\n", tickCount - this->tickCountStartConcurrent,
+                                          autoHeap.uncollectedAllocBytes);
                         }
                     }
 #endif
@@ -3592,9 +2973,7 @@ Recycler::TryFinishConcurrentCollect()
             }
 
             return FinishDisposeObjectsWrapped<flags>();
-        }
-        else if ((flags & CollectOverride_FinishConcurrentTimeout) != 0)
-        {
+        } else if ((flags & CollectOverride_FinishConcurrentTimeout) != 0) {
             uint tickCount = GetTickCount();
 
             // If we haven't gone past the time to call finish collection,
@@ -3602,8 +2981,7 @@ Recycler::TryFinishConcurrentCollect()
             // Otherwise, actually go ahead and call FinishConcurrentCollectWrapped
             // We do this only if this is a collection that allows finish concurrent to timeout
             // If not, by default, we finish the collection
-            if (tickCount <= this->tickCountNextFinishCollection)
-            {
+            if (tickCount <= this->tickCountNextFinishCollection) {
                 return FinishDisposeObjectsWrapped<flags>();
             }
         }
@@ -3612,119 +2990,78 @@ Recycler::TryFinishConcurrentCollect()
     return FinishConcurrentCollectWrapped(flags);
 }
 
-BOOL
-Recycler::IsConcurrentMarkState() const
-{
+BOOL Recycler::IsConcurrentMarkState() const {
     return (collectionState & Collection_ConcurrentMark) == Collection_ConcurrentMark;
 }
 
-BOOL
-Recycler::IsConcurrentMarkExecutingState() const
-{
-    return (collectionState & (Collection_ConcurrentMark | Collection_ExecutingConcurrent)) == (Collection_ConcurrentMark | Collection_ExecutingConcurrent);
+BOOL Recycler::IsConcurrentMarkExecutingState() const {
+    return (collectionState & (Collection_ConcurrentMark | Collection_ExecutingConcurrent)) ==
+        (Collection_ConcurrentMark | Collection_ExecutingConcurrent);
 }
 
-BOOL
-Recycler::IsConcurrentResetMarksState() const
-{
-    return collectionState == CollectionStateConcurrentResetMarks;
-}
+BOOL Recycler::IsConcurrentResetMarksState() const { return collectionState == CollectionStateConcurrentResetMarks; }
 
-BOOL
-Recycler::IsInThreadFindRootsState() const
-{
+BOOL Recycler::IsInThreadFindRootsState() const {
     CollectionState currentCollectionState = collectionState;
-    return (currentCollectionState & Collection_FindRoots) && (currentCollectionState != CollectionStateConcurrentFindRoots);
+    return (currentCollectionState & Collection_FindRoots) &&
+        (currentCollectionState != CollectionStateConcurrentFindRoots);
 }
 
-BOOL
-Recycler::IsConcurrentFindRootState() const
-{
-    return collectionState == CollectionStateConcurrentFindRoots;
+BOOL Recycler::IsConcurrentFindRootState() const { return collectionState == CollectionStateConcurrentFindRoots; }
+
+BOOL Recycler::IsConcurrentExecutingState() const { return (collectionState & Collection_ExecutingConcurrent); }
+
+BOOL Recycler::IsConcurrentSweepExecutingState() const {
+    return (collectionState & (Collection_ConcurrentSweep | Collection_ExecutingConcurrent)) ==
+        (Collection_ConcurrentSweep | Collection_ExecutingConcurrent);
 }
 
-BOOL
-Recycler::IsConcurrentExecutingState() const
-{
-    return (collectionState & Collection_ExecutingConcurrent);
-}
-
-BOOL
-Recycler::IsConcurrentSweepExecutingState() const
-{
-    return (collectionState & (Collection_ConcurrentSweep | Collection_ExecutingConcurrent)) == (Collection_ConcurrentSweep | Collection_ExecutingConcurrent);
-}
-
-
-BOOL
-Recycler::IsConcurrentSweepSetupState() const
-{
+BOOL Recycler::IsConcurrentSweepSetupState() const {
     return (collectionState & CollectionStateSetupConcurrentSweep) == CollectionStateSetupConcurrentSweep;
 }
 
-BOOL
-Recycler::IsConcurrentSweepState() const
-{
+BOOL Recycler::IsConcurrentSweepState() const {
     {
         return this->collectionState == CollectionStateConcurrentSweep;
     }
 }
 
-BOOL
-Recycler::IsConcurrentState() const
-{
-    return (collectionState & Collection_Concurrent);
-}
+BOOL Recycler::IsConcurrentState() const { return (collectionState & Collection_Concurrent); }
 
 #if DBG
-BOOL
-Recycler::IsConcurrentFinishedState() const
-{
-    return (collectionState & Collection_FinishConcurrent);
-}
+BOOL Recycler::IsConcurrentFinishedState() const { return (collectionState & Collection_FinishConcurrent); }
 #endif
 
-bool
-Recycler::InitializeConcurrent(JsUtil::ThreadService *threadService)
-{
-    try
-    {
+bool Recycler::InitializeConcurrent(JsUtil::ThreadService *threadService) {
+    try {
         AUTO_NESTED_HANDLED_EXCEPTION_TYPE(ExceptionType_OutOfMemory);
 
         concurrentWorkDoneEvent = CreateEventW(FALSE, FALSE);
-        if (concurrentWorkDoneEvent == nullptr)
-        {
+        if (concurrentWorkDoneEvent == nullptr) {
             throw Js::OutOfMemoryException();
         }
 
 #if DBG_DUMP
         markContext.GetPageAllocator()->debugName = u"ConcurrentCollect";
 #endif
-        if (!threadService->HasCallback())
-        {
+        if (!threadService->HasCallback()) {
             concurrentIdleDecommitEvent = CreateEventW(FALSE, FALSE);
-            if (concurrentIdleDecommitEvent == nullptr)
-            {
+            if (concurrentIdleDecommitEvent == nullptr) {
                 throw Js::OutOfMemoryException();
             }
 
             concurrentWorkReadyEvent = CreateEventW(FALSE, FALSE);
-            if (concurrentWorkReadyEvent == nullptr)
-            {
+            if (concurrentWorkReadyEvent == nullptr) {
                 throw Js::OutOfMemoryException();
             }
         }
-    }
-    catch (Js::OutOfMemoryException)
-    {
+    } catch (Js::OutOfMemoryException) {
         Assert(concurrentWorkReadyEvent == nullptr);
-        if (concurrentWorkDoneEvent)
-        {
+        if (concurrentWorkDoneEvent) {
             CloseHandle(concurrentWorkDoneEvent);
             concurrentWorkDoneEvent = nullptr;
         }
-        if (concurrentIdleDecommitEvent)
-        {
+        if (concurrentIdleDecommitEvent) {
             CloseHandle(concurrentIdleDecommitEvent);
             concurrentIdleDecommitEvent = nullptr;
         }
@@ -3735,25 +3072,23 @@ Recycler::InitializeConcurrent(JsUtil::ThreadService *threadService)
     return true;
 }
 
-#pragma prefast(suppress:6262, "Where this function is call should have ample of stack space")
-bool Recycler::AbortConcurrent(bool restoreState)
-{
+#pragma prefast(suppress : 6262, "Where this function is call should have ample of stack space")
+
+bool Recycler::AbortConcurrent(bool restoreState) {
     Assert(!this->CollectionInProgress() || this->IsConcurrentState());
 
     // In case the thread already died, wait for that too
-    HANDLE handle[2] = { concurrentWorkDoneEvent, concurrentThread };
+    HANDLE handle[2] = {concurrentWorkDoneEvent, concurrentThread};
 
     // Note, concurrentThread will be null if we have a threadService.
     Assert(concurrentThread != NULL || threadService->HasCallback());
     uint32_t handleCount = (concurrentThread == NULL ? 1 : 2);
 
     uint32_t ret = WAIT_OBJECT_0;
-    if (this->IsConcurrentState())
-    {
+    if (this->IsConcurrentState()) {
         this->isAborting = true;
 
-        if (this->concurrentThread != NULL)
-        {
+        if (this->concurrentThread != NULL) {
             SetThreadPriority(this->concurrentThread, THREAD_PRIORITY_NORMAL);
         }
 
@@ -3763,14 +3098,10 @@ bool Recycler::AbortConcurrent(bool restoreState)
 
         Assert(this->IsConcurrentFinishedState() || ret == WAIT_OBJECT_0 + 1);
 
-        if (ret == WAIT_OBJECT_0 && restoreState)
-        {
-            if (collectionState == CollectionStateRescanWait)
-            {
+        if (ret == WAIT_OBJECT_0 && restoreState) {
+            if (collectionState == CollectionStateRescanWait) {
                 this->ResetMarkCollectionState();
-            }
-            else if (collectionState == CollectionStateTransferSweptWait)
-            {
+            } else if (collectionState == CollectionStateTransferSweptWait) {
                 // Make sure we don't do another GC after finishing this one.
                 this->inExhaustiveCollection = false;
 
@@ -3781,21 +3112,16 @@ bool Recycler::AbortConcurrent(bool restoreState)
                 SetEvent(this->concurrentWorkDoneEvent);
 
                 EnsureNotCollecting();
-            }
-            else
-            {
+            } else {
                 Assert(UNREACHED);
             }
 
             Assert(collectionState == CollectionStateNotCollecting);
             Assert(this->isProcessingRescan == false);
-        }
-        else
-        {
+        } else {
             // If we are shutting down and the wait for concurrent thread failed we fail fast
             // to avoid any use-after-free of the objects in the HeapAllocator's private heap.
-            if (!restoreState)
-            {
+            if (!restoreState) {
                 AssertOrFailFastMsg(ret != WAIT_FAILED, "Wait for concurrent thread failed in AbortConcurrent.");
             }
 
@@ -3811,28 +3137,19 @@ bool Recycler::AbortConcurrent(bool restoreState)
     return ret == WAIT_OBJECT_0;
 }
 
-void
-Recycler::CleanupPendingUnroot()
-{
+void Recycler::CleanupPendingUnroot() {
     Assert(!this->hasPendingConcurrentFindRoot);
-    if (hasPendingUnpinnedObject)
-    {
-        pinnedObjectMap.MapAndRemoveIf([](void * obj, PinRecord const &refCount)
-        {
-            return refCount == 0;
-        });
+    if (hasPendingUnpinnedObject) {
+        pinnedObjectMap.MapAndRemoveIf([](void *obj, PinRecord const &refCount) { return refCount == 0; });
         hasPendingUnpinnedObject = false;
     }
 
-    if (hasPendingDeleteGuestArena)
-    {
+    if (hasPendingDeleteGuestArena) {
         DebugOnly(bool foundPendingDelete = false);
         DListBase<GuestArenaAllocator>::EditingIterator guestArenaIter(&guestArenaList);
-        while (guestArenaIter.Next())
-        {
-            GuestArenaAllocator& allocator = guestArenaIter.Data();
-            if (allocator.pendingDelete)
-            {
+        while (guestArenaIter.Next()) {
+            GuestArenaAllocator &allocator = guestArenaIter.Data();
+            if (allocator.pendingDelete) {
                 allocator.SetLockBlockList(false);
                 guestArenaIter.RemoveCurrent(&HeapAllocator::Instance);
                 DebugOnly(foundPendingDelete = true);
@@ -3842,21 +3159,17 @@ Recycler::CleanupPendingUnroot()
         Assert(foundPendingDelete);
     }
 #if DBG
-    else
-    {
+    else {
         DListBase<GuestArenaAllocator>::Iterator guestArenaIter(&guestArenaList);
-        while (guestArenaIter.Next())
-        {
-            GuestArenaAllocator& allocator = guestArenaIter.Data();
+        while (guestArenaIter.Next()) {
+            GuestArenaAllocator &allocator = guestArenaIter.Data();
             Assert(!allocator.pendingDelete);
         }
     }
 #endif
 }
 
-void
-Recycler::FinalizeConcurrent(bool restoreState)
-{
+void Recycler::FinalizeConcurrent(bool restoreState) {
     bool needCleanExitState = restoreState;
 #if defined(RECYCLER_DUMP_OBJECT_GRAPH)
     needCleanExitState = needCleanExitState || GetRecyclerFlagsTable().DumpObjectGraphOnExit;
@@ -3864,17 +3177,17 @@ Recycler::FinalizeConcurrent(bool restoreState)
 
     bool aborted = AbortConcurrent(needCleanExitState);
     SetCollectionState(CollectionStateExit);
-    if (aborted && this->concurrentThread != NULL)
-    {
+    if (aborted && this->concurrentThread != NULL) {
         // In case the thread already died, wait for that too
-        HANDLE handle[2] = { concurrentWorkDoneEvent, concurrentThread };
+        HANDLE handle[2] = {concurrentWorkDoneEvent, concurrentThread};
 
         SetEvent(concurrentWorkReadyEvent);
 
         SetThreadPriority(this->concurrentThread, THREAD_PRIORITY_NORMAL);
         // In case the thread already died, wait for that too
         uint32_t fRet = WaitForMultipleObjectsEx(2, handle, FALSE, INFINITE, FALSE);
-        AssertOrFailFastMsg(fRet != WAIT_FAILED, "Wait for concurrent thread failed. Check handles passed to WaitForMultipleObjectsEx.");
+        AssertOrFailFastMsg(fRet != WAIT_FAILED,
+                            "Wait for concurrent thread failed. Check handles passed to WaitForMultipleObjectsEx.");
     }
 
     // Shutdown parallel threads and return the handle for them so the caller can
@@ -3882,8 +3195,7 @@ Recycler::FinalizeConcurrent(bool restoreState)
     parallelThread1.Shutdown();
     parallelThread2.Shutdown();
 
-    if (concurrentIdleDecommitEvent != nullptr)
-    {
+    if (concurrentIdleDecommitEvent != nullptr) {
         CloseHandle(concurrentIdleDecommitEvent);
         concurrentIdleDecommitEvent = nullptr;
     }
@@ -3891,14 +3203,12 @@ Recycler::FinalizeConcurrent(bool restoreState)
     CloseHandle(concurrentWorkDoneEvent);
     concurrentWorkDoneEvent = nullptr;
 
-    if (concurrentWorkReadyEvent != NULL)
-    {
+    if (concurrentWorkReadyEvent != NULL) {
         CloseHandle(concurrentWorkReadyEvent);
         concurrentWorkReadyEvent = nullptr;
     }
 
-    if (needCleanExitState)
-    {
+    if (needCleanExitState) {
         // We may do another marking pass to look for memory leaks;
         // Since we have shut down the concurrent thread, don't do a parallel mark.
         this->enableConcurrentMark = false;
@@ -3908,23 +3218,18 @@ Recycler::FinalizeConcurrent(bool restoreState)
 
     this->threadService = nullptr;
 
-    if (concurrentThread != NULL)
-    {
+    if (concurrentThread != NULL) {
         CloseHandle(concurrentThread);
         this->concurrentThread = nullptr;
     }
 }
 
-bool
-Recycler::EnableConcurrent(JsUtil::ThreadService *threadService, bool startAllThreads)
-{
-    if (this->disableConcurrent)
-    {
+bool Recycler::EnableConcurrent(JsUtil::ThreadService *threadService, bool startAllThreads) {
+    if (this->disableConcurrent) {
         return false;
     }
 
-    if (!this->InitializeConcurrent(threadService))
-    {
+    if (!this->InitializeConcurrent(threadService)) {
         return false;
     }
 
@@ -3932,42 +3237,29 @@ Recycler::EnableConcurrent(JsUtil::ThreadService *threadService, bool startAllTh
     this->enableParallelMark = !CUSTOM_PHASE_OFF1(GetRecyclerFlagsTable(), Js::ParallelMarkPhase);
     this->enableConcurrentSweep = !CUSTOM_PHASE_OFF1(GetRecyclerFlagsTable(), Js::ConcurrentSweepPhase);
 
-    if (this->enableParallelMark && this->maxParallelism == 1)
-    {
+    if (this->enableParallelMark && this->maxParallelism == 1) {
         // Disable parallel mark if only 1 CPU
         this->enableParallelMark = false;
     }
 
-    if (threadService->HasCallback())
-    {
+    if (threadService->HasCallback()) {
         this->threadService = threadService;
         return true;
-    }
-    else
-    {
+    } else {
         bool startConcurrentThread = true;
         bool startedParallelThread1 = false;
         bool startedParallelThread2 = false;
 
-        if (startAllThreads)
-        {
-            if (this->enableParallelMark && this->maxParallelism > 2)
-            {
-                if (!parallelThread1.EnableConcurrent(true))
-                {
+        if (startAllThreads) {
+            if (this->enableParallelMark && this->maxParallelism > 2) {
+                if (!parallelThread1.EnableConcurrent(true)) {
                     startConcurrentThread = false;
-                }
-                else
-                {
+                } else {
                     startedParallelThread1 = true;
-                    if (this->maxParallelism > 3)
-                    {
-                        if (!parallelThread2.EnableConcurrent(true))
-                        {
+                    if (this->maxParallelism > 3) {
+                        if (!parallelThread2.EnableConcurrent(true)) {
                             startConcurrentThread = false;
-                        }
-                        else
-                        {
+                        } else {
                             startedParallelThread2 = true;
                         }
                     }
@@ -3975,20 +3267,17 @@ Recycler::EnableConcurrent(JsUtil::ThreadService *threadService, bool startAllTh
             }
         }
 
-        if (startConcurrentThread)
-        {
-            auto concurrentThread = PlatformAgnostic::Thread::Create(&Recycler::StaticThreadProc,
-                                                                     this, PlatformAgnostic::Thread::ThreadInitStackSizeParamIsAReservation,
-                                                                     u"Chakra Background Recycler");
+        if (startConcurrentThread) {
+            auto concurrentThread = PlatformAgnostic::Thread::Create(
+                &Recycler::StaticThreadProc, this, PlatformAgnostic::Thread::ThreadInitStackSizeParamIsAReservation,
+                u"Chakra Background Recycler");
 
-            if (concurrentThread != PlatformAgnostic::Thread::InvalidHandle)
-            {
+            if (concurrentThread != PlatformAgnostic::Thread::InvalidHandle) {
                 HANDLE concurrentThreadWin32Handle = reinterpret_cast<HANDLE>(concurrentThread);
                 // Wait for recycler thread to initialize
-                HANDLE handle[2] = { this->concurrentWorkDoneEvent, concurrentThreadWin32Handle };
+                HANDLE handle[2] = {this->concurrentWorkDoneEvent, concurrentThreadWin32Handle};
                 uint32_t ret = WaitForMultipleObjectsEx(2, handle, FALSE, INFINITE, FALSE);
-                if (ret == WAIT_OBJECT_0)
-                {
+                if (ret == WAIT_OBJECT_0) {
                     this->threadService = threadService;
                     this->concurrentThread = concurrentThreadWin32Handle;
                     return true;
@@ -3998,11 +3287,9 @@ Recycler::EnableConcurrent(JsUtil::ThreadService *threadService, bool startAllTh
             }
         }
 
-        if (startedParallelThread1)
-        {
+        if (startedParallelThread1) {
             parallelThread1.Shutdown();
-            if (startedParallelThread2)
-            {
+            if (startedParallelThread2) {
                 parallelThread2.Shutdown();
             }
         }
@@ -4013,18 +3300,15 @@ Recycler::EnableConcurrent(JsUtil::ThreadService *threadService, bool startAllTh
     this->enableParallelMark = false;
     this->enableConcurrentSweep = false;
 
-    if (concurrentWorkReadyEvent)
-    {
+    if (concurrentWorkReadyEvent) {
         CloseHandle(concurrentWorkReadyEvent);
         concurrentWorkReadyEvent = nullptr;
     }
-    if (concurrentWorkDoneEvent)
-    {
+    if (concurrentWorkDoneEvent) {
         CloseHandle(concurrentWorkDoneEvent);
         concurrentWorkDoneEvent = nullptr;
     }
-    if (concurrentIdleDecommitEvent)
-    {
+    if (concurrentIdleDecommitEvent) {
         CloseHandle(concurrentIdleDecommitEvent);
         concurrentIdleDecommitEvent = nullptr;
     }
@@ -4032,22 +3316,16 @@ Recycler::EnableConcurrent(JsUtil::ThreadService *threadService, bool startAllTh
     return false;
 }
 
-void
-Recycler::ShutdownThread()
-{
-    if (this->IsConcurrentEnabled())
-    {
+void Recycler::ShutdownThread() {
+    if (this->IsConcurrentEnabled()) {
         Assert(concurrentThread != NULL || threadService->HasCallback());
 
         FinalizeConcurrent(false);
     }
 }
 
-void
-Recycler::DisableConcurrent()
-{
-    if (this->IsConcurrentEnabled())
-    {
+void Recycler::DisableConcurrent() {
+    if (this->IsConcurrentEnabled()) {
         Assert(concurrentThread != NULL || threadService->HasCallback());
 
         FinalizeConcurrent(true);
@@ -4055,30 +3333,24 @@ Recycler::DisableConcurrent()
     }
 }
 
-bool
-Recycler::StartConcurrent(CollectionState const state)
-{
+bool Recycler::StartConcurrent(CollectionState const state) {
     // Reset the tick count to detect if the concurrent thread is taking too long
     tickCountStartConcurrent = GetTickCount();
 
     CollectionState oldState = this->collectionState;
     this->SetCollectionState(state);
 
-    if (threadService->HasCallback())
-    {
+    if (threadService->HasCallback()) {
         Assert(concurrentThread == NULL);
         Assert(concurrentWorkReadyEvent == NULL);
 
-        if (!threadService->Invoke(Recycler::StaticBackgroundWorkCallback, this))
-        {
+        if (!threadService->Invoke(Recycler::StaticBackgroundWorkCallback, this)) {
             this->SetCollectionState(oldState);
             return false;
         }
 
         return true;
-    }
-    else
-    {
+    } else {
         Assert(concurrentThread != NULL);
         Assert(concurrentWorkReadyEvent != NULL);
 
@@ -4087,9 +3359,7 @@ Recycler::StartConcurrent(CollectionState const state)
     }
 }
 
-BOOL
-Recycler::StartBackgroundMarkCollect()
-{
+BOOL Recycler::StartBackgroundMarkCollect() {
 #ifdef RECYCLER_TRACE
     PrintCollectTrace(Js::ConcurrentMarkPhase);
 #endif
@@ -4102,44 +3372,36 @@ Recycler::StartBackgroundMarkCollect()
     return success;
 }
 
-BOOL
-Recycler::StartBackgroundMark(bool foregroundResetMark, bool foregroundFindRoots)
-{
+BOOL Recycler::StartBackgroundMark(bool foregroundResetMark, bool foregroundFindRoots) {
     Assert(!this->CollectionInProgress());
 
     CollectionState backgroundState = CollectionStateConcurrentResetMarks;
 
     bool doBackgroundFindRoots = true;
-    if (foregroundResetMark || foregroundFindRoots)
-    {
+    if (foregroundResetMark || foregroundFindRoots) {
         // In-thread synchronized GC on the concurrent thread
-        ResetMarks(this->enableScanImplicitRoots ? ResetMarkFlags_SynchronizedImplicitRoots : ResetMarkFlags_Synchronized);
+        ResetMarks(this->enableScanImplicitRoots ? ResetMarkFlags_SynchronizedImplicitRoots
+                                                 : ResetMarkFlags_Synchronized);
 
-        if (foregroundFindRoots)
-        {
+        if (foregroundFindRoots) {
             this->SetCollectionState(CollectionStateFindRoots);
             FindRoots();
             ScanStack();
             Assert(collectionState == CollectionStateFindRoots);
             backgroundState = CollectionStateConcurrentMark;
             doBackgroundFindRoots = false;
-        }
-        else
-        {
+        } else {
             // Do find roots in the background
             backgroundState = CollectionStateConcurrentFindRoots;
         }
     }
 
-    if (doBackgroundFindRoots)
-    {
+    if (doBackgroundFindRoots) {
         this->PrepareBackgroundFindRoots();
     }
 
-    if (!StartConcurrent(backgroundState))
-    {
-        if (doBackgroundFindRoots)
-        {
+    if (!StartConcurrent(backgroundState)) {
+        if (doBackgroundFindRoots) {
             this->RevertPrepareBackgroundFindRoots();
         }
         this->collectionState = CollectionStateNotCollecting;
@@ -4149,23 +3411,15 @@ Recycler::StartBackgroundMark(bool foregroundResetMark, bool foregroundFindRoots
     return true;
 }
 
-
-BOOL
-Recycler::StartAsynchronousBackgroundMark()
-{
+BOOL Recycler::StartAsynchronousBackgroundMark() {
     // Debug flags to turn off background reset mark or background find roots, default to doing every concurrently
-    return StartBackgroundMark(CUSTOM_PHASE_OFF1(GetRecyclerFlagsTable(), Js::BackgroundResetMarksPhase), CUSTOM_PHASE_OFF1(GetRecyclerFlagsTable(), Js::BackgroundFindRootsPhase));
+    return StartBackgroundMark(CUSTOM_PHASE_OFF1(GetRecyclerFlagsTable(), Js::BackgroundResetMarksPhase),
+                               CUSTOM_PHASE_OFF1(GetRecyclerFlagsTable(), Js::BackgroundFindRootsPhase));
 }
 
-BOOL
-Recycler::StartSynchronousBackgroundMark()
-{
-    return StartBackgroundMark(true, true);
-}
+BOOL Recycler::StartSynchronousBackgroundMark() { return StartBackgroundMark(true, true); }
 
-BOOL
-Recycler::StartConcurrentSweepCollect()
-{
+BOOL Recycler::StartConcurrentSweepCollect() {
     Assert(collectionState == CollectionStateNotCollecting);
 
 #ifdef RECYCLER_TRACE
@@ -4182,16 +3436,13 @@ Recycler::StartConcurrentSweepCollect()
     return true;
 }
 
-size_t
-Recycler::BackgroundRepeatMark()
-{
+size_t Recycler::BackgroundRepeatMark() {
     RECYCLER_PROFILE_EXEC_BACKGROUND_BEGIN(this, Js::BackgroundRepeatMarkPhase);
     Assert(this->backgroundRescanCount <= RecyclerHeuristic::MaxBackgroundRepeatMarkCount - 1);
 
     size_t rescannedPageCount = this->BackgroundRescan(RescanFlags_ResetWriteWatch);
 
-    if (this->NeedOOMRescan() || this->isAborting)
-    {
+    if (this->NeedOOMRescan() || this->isAborting) {
         // OOM'ed. Let's not continue
         RECYCLER_PROFILE_EXEC_BACKGROUND_END(this, Js::BackgroundRepeatMarkPhase);
         return Recycler::InvalidScanRootBytes;
@@ -4200,14 +3451,14 @@ Recycler::BackgroundRepeatMark()
     // Process mark stack
     this->DoBackgroundParallelMark();
 
-    if (this->NeedOOMRescan())
-    {
+    if (this->NeedOOMRescan()) {
         RECYCLER_PROFILE_EXEC_BACKGROUND_END(this, Js::BackgroundRepeatMarkPhase);
         return Recycler::InvalidScanRootBytes;
     }
 
 #ifdef RECYCLER_STATS
-    Assert(this->backgroundRescanCount >= 1 && this->backgroundRescanCount <= RecyclerHeuristic::MaxBackgroundRepeatMarkCount);
+    Assert(this->backgroundRescanCount >= 1 &&
+           this->backgroundRescanCount <= RecyclerHeuristic::MaxBackgroundRepeatMarkCount);
     this->collectionStats.backgroundMarkData[this->backgroundRescanCount - 1] = this->collectionStats.markData;
 #endif
 
@@ -4216,16 +3467,13 @@ Recycler::BackgroundRepeatMark()
     return rescannedPageCount;
 }
 
-void
-Recycler::BackgroundMark()
-{
+void Recycler::BackgroundMark() {
     Assert(this->DoQueueTrackedObject());
     this->backgroundRescanCount = 0;
 
     this->DoBackgroundParallelMark();
 
-    if (this->NeedOOMRescan() || this->isAborting)
-    {
+    if (this->NeedOOMRescan() || this->isAborting) {
         return;
     }
 
@@ -4233,16 +3481,14 @@ Recycler::BackgroundMark()
     this->collectionStats.backgroundMarkData[0] = this->collectionStats.markData;
 #endif
 
-    if (PHASE_OFF1(Js::BackgroundRepeatMarkPhase))
-    {
+    if (PHASE_OFF1(Js::BackgroundRepeatMarkPhase)) {
         return;
     }
 
     // We always do one repeat mark pass.
     size_t rescannedPageCount = this->BackgroundRepeatMark();
 
-    if (this->NeedOOMRescan() || this->isAborting)
-    {
+    if (this->NeedOOMRescan() || this->isAborting) {
         // OOM'ed. Let's not continue
         return;
     }
@@ -4251,62 +3497,49 @@ Recycler::BackgroundMark()
 
     // If we rescanned enough pages in the previous repeat mark pass, then do one more
     // to try to reduce the amount of work we need to do in-thread
-    if (rescannedPageCount >= RecyclerHeuristic::BackgroundSecondRepeatMarkThreshold)
-    {
+    if (rescannedPageCount >= RecyclerHeuristic::BackgroundSecondRepeatMarkThreshold) {
         this->BackgroundRepeatMark();
 
-        if (this->NeedOOMRescan() || this->isAborting)
-        {
+        if (this->NeedOOMRescan() || this->isAborting) {
             // OOM'ed. Let's not continue
             return;
         }
     }
 }
 
-void
-Recycler::BackgroundMarkWeakRefs()
-{
+void Recycler::BackgroundMarkWeakRefs() {
     auto iterator = this->weakReferenceRegionList.GetIterator();
-    while (iterator.Next())
-    {
+    while (iterator.Next()) {
         RecyclerWeakReferenceRegion region = iterator.Data();
-        RecyclerWeakReferenceRegionItem<void*> *items = region.GetPtr();
+        RecyclerWeakReferenceRegionItem<void *> *items = region.GetPtr();
         size_t count = region.GetCount();
-        for (size_t index = 0; index < count; ++index)
-        {
-            RecyclerWeakReferenceRegionItem<void*> &item = items[index];
-            if (item.ptr == nullptr)
-            {
+        for (size_t index = 0; index < count; ++index) {
+            RecyclerWeakReferenceRegionItem<void *> &item = items[index];
+            if (item.ptr == nullptr) {
                 continue;
             }
 
-            if ((reinterpret_cast<uintptr_t>(item.heapBlock) & 0x1) == 0x1)
-            {
+            if ((reinterpret_cast<uintptr_t>(item.heapBlock) & 0x1) == 0x1) {
                 // This weak reference is already marked
                 continue;
             }
 
-            if (item.heapBlock == nullptr)
-            {
+            if (item.heapBlock == nullptr) {
                 item.heapBlock = this->FindHeapBlock(item.ptr);
-                if (item.heapBlock == nullptr)
-                {
+                if (item.heapBlock == nullptr) {
                     // This isn't a real weak reference, ignore it
                     continue;
                 }
             }
 
-            if (item.heapBlock->TestObjectMarkedBit(item.ptr))
-            {
-                item.heapBlock = reinterpret_cast<HeapBlock*>(reinterpret_cast<uintptr_t>(item.heapBlock) | 0x1);
+            if (item.heapBlock->TestObjectMarkedBit(item.ptr)) {
+                item.heapBlock = reinterpret_cast<HeapBlock *>(reinterpret_cast<uintptr_t>(item.heapBlock) | 0x1);
             }
         }
     }
 }
 
-void
-Recycler::BackgroundResetMarks()
-{
+void Recycler::BackgroundResetMarks() {
     RECYCLER_PROFILE_EXEC_BACKGROUND_BEGIN(this, Js::BackgroundResetMarksPhase);
     Assert(IsMarkStackEmpty());
     this->scanPinnedObjectMap = true;
@@ -4314,13 +3547,12 @@ Recycler::BackgroundResetMarks()
 
     heapBlockMap.ResetMarks();
 
-    autoHeap.ResetMarks(this->enableScanImplicitRoots ? ResetMarkFlags_InBackgroundThreadImplicitRoots : ResetMarkFlags_InBackgroundThread);
+    autoHeap.ResetMarks(this->enableScanImplicitRoots ? ResetMarkFlags_InBackgroundThreadImplicitRoots
+                                                      : ResetMarkFlags_InBackgroundThread);
     RECYCLER_PROFILE_EXEC_BACKGROUND_END(this, Js::BackgroundResetMarksPhase);
 }
 
-void
-Recycler::PrepareBackgroundFindRoots()
-{
+void Recycler::PrepareBackgroundFindRoots() {
     Assert(!this->hasPendingConcurrentFindRoot);
     this->hasPendingConcurrentFindRoot = true;
 
@@ -4336,19 +3568,15 @@ Recycler::PrepareBackgroundFindRoots()
     // Update the cached info for big blocks in the guest arena
 
     DListBase<GuestArenaAllocator>::EditingIterator guestArenaIter(&guestArenaList);
-    while (guestArenaIter.Next())
-    {
-        GuestArenaAllocator& allocator = guestArenaIter.Data();
+    while (guestArenaIter.Next()) {
+        GuestArenaAllocator &allocator = guestArenaIter.Data();
         allocator.SetLockBlockList(true);
 
-        if (allocator.pendingDelete)
-        {
+        if (allocator.pendingDelete) {
             Assert(this->hasPendingDeleteGuestArena);
             allocator.SetLockBlockList(false);
             guestArenaIter.RemoveCurrent(&HeapAllocator::Instance);
-        }
-        else if (this->backgroundFinishMarkCount == 0)
-        {
+        } else if (this->backgroundFinishMarkCount == 0) {
             // Update the cached info for big block
             allocator.GetBigBlocks(false);
         }
@@ -4356,17 +3584,13 @@ Recycler::PrepareBackgroundFindRoots()
     this->hasPendingDeleteGuestArena = false;
 }
 
-void
-Recycler::RevertPrepareBackgroundFindRoots()
-{
+void Recycler::RevertPrepareBackgroundFindRoots() {
     Assert(this->hasPendingConcurrentFindRoot);
     this->hasPendingConcurrentFindRoot = false;
     pinnedObjectMap.EnableResize();
 }
 
-size_t
-Recycler::BackgroundFindRoots()
-{
+size_t Recycler::BackgroundFindRoots() {
 #ifdef RECYCLER_STATS
     size_t lastMarkCount = this->collectionStats.markData.markCount;
 #endif
@@ -4387,17 +3611,15 @@ Recycler::BackgroundFindRoots()
 
     RECYCLER_PROFILE_EXEC_BACKGROUND_BEGIN(this, Js::BackgroundFindRootsPhase);
 
-    scanRootBytes += this->ScanPinnedObjects</*background = */true>();
+    scanRootBytes += this->ScanPinnedObjects</*background = */ true>();
 
     RECYCLER_PROFILE_EXEC_BACKGROUND_BEGIN(this, Js::FindRootArenaPhase);
     // background mark the guest arenas. Since we are in concurrent find root state
     // the main thread won't delete any arena, so concurrent reads to them are ok.
     DListBase<GuestArenaAllocator>::EditingIterator guestArenaIter(&guestArenaList);
-    while (guestArenaIter.Next())
-    {
-        GuestArenaAllocator& allocator = guestArenaIter.Data();
-        if (allocator.pendingDelete)
-        {
+    while (guestArenaIter.Next()) {
+        GuestArenaAllocator &allocator = guestArenaIter.Data();
+        if (allocator.pendingDelete) {
             // Skip guest arena that are already marked for delete
             Assert(this->hasPendingDeleteGuestArena);
             continue;
@@ -4417,9 +3639,7 @@ Recycler::BackgroundFindRoots()
     return scanRootBytes;
 }
 
-size_t
-Recycler::BackgroundFinishMark()
-{
+size_t Recycler::BackgroundFinishMark() {
     Assert(this->inPartialCollectMode || this->DoQueueTrackedObject());
     Assert(collectionState == CollectionStateConcurrentFinishMark);
     size_t rescannedRootBytes = FinishMarkRescan(true) * AutoSystemInfo::PageSize;
@@ -4432,49 +3652,39 @@ Recycler::BackgroundFinishMark()
     return rescannedRootBytes;
 }
 
-void
-Recycler::SweepPendingObjects(RecyclerSweepManager& recyclerSweepManager)
-{
+void Recycler::SweepPendingObjects(RecyclerSweepManager &recyclerSweepManager) {
     autoHeap.SweepPendingObjects(recyclerSweepManager);
 }
 
-void
-Recycler::ConcurrentTransferSweptObjects(RecyclerSweepManager& recyclerSweepManager)
-{
+void Recycler::ConcurrentTransferSweptObjects(RecyclerSweepManager &recyclerSweepManager) {
     Assert(!recyclerSweepManager.IsBackground());
     Assert((this->collectionState & Collection_TransferSwept) == Collection_TransferSwept);
-    if (this->hasBackgroundFinishPartial)
-    {
+    if (this->hasBackgroundFinishPartial) {
         this->hasBackgroundFinishPartial = false;
         this->ClearPartialCollect();
     }
     autoHeap.ConcurrentTransferSweptObjects(recyclerSweepManager);
 }
 
-void
-Recycler::ConcurrentPartialTransferSweptObjects(RecyclerSweepManager& recyclerSweepManager)
-{
+void Recycler::ConcurrentPartialTransferSweptObjects(RecyclerSweepManager &recyclerSweepManager) {
     Assert(!recyclerSweepManager.IsBackground());
     Assert(!this->hasBackgroundFinishPartial);
     autoHeap.ConcurrentPartialTransferSweptObjects(recyclerSweepManager);
 }
 
-BOOL
-Recycler::FinishConcurrentCollectWrapped(CollectionFlags flags)
-{
+BOOL Recycler::FinishConcurrentCollectWrapped(CollectionFlags flags) {
     this->allowDispose = (flags & CollectOverride_AllowDispose) == CollectOverride_AllowDispose;
     this->skipStack = ((flags & CollectOverride_SkipStack) != 0);
     DebugOnly(this->isConcurrentGCOnIdle = (flags == CollectOnScriptIdle));
-    BOOL collected = collectionWrapper->ExecuteRecyclerCollectionFunction(this, &Recycler::FinishConcurrentCollect, flags);
+    BOOL collected =
+        collectionWrapper->ExecuteRecyclerCollectionFunction(this, &Recycler::FinishConcurrentCollect, flags);
     return collected;
 }
-
 
 /**
  *  Compute ft1 - ft2, return result as a unsigned long
  */
-unsigned long DiffFileTimes(LPFILETIME ft1, LPFILETIME ft2)
-{
+unsigned long DiffFileTimes(LPFILETIME ft1, LPFILETIME ft2) {
     ULARGE_INTEGER ul1;
     ULARGE_INTEGER ul2;
     ul1.HighPart = ft1->dwHighDateTime;
@@ -4485,30 +3695,23 @@ unsigned long DiffFileTimes(LPFILETIME ft1, LPFILETIME ft2)
     return result;
 }
 
-BOOL
-Recycler::WaitForConcurrentThread(uint32_t waitTime, RecyclerWaitReason caller)
-{
+BOOL Recycler::WaitForConcurrentThread(uint32_t waitTime, RecyclerWaitReason caller) {
     Assert(this->IsConcurrentState() || this->collectionState == CollectionStateParallelMark);
 
     RECYCLER_PROFILE_EXEC_BEGIN(this, Js::ConcurrentWaitPhase);
 
-    if (concurrentThread != NULL)
-    {
+    if (concurrentThread != NULL) {
         // Set the priority back to normal before we wait to ensure it doesn't starve
         SetThreadPriority(this->concurrentThread, THREAD_PRIORITY_NORMAL);
     }
 
     uint32_t ret = WaitForSingleObject(concurrentWorkDoneEvent, waitTime);
 
-    if (concurrentThread != NULL)
-    {
-        if (ret == WAIT_TIMEOUT)
-        {
+    if (concurrentThread != NULL) {
+        if (ret == WAIT_TIMEOUT) {
             // Keep the priority boost.
             priorityBoost = true;
-        }
-        else
-        {
+        } else {
             Assert(ret == WAIT_OBJECT_0);
 
             // Back to below normal
@@ -4522,16 +3725,10 @@ Recycler::WaitForConcurrentThread(uint32_t waitTime, RecyclerWaitReason caller)
     return (ret == WAIT_OBJECT_0);
 }
 
-AutoProtectPages::AutoProtectPages(Recycler* recycler) :
-    recycler(recycler)
-{
-}
+AutoProtectPages::AutoProtectPages(Recycler *recycler) : recycler(recycler) {}
 
-BOOL
-Recycler::FinishConcurrentCollect(CollectionFlags flags)
-{
-    if (!this->IsConcurrentState())
-    {
+BOOL Recycler::FinishConcurrentCollect(CollectionFlags flags) {
+    if (!this->IsConcurrentState()) {
         Assert(false);
         return false;
     }
@@ -4540,8 +3737,9 @@ Recycler::FinishConcurrentCollect(CollectionFlags flags)
     [[maybe_unused]] Js::Phase concurrentPhase = Js::ConcurrentCollectPhase;
 #endif
     RECYCLER_PROFILE_EXEC_BEGIN2(this, Js::RecyclerPhase,
-        (concurrentPhase = ((this->inPartialCollectMode && this->IsConcurrentMarkState())?
-            Js::ConcurrentPartialCollectPhase : Js::ConcurrentCollectPhase)));
+                                 (concurrentPhase = ((this->inPartialCollectMode && this->IsConcurrentMarkState())
+                                                         ? Js::ConcurrentPartialCollectPhase
+                                                         : Js::ConcurrentCollectPhase)));
     // Don't do concurrent sweep if we have priority boosted.
     const BOOL forceInThread = flags & CollectOverride_ForceInThread;
     bool concurrent = (flags & CollectMode_Concurrent) != 0;
@@ -4550,19 +3748,19 @@ Recycler::FinishConcurrentCollect(CollectionFlags flags)
     collectionParam.priorityBoostConcurrentSweepOverride = priorityBoost;
 #endif
 
-    const uint32_t waitTime = forceInThread? INFINITE : RecyclerHeuristic::FinishConcurrentCollectWaitTime(this->GetRecyclerFlagsTable());
+    const uint32_t waitTime =
+        forceInThread ? INFINITE : RecyclerHeuristic::FinishConcurrentCollectWaitTime(this->GetRecyclerFlagsTable());
     const BOOL waited = WaitForConcurrentThread(waitTime, RecyclerWaitReason::FinishConcurrentCollect);
-    if (!waited)
-    {
+    if (!waited) {
         RECYCLER_PROFILE_EXEC_END2(this, concurrentPhase, Js::RecyclerPhase);
         return false;
     }
 
     bool needConcurrentSweep = false;
-    if (collectionState == CollectionStateRescanWait)
-    {
+    if (collectionState == CollectionStateRescanWait) {
 #ifdef RECYCLER_TRACE
-        PrintCollectTrace(this->inPartialCollectMode ? Js::ConcurrentPartialCollectPhase : Js::ConcurrentMarkPhase, true);
+        PrintCollectTrace(this->inPartialCollectMode ? Js::ConcurrentPartialCollectPhase : Js::ConcurrentMarkPhase,
+                          true);
 #endif
         SetCollectionState(CollectionStateRescanFindRoots);
 
@@ -4574,12 +3772,13 @@ Recycler::FinishConcurrentCollect(CollectionFlags flags)
         // and into the page allocator
         AutoProtectPages protectPages{this};
 
-        const bool backgroundFinishMark = !forceInThread && concurrent && ((flags & CollectOverride_BackgroundFinishMark) != 0);
-        const uint32_t finishMarkWaitTime = RecyclerHeuristic::BackgroundFinishMarkWaitTime(backgroundFinishMark, GetRecyclerFlagsTable());
+        const bool backgroundFinishMark =
+            !forceInThread && concurrent && ((flags & CollectOverride_BackgroundFinishMark) != 0);
+        const uint32_t finishMarkWaitTime =
+            RecyclerHeuristic::BackgroundFinishMarkWaitTime(backgroundFinishMark, GetRecyclerFlagsTable());
         size_t rescanRootBytes = FinishMark(finishMarkWaitTime);
 
-        if (rescanRootBytes == Recycler::InvalidScanRootBytes)
-        {
+        if (rescanRootBytes == Recycler::InvalidScanRootBytes) {
             Assert(this->IsMarkState());
             RECYCLER_PROFILE_EXEC_END2(this, concurrentPhase, Js::RecyclerPhase);
             // we timeout trying to mark.
@@ -4591,9 +3790,7 @@ Recycler::FinishConcurrentCollect(CollectionFlags flags)
 #endif
 
         needConcurrentSweep = this->Sweep(rescanRootBytes, concurrent, true);
-    }
-    else
-    {
+    } else {
         AssertMsg(this->collectionState == CollectionStateTransferSweptWait, "Do we need to handle this state?");
         FinishTransferSwept(flags);
     }
@@ -4602,14 +3799,10 @@ Recycler::FinishConcurrentCollect(CollectionFlags flags)
 
     FinishCollection(needConcurrentSweep);
 
-    if (!this->CollectionInProgress())
-    {
-        if (NeedExhaustiveRepeatCollect())
-        {
+    if (!this->CollectionInProgress()) {
+        if (NeedExhaustiveRepeatCollect()) {
             DoCollect(static_cast<CollectionFlags>(flags & ~CollectMode_Partial));
-        }
-        else
-        {
+        } else {
             EndCollection();
         }
     }
@@ -4617,9 +3810,7 @@ Recycler::FinishConcurrentCollect(CollectionFlags flags)
     return true;
 }
 
-void
-Recycler::FinishTransferSwept(CollectionFlags flags)
-{
+void Recycler::FinishTransferSwept(CollectionFlags flags) {
     Assert(collectionState == CollectionStateTransferSweptWait);
 #ifdef RECYCLER_TRACE
     PrintCollectTrace(Js::ConcurrentSweepPhase, true);
@@ -4632,23 +3823,17 @@ Recycler::FinishTransferSwept(CollectionFlags flags)
 
     Assert(this->recyclerSweepManager != nullptr);
     Assert(!this->recyclerSweepManager->IsBackground());
-    if (this->inPartialCollectMode)
-    {
+    if (this->inPartialCollectMode) {
         ConcurrentPartialTransferSweptObjects(*this->recyclerSweepManager);
-    }
-    else
-    {
+    } else {
         ConcurrentTransferSweptObjects(*this->recyclerSweepManager);
     }
     recyclerSweepManager->EndSweep();
-
 }
 
-unsigned int
-Recycler::StaticThreadProc(void * lpParameter, void *threadHandle)
-{
+unsigned int Recycler::StaticThreadProc(void *lpParameter, void *threadHandle) {
     uint32_t ret = static_cast<uint32_t>(-1);
-    Recycler * recycler = static_cast<Recycler*>(lpParameter);
+    Recycler *recycler = static_cast<Recycler *>(lpParameter);
 
 #if DBG
     recycler->concurrentThreadExited = false;
@@ -4657,36 +3842,27 @@ Recycler::StaticThreadProc(void * lpParameter, void *threadHandle)
     return ret;
 }
 
-void
-Recycler::StaticBackgroundWorkCallback(void * callbackData)
-{
-    Recycler * recycler = static_cast<Recycler*>(callbackData);
+void Recycler::StaticBackgroundWorkCallback(void *callbackData) {
+    Recycler *recycler = static_cast<Recycler *>(callbackData);
     recycler->DoBackgroundWork(true);
 }
 
-void
-Recycler::DoBackgroundWork(bool forceForeground)
-{
-    if (this->collectionState == CollectionStateConcurrentWrapperCallback)
-    {
+void Recycler::DoBackgroundWork(bool forceForeground) {
+    if (this->collectionState == CollectionStateConcurrentWrapperCallback) {
         this->collectionWrapper->ConcurrentCallback();
-    }
-    else if (this->collectionState == CollectionStateParallelMark)
-    {
+    } else if (this->collectionState == CollectionStateParallelMark) {
         this->ProcessParallelMark(false, &this->markContext);
-    }
-    else if (this->IsConcurrentMarkState())
-    {
-        RECYCLER_PROFILE_EXEC_BACKGROUND_BEGIN(this, this->collectionState == CollectionStateConcurrentFinishMark?
-            Js::BackgroundFinishMarkPhase : Js::ConcurrentMarkPhase);
+    } else if (this->IsConcurrentMarkState()) {
+        RECYCLER_PROFILE_EXEC_BACKGROUND_BEGIN(this,
+                                               this->collectionState == CollectionStateConcurrentFinishMark
+                                                   ? Js::BackgroundFinishMarkPhase
+                                                   : Js::ConcurrentMarkPhase);
         DebugOnly(this->markContext.GetPageAllocator()->SetConcurrentThreadId(::GetCurrentThreadId()));
         Assert(this->enableConcurrentMark);
-        if (this->collectionState != CollectionStateConcurrentFinishMark)
-        {
+        if (this->collectionState != CollectionStateConcurrentFinishMark) {
             this->StartQueueTrackedObject();
         }
-        switch (this->collectionState)
-        {
+        switch (this->collectionState) {
         case CollectionStateConcurrentResetMarks:
             this->BackgroundResetMarks();
             this->BackgroundResetWriteWatchAll();
@@ -4713,14 +3889,14 @@ Recycler::DoBackgroundWork(bool forceForeground)
             Assert(false);
             break;
         };
-        RECYCLER_PROFILE_EXEC_BACKGROUND_END(this, this->collectionState == CollectionStateConcurrentFinishMark?
-            Js::BackgroundFinishMarkPhase : Js::ConcurrentMarkPhase);
+        RECYCLER_PROFILE_EXEC_BACKGROUND_END(this,
+                                             this->collectionState == CollectionStateConcurrentFinishMark
+                                                 ? Js::BackgroundFinishMarkPhase
+                                                 : Js::ConcurrentMarkPhase);
 
         this->SetCollectionState(CollectionStateRescanWait);
         DebugOnly(this->markContext.GetPageAllocator()->ClearConcurrentThreadId());
-    }
-    else
-    {
+    } else {
         Assert(this->enableConcurrentSweep);
 
         {
@@ -4734,8 +3910,8 @@ Recycler::DoBackgroundWork(bool forceForeground)
             Assert(this->recyclerSweepManager != nullptr);
             this->recyclerSweepManager->BackgroundSweep();
 
-            // If allocations were allowed during concurrent sweep then the allocableHeapBlock lists still needs to be swept so we
-            // will remain in CollectionStateConcurrentSweepPass1Wait state.
+            // If allocations were allowed during concurrent sweep then the allocableHeapBlock lists still needs to be
+            // swept so we will remain in CollectionStateConcurrentSweepPass1Wait state.
         }
         {
 
@@ -4755,9 +3931,7 @@ Recycler::DoBackgroundWork(bool forceForeground)
     collectionWrapper->WaitCollectionCallBack();
 }
 
-uint32_t
-Recycler::ThreadProc()
-{
+uint32_t Recycler::ThreadProc() {
     Assert(this->IsConcurrentEnabled());
 
     // We do this before we set the concurrentWorkDoneEvent because GetModuleHandleEx requires
@@ -4779,21 +3953,18 @@ Recycler::ThreadProc()
 #if defined(DBG) && defined(PROFILE_EXEC)
     this->backgroundProfilerPageAllocator.SetConcurrentThreadId(::GetCurrentThreadId());
 #endif
-    uint32_t handleCount = this->concurrentIdleDecommitEvent? 2 : 1;
-    HANDLE handles[2] = { this->concurrentWorkReadyEvent, this->concurrentIdleDecommitEvent };
-    do
-    {
+    uint32_t handleCount = this->concurrentIdleDecommitEvent ? 2 : 1;
+    HANDLE handles[2] = {this->concurrentWorkReadyEvent, this->concurrentIdleDecommitEvent};
+    do {
         needIdleDecommitSignal = IdleDecommitSignal_None;
 
         uint32_t waitTime = autoHeap.IdleDecommit();
-        if (waitTime == INFINITE)
-        {
-            uint32_t ret = ::InterlockedCompareExchange(&needIdleDecommitSignal, IdleDecommitSignal_NeedSignal, IdleDecommitSignal_None);
-            if (ret == IdleDecommitSignal_NeedTimer)
-            {
+        if (waitTime == INFINITE) {
+            uint32_t ret = ::InterlockedCompareExchange(&needIdleDecommitSignal, IdleDecommitSignal_NeedSignal,
+                                                        IdleDecommitSignal_None);
+            if (ret == IdleDecommitSignal_NeedTimer) {
 #if DBG
-                if (GetRecyclerFlagsTable().Trace.IsEnabled(Js::IdleDecommitPhase))
-                {
+                if (GetRecyclerFlagsTable().Trace.IsEnabled(Js::IdleDecommitPhase)) {
                     Output::Print(u"Recycler Thread IdleDecommit Need Timer\n");
                     Output::Flush();
                 }
@@ -4802,10 +3973,8 @@ Recycler::ThreadProc()
             }
         }
 #if DBG
-        else
-        {
-            if (GetRecyclerFlagsTable().Trace.IsEnabled(Js::IdleDecommitPhase))
-            {
+        else {
+            if (GetRecyclerFlagsTable().Trace.IsEnabled(Js::IdleDecommitPhase)) {
                 Output::Print(u"Recycler Thread IdleDecommit Wait %d\n", waitTime);
                 Output::Flush();
             }
@@ -4814,18 +3983,14 @@ Recycler::ThreadProc()
 
         uint32_t result = WaitForMultipleObjectsEx(handleCount, handles, FALSE, waitTime, FALSE);
 
-        if (result != WAIT_OBJECT_0)
-        {
-            Assert((handleCount == 2 && result == WAIT_OBJECT_0 + 1) || (waitTime != INFINITE && result == WAIT_TIMEOUT));
+        if (result != WAIT_OBJECT_0) {
+            Assert((handleCount == 2 && result == WAIT_OBJECT_0 + 1) ||
+                   (waitTime != INFINITE && result == WAIT_TIMEOUT));
 #if DBG
-            if (GetRecyclerFlagsTable().Trace.IsEnabled(Js::IdleDecommitPhase))
-            {
-                if (result == WAIT_TIMEOUT)
-                {
+            if (GetRecyclerFlagsTable().Trace.IsEnabled(Js::IdleDecommitPhase)) {
+                if (result == WAIT_TIMEOUT) {
                     Output::Print(u"Recycler Thread IdleDecommit Timeout: %d\n", waitTime);
-                }
-                else
-                {
+                } else {
                     Output::Print(u"Recycler Thread IdleDecommit Signaled\n");
                 }
                 Output::Flush();
@@ -4833,8 +3998,7 @@ Recycler::ThreadProc()
 #endif
             continue;
         }
-        if (this->collectionState == CollectionStateExit)
-        {
+        if (this->collectionState == CollectionStateExit) {
 #if DBG
             this->concurrentThreadExited = true;
 #endif
@@ -4842,31 +4006,22 @@ Recycler::ThreadProc()
         }
 
         DoBackgroundWork();
-    }
-    while (true);
+    } while (true);
     SetEvent(this->concurrentWorkDoneEvent);
 
     return 0;
 }
 
-
-void
-Recycler::FinishCollection(bool needConcurrentSweep)
-{
+void Recycler::FinishCollection(bool needConcurrentSweep) {
     Assert(!!this->InConcurrentSweep() == needConcurrentSweep);
-    if (!needConcurrentSweep)
-    {
+    if (!needConcurrentSweep) {
         FinishCollection();
-    }
-    else
-    {
+    } else {
         FinishDisposeObjects();
     }
 }
 
-void
-Recycler::FinishCollection()
-{
+void Recycler::FinishCollection() {
     Assert(!this->hasBackgroundFinishPartial);
     Assert(!this->hasPendingDeleteGuestArena);
 
@@ -4875,8 +4030,8 @@ Recycler::FinishCollection()
 
     {
         AutoSwitchCollectionStates collectionState(this,
-            /* entry  state */ CollectionStatePostCollectionCallback,
-            /* exit   state */ CollectionStateNotCollecting);
+                                                   /* entry  state */ CollectionStatePostCollectionCallback,
+                                                   /* exit   state */ CollectionStateNotCollecting);
 
         collectionWrapper->PostCollectionCallBack();
     }
@@ -4884,8 +4039,7 @@ Recycler::FinishCollection()
     this->backgroundFinishMarkCount = 0;
 
     // Do a partial page decommit now
-    if (decommitOnFinish)
-    {
+    if (decommitOnFinish) {
         autoHeap.DecommitNow(false);
         this->decommitOnFinish = false;
     }
@@ -4902,8 +4056,7 @@ Recycler::FinishCollection()
     FinishDisposeObjects();
 
 #ifdef RECYCLER_FINALIZE_CHECK
-    if (!this->IsMarkState())
-    {
+    if (!this->IsMarkState()) {
         this->VerifyFinalize();
     }
 #endif
@@ -4915,21 +4068,16 @@ Recycler::FinishCollection()
     RECORD_TIMESTAMP(currentCollectionEndTime);
 }
 
-void
-Recycler::SetCollectionWrapper(RecyclerCollectionWrapper * wrapper)
-{
+void Recycler::SetCollectionWrapper(RecyclerCollectionWrapper *wrapper) {
     this->collectionWrapper = wrapper;
     this->Cookie = wrapper->GetRandomNumber();
 }
 
 // TODO: (leish) remove following function? seems not make sense to re-allocate in recycler
-char *
-Recycler::Realloc(void* buffer, size_t existingBytes, size_t requestedBytes, bool truncate)
-{
+char *Recycler::Realloc(void *buffer, size_t existingBytes, size_t requestedBytes, bool truncate) {
     Assert(requestedBytes > 0);
 
-    if (existingBytes == 0)
-    {
+    if (existingBytes == 0) {
         Assert(buffer == nullptr);
         return Alloc(requestedBytes);
     }
@@ -4942,56 +4090,43 @@ Recycler::Realloc(void* buffer, size_t existingBytes, size_t requestedBytes, boo
     size_t nbytesExisting = AllocSizeMath::Align(existingBytes, HeapConstants::ObjectGranularity);
     Assert(nbytesExisting >= existingBytes);
 
-    if (nbytes == nbytesExisting)
-    {
-        return static_cast<char*>(buffer);
+    if (nbytes == nbytesExisting) {
+        return static_cast<char *>(buffer);
     }
 
-    char* replacementBuf = this->Alloc(requestedBytes);
-    if (replacementBuf != nullptr)
-    {
+    char *replacementBuf = this->Alloc(requestedBytes);
+    if (replacementBuf != nullptr) {
         // Truncate
-        if (existingBytes > requestedBytes && truncate)
-        {
+        if (existingBytes > requestedBytes && truncate) {
             js_memcpy_s(replacementBuf, requestedBytes, buffer, requestedBytes);
-        }
-        else
-        {
+        } else {
             js_memcpy_s(replacementBuf, requestedBytes, buffer, existingBytes);
         }
     }
 
-    if (nbytesExisting > 0)
-    {
+    if (nbytesExisting > 0) {
         this->Free(buffer, nbytesExisting);
     }
 
     return replacementBuf;
 }
 
-
-bool
-Recycler::ForceSweepObject()
-{
+bool Recycler::ForceSweepObject() {
 #if DBG
     // Force sweeping the object so we can assert that we are not sweeping objects that are still implicit roots
-    if (this->enableScanImplicitRoots)
-    {
+    if (this->enableScanImplicitRoots) {
         return true;
     }
 #endif
     return false;
 }
 
-bool
-Recycler::ShouldIdleCollectOnExit()
-{
+bool Recycler::ShouldIdleCollectOnExit() {
     // Always reset partial heuristics even if we are not doing idle collecting
     // So we don't carry the heuristics to the next script activation
     this->ResetPartialHeuristicCounters();
 
-    if (this->CollectionInProgress())
-    {
+    if (this->CollectionInProgress()) {
 
         // Don't schedule an idle collect if there is a collection going on already
         // IDLE-GC-TODO: Fix ResetHeuristics in the GC so we can detect memory allocation during
@@ -4999,8 +4134,7 @@ Recycler::ShouldIdleCollectOnExit()
         return false;
     }
 
-    if (CUSTOM_PHASE_FORCE1(GetRecyclerFlagsTable(), Js::IdleCollectPhase))
-    {
+    if (CUSTOM_PHASE_FORCE1(GetRecyclerFlagsTable(), Js::IdleCollectPhase)) {
         return true;
     }
 
@@ -5009,19 +4143,16 @@ Recycler::ShouldIdleCollectOnExit()
     // the size of allocation is larger than 32M. This is similar to CollectionAllocation logic, just
     // earlier in both time heuristic and size heuristic, so we can do some concurrent GC while we are
     // not in script.
-    if (autoHeap.uncollectedAllocBytes >= RecyclerHeuristic::Instance.MaxUncollectedAllocBytesOnExit
-        && GetTickCount() > nextTime)
-    {
+    if (autoHeap.uncollectedAllocBytes >= RecyclerHeuristic::Instance.MaxUncollectedAllocBytesOnExit &&
+        GetTickCount() > nextTime) {
 #ifdef RECYCLER_TRACE
-        if (CUSTOM_PHASE_TRACE1(GetRecyclerFlagsTable(), Js::IdleCollectPhase))
-        {
-            if (autoHeap.uncollectedAllocBytes >= RecyclerHeuristic::Instance.MaxUncollectedAllocBytesOnExit)
-            {
-                Output::Print(u"%04X> Idle collect on exit: alloc %d\n", ::GetCurrentThreadId(), autoHeap.uncollectedAllocBytes);
-            }
-            else
-            {
-                Output::Print(u"%04X> Idle collect on exit: time %d\n", ::GetCurrentThreadId(), tickCountNextCollection - GetTickCount());
+        if (CUSTOM_PHASE_TRACE1(GetRecyclerFlagsTable(), Js::IdleCollectPhase)) {
+            if (autoHeap.uncollectedAllocBytes >= RecyclerHeuristic::Instance.MaxUncollectedAllocBytesOnExit) {
+                Output::Print(u"%04X> Idle collect on exit: alloc %d\n", ::GetCurrentThreadId(),
+                              autoHeap.uncollectedAllocBytes);
+            } else {
+                Output::Print(u"%04X> Idle collect on exit: time %d\n", ::GetCurrentThreadId(),
+                              tickCountNextCollection - GetTickCount());
             }
             Output::Flush();
         }
@@ -5036,17 +4167,12 @@ Recycler::ShouldIdleCollectOnExit()
     return (autoHeap.uncollectedAllocBytes >= RecyclerHeuristic::IdleUncollectedAllocBytesCollection);
 }
 
-bool
-RecyclerParallelThread::StartConcurrent()
-{
-    if (this->recycler->threadService->HasCallback())
-    {
+bool RecyclerParallelThread::StartConcurrent() {
+    if (this->recycler->threadService->HasCallback()) {
         // This may be the first time.  If so, initialize by creating the doneEvent.
-        if (this->concurrentWorkDoneEvent == NULL)
-        {
+        if (this->concurrentWorkDoneEvent == NULL) {
             this->concurrentWorkDoneEvent = CreateEventW(FALSE, FALSE);
-            if (this->concurrentWorkDoneEvent == nullptr)
-            {
+            if (this->concurrentWorkDoneEvent == nullptr) {
                 return false;
             }
         }
@@ -5055,20 +4181,14 @@ RecyclerParallelThread::StartConcurrent()
         Assert(concurrentWorkReadyEvent == NULL);
 
         // Invoke thread service to process work
-        if (!this->recycler->threadService->Invoke(RecyclerParallelThread::StaticBackgroundWorkCallback, this))
-        {
+        if (!this->recycler->threadService->Invoke(RecyclerParallelThread::StaticBackgroundWorkCallback, this)) {
             return false;
         }
-    }
-    else
-    {
+    } else {
         // This may be the first time.  If so, initialize and create thread.
-        if (this->concurrentWorkDoneEvent == NULL)
-        {
+        if (this->concurrentWorkDoneEvent == NULL) {
             return this->EnableConcurrent(false);
-        }
-        else
-        {
+        } else {
             Assert(this->concurrentThread != NULL);
             Assert(this->concurrentWorkReadyEvent != NULL);
 
@@ -5079,9 +4199,7 @@ RecyclerParallelThread::StartConcurrent()
     return true;
 }
 
-bool
-RecyclerParallelThread::EnableConcurrent(bool waitForThread)
-{
+bool RecyclerParallelThread::EnableConcurrent(bool waitForThread) {
     this->synchronizeOnStartup = waitForThread;
 
     Assert(this->concurrentWorkDoneEvent == NULL);
@@ -5089,35 +4207,30 @@ RecyclerParallelThread::EnableConcurrent(bool waitForThread)
     Assert(this->concurrentThread == NULL);
 
     this->concurrentWorkDoneEvent = CreateEventW(FALSE, FALSE);
-    if (this->concurrentWorkDoneEvent == nullptr)
-    {
+    if (this->concurrentWorkDoneEvent == nullptr) {
         return false;
     }
 
     this->concurrentWorkReadyEvent = CreateEventW(FALSE, FALSE);
-    if (this->concurrentWorkReadyEvent == nullptr)
-    {
+    if (this->concurrentWorkReadyEvent == nullptr) {
         CloseHandle(this->concurrentWorkDoneEvent);
         this->concurrentWorkDoneEvent = NULL;
         return false;
     }
 
-    auto threadHandle = PlatformAgnostic::Thread::Create(&RecyclerParallelThread::StaticThreadProc,
-                                                         this, PlatformAgnostic::Thread::ThreadInitStackSizeParamIsAReservation,
-                                                         u"Chakra Recycler Parallel Thread");
+    auto threadHandle = PlatformAgnostic::Thread::Create(
+        &RecyclerParallelThread::StaticThreadProc, this,
+        PlatformAgnostic::Thread::ThreadInitStackSizeParamIsAReservation, u"Chakra Recycler Parallel Thread");
 
-    if (threadHandle != PlatformAgnostic::Thread::InvalidHandle)
-    {
+    if (threadHandle != PlatformAgnostic::Thread::InvalidHandle) {
         this->concurrentThread = reinterpret_cast<HANDLE>(threadHandle);
     }
 
-    if (this->concurrentThread != nullptr && waitForThread)
-    {
+    if (this->concurrentThread != nullptr && waitForThread) {
         // Wait for thread to initialize
-        HANDLE handle[2] = { this->concurrentWorkDoneEvent, this->concurrentThread };
+        HANDLE handle[2] = {this->concurrentWorkDoneEvent, this->concurrentThread};
         uint32_t ret = WaitForMultipleObjectsEx(2, handle, FALSE, INFINITE, FALSE);
-        if (ret == WAIT_OBJECT_0)
-        {
+        if (ret == WAIT_OBJECT_0) {
             return true;
         }
 
@@ -5125,8 +4238,7 @@ RecyclerParallelThread::EnableConcurrent(bool waitForThread)
         concurrentThread = nullptr;
     }
 
-    if (this->concurrentThread == nullptr)
-    {
+    if (this->concurrentThread == nullptr) {
         CloseHandle(this->concurrentWorkDoneEvent);
         this->concurrentWorkDoneEvent = NULL;
         CloseHandle(this->concurrentWorkReadyEvent);
@@ -5137,17 +4249,13 @@ RecyclerParallelThread::EnableConcurrent(bool waitForThread)
     return true;
 }
 
-
 template <uint parallelId>
-void
-Recycler::ParallelWorkFunc()
-{
+void Recycler::ParallelWorkFunc() {
     Assert(parallelId == 0 || parallelId == 1);
 
-    MarkContext * markContext = (parallelId == 0 ? &this->parallelMarkContext2 : &this->parallelMarkContext3);
+    MarkContext *markContext = (parallelId == 0 ? &this->parallelMarkContext2 : &this->parallelMarkContext3);
 
-    switch (this->collectionState)
-    {
+    switch (this->collectionState) {
     case CollectionStateParallelMark:
         this->ProcessParallelMark(false, markContext);
         break;
@@ -5161,9 +4269,7 @@ Recycler::ParallelWorkFunc()
     }
 }
 
-void
-RecyclerParallelThread::WaitForConcurrent()
-{
+void RecyclerParallelThread::WaitForConcurrent() {
     Assert(this->concurrentThread != NULL || this->recycler->threadService->HasCallback());
     Assert(this->concurrentWorkDoneEvent != NULL);
 
@@ -5171,31 +4277,25 @@ RecyclerParallelThread::WaitForConcurrent()
     Assert(ret == WAIT_OBJECT_0);
 }
 
-void
-RecyclerParallelThread::Shutdown()
-{
+void RecyclerParallelThread::Shutdown() {
     Assert(this->recycler->collectionState == CollectionStateExit);
 
-    if (this->recycler->threadService->HasCallback())
-    {
-        if (this->concurrentWorkDoneEvent != NULL)
-        {
+    if (this->recycler->threadService->HasCallback()) {
+        if (this->concurrentWorkDoneEvent != NULL) {
             CloseHandle(this->concurrentWorkDoneEvent);
             this->concurrentWorkDoneEvent = NULL;
         }
-    }
-    else
-    {
-        if (this->concurrentThread != NULL)
-        {
-            HANDLE handles[2] = { concurrentWorkDoneEvent, concurrentThread };
+    } else {
+        if (this->concurrentThread != NULL) {
+            HANDLE handles[2] = {concurrentWorkDoneEvent, concurrentThread};
 
             SetEvent(concurrentWorkReadyEvent);
 
-            // During process shutdown, OS might kill this (recycler parallel i.e. concurrent) thread and it will not get chance to signal concurrentWorkDoneEvent.
-            // When we are performing shutdown of main (recycler) thread here, if we wait on concurrentWorkDoneEvent, WaitForObject() will never return.
-            // Hence wait for concurrentWorkDoneEvent + concurrentThread so if concurrentThread got killed, WaitForObject() will return and we will
-            // proceed further.
+            // During process shutdown, OS might kill this (recycler parallel i.e. concurrent) thread and it will not
+            // get chance to signal concurrentWorkDoneEvent. When we are performing shutdown of main (recycler) thread
+            // here, if we wait on concurrentWorkDoneEvent, WaitForObject() will never return. Hence wait for
+            // concurrentWorkDoneEvent + concurrentThread so if concurrentThread got killed, WaitForObject() will return
+            // and we will proceed further.
             [[maybe_unused]] uint32_t fRet = WaitForMultipleObjectsEx(2, handles, FALSE, INFINITE, FALSE);
             AssertMsg(fRet != WAIT_FAILED, "Check handles passed to WaitForMultipleObjectsEx.");
 
@@ -5214,12 +4314,10 @@ RecyclerParallelThread::Shutdown()
 }
 
 // static
-unsigned int
-RecyclerParallelThread::StaticThreadProc(void * lpParameter, void *threadHandle)
-{
+unsigned int RecyclerParallelThread::StaticThreadProc(void *lpParameter, void *threadHandle) {
     uint32_t ret = static_cast<uint32_t>(-1);
-    RecyclerParallelThread * parallelThread = static_cast<RecyclerParallelThread*>(lpParameter);
-    Recycler * recycler = parallelThread->recycler;
+    RecyclerParallelThread *parallelThread = static_cast<RecyclerParallelThread *>(lpParameter);
+    Recycler *recycler = parallelThread->recycler;
     RecyclerParallelThread::WorkFunc workFunc = parallelThread->workFunc;
 
     Assert(recycler->IsConcurrentEnabled());
@@ -5227,18 +4325,15 @@ RecyclerParallelThread::StaticThreadProc(void * lpParameter, void *threadHandle)
     // If this thread is created on demand we already have work to process and do not need to wait
     bool mustWait = parallelThread->synchronizeOnStartup;
 
-    do
-    {
-        if (mustWait)
-        {
+    do {
+        if (mustWait) {
             // Signal completion and wait for next work
             SetEvent(parallelThread->concurrentWorkDoneEvent);
             [[maybe_unused]] uint32_t result = WaitForSingleObject(parallelThread->concurrentWorkReadyEvent, INFINITE);
             Assert(result == WAIT_OBJECT_0);
         }
 
-        if (recycler->collectionState == CollectionStateExit)
-        {
+        if (recycler->collectionState == CollectionStateExit) {
             // Exit thread
             break;
         }
@@ -5248,8 +4343,7 @@ RecyclerParallelThread::StaticThreadProc(void * lpParameter, void *threadHandle)
 
         // We always wait after the first time
         mustWait = true;
-    }
-    while (true);
+    } while (true);
 
     // Signal to main thread that we have stopped processing and will shut down.
     // Note that after this point, we cannot access anything on the Recycler instance
@@ -5260,13 +4354,10 @@ RecyclerParallelThread::StaticThreadProc(void * lpParameter, void *threadHandle)
     return ret;
 }
 
-
 // static
-void
-RecyclerParallelThread::StaticBackgroundWorkCallback(void * callbackData)
-{
-    RecyclerParallelThread * parallelThread = static_cast<RecyclerParallelThread*>(callbackData);
-    Recycler * recycler = parallelThread->recycler;
+void RecyclerParallelThread::StaticBackgroundWorkCallback(void *callbackData) {
+    RecyclerParallelThread *parallelThread = static_cast<RecyclerParallelThread *>(callbackData);
+    Recycler *recycler = parallelThread->recycler;
     RecyclerParallelThread::WorkFunc workFunc = parallelThread->workFunc;
 
     (recycler->*workFunc)();
@@ -5275,9 +4366,7 @@ RecyclerParallelThread::StaticBackgroundWorkCallback(void * callbackData)
 }
 
 #ifdef RECYCLER_TRACE
-void
-Recycler::CaptureCollectionParam(CollectionFlags flags, bool repeat)
-{
+void Recycler::CaptureCollectionParam(CollectionFlags flags, bool repeat) {
     collectionParam.priorityBoostConcurrentSweepOverride = false;
     collectionParam.repeat = repeat;
     collectionParam.finishOnly = false;
@@ -5289,127 +4378,90 @@ Recycler::CaptureCollectionParam(CollectionFlags flags, bool repeat)
     collectionParam.unusedPartialCollectFreeBytes = autoHeap.unusedPartialCollectFreeBytes;
 }
 
-void
-Recycler::PrintCollectTrace(Js::Phase phase, bool finish, bool noConcurrentWork)
-{
-    if (GetRecyclerFlagsTable().Trace.IsEnabled(Js::RecyclerPhase) ||
-        GetRecyclerFlagsTable().Trace.IsEnabled(phase))
-    {
+void Recycler::PrintCollectTrace(Js::Phase phase, bool finish, bool noConcurrentWork) {
+    if (GetRecyclerFlagsTable().Trace.IsEnabled(Js::RecyclerPhase) || GetRecyclerFlagsTable().Trace.IsEnabled(phase)) {
         const BOOL allocSize = collectionParam.flags & CollectHeuristic_AllocSize;
         const BOOL timedIfScriptActive = collectionParam.flags & CollectHeuristic_TimeIfScriptActive;
         const BOOL timedIfInScript = collectionParam.flags & CollectHeuristic_TimeIfInScript;
-        const BOOL timed = (timedIfScriptActive && isScriptActive) || (timedIfInScript && isInScript) || (collectionParam.flags & CollectHeuristic_Time);
+        const BOOL timed = (timedIfScriptActive && isScriptActive) || (timedIfInScript && isInScript) ||
+            (collectionParam.flags & CollectHeuristic_Time);
         const BOOL concurrent = collectionParam.flags & CollectMode_Concurrent;
         const BOOL finishConcurrent = collectionParam.flags & CollectOverride_FinishConcurrent;
         const BOOL exhaustive = collectionParam.flags & CollectMode_Exhaustive;
         const BOOL forceInThread = collectionParam.flags & CollectOverride_ForceInThread;
         const BOOL forceFinish = collectionParam.flags & CollectOverride_ForceFinish;
 
-        BOOL partial = collectionParam.flags & CollectMode_Partial ;
+        BOOL partial = collectionParam.flags & CollectMode_Partial;
 
         Output::Print(u"%04X> RC(%p): %s%s%s%s%s%s%s:", this->mainThreadId, this,
-            collectionParam.domCollect? u"[DOM] " : u"",
-            collectionParam.repeat? u"[Repeat] ": u"",
-            this->inDispose? u"[Nested]" : u"",
-            forceInThread? u"Force In thread " : u"",
-            finish? u"Finish " : u"",
-            exhaustive? u"Exhaustive " : u"",
-            Js::PhaseNames[phase]);
+                      collectionParam.domCollect ? u"[DOM] " : u"", collectionParam.repeat ? u"[Repeat] " : u"",
+                      this->inDispose ? u"[Nested]" : u"", forceInThread ? u"Force In thread " : u"",
+                      finish ? u"Finish " : u"", exhaustive ? u"Exhaustive " : u"", Js::PhaseNames[phase]);
 
-        if (noConcurrentWork)
-        {
+        if (noConcurrentWork) {
             Assert(finish);
             Output::Print(u" No concurrent work");
-        }
-        else if (collectionParam.finishOnly)
-        {
+        } else if (collectionParam.finishOnly) {
             Assert(!collectionParam.repeat);
             Assert(finish);
-            if (collectionState == CollectionStateRescanWait)
-            {
-                if (forceFinish)
-                {
+            if (collectionState == CollectionStateRescanWait) {
+                if (forceFinish) {
                     Output::Print(u" Force finish mark and sweep");
-                }
-                else if (concurrent && this->enableConcurrentSweep)
-                {
-                    if (!collectionParam.priorityBoostConcurrentSweepOverride)
-                    {
+                } else if (concurrent && this->enableConcurrentSweep) {
+                    if (!collectionParam.priorityBoostConcurrentSweepOverride) {
                         Output::Print(u" Finish mark and start concurrent sweep");
-                    }
-                    else
-                    {
+                    } else {
                         Output::Print(u" Finish mark and sweep (priority boost overridden concurrent sweep)");
                     }
-                }
-                else
-                {
+                } else {
                     Output::Print(u" Finish mark and sweep");
                 }
-            }
-            else
-            {
+            } else {
                 Assert(collectionState == CollectionStateTransferSweptWait);
-                if (forceFinish)
-                {
+                if (forceFinish) {
                     Output::Print(u" Force finish sweep");
-                }
-                else
-                {
+                } else {
                     Output::Print(u" Finish sweep");
                 }
             }
-        }
-        else
-        {
-            if (finish && !concurrent)
-            {
+        } else {
+            if (finish && !concurrent) {
                 Output::Print(u" Not concurrent collect");
             }
-            if ((finish && finishConcurrent))
-            {
+            if ((finish && finishConcurrent)) {
                 Output::Print(u" No heuristic");
-            }
-            else if (finish && priorityBoost)
-            {
+            } else if (finish && priorityBoost) {
                 Output::Print(u" Priority boost no heuristic");
-            }
-            else
-            {
+            } else {
                 Output::SkipToColumn(50);
                 bool byteCountUsed = false;
                 bool timeUsed = false;
 
                 bool newPageUsed = false;
-                if (phase == Js::PartialCollectPhase || phase == Js::ConcurrentPartialCollectPhase)
-                {
+                if (phase == Js::PartialCollectPhase || phase == Js::ConcurrentPartialCollectPhase) {
                     Assert(collectionParam.flags & CollectMode_Partial);
                     newPageUsed = !!allocSize;
-                }
-                else if (partial && collectionParam.inPartialCollectMode && collectionParam.uncollectedNewPageCount > collectionParam.uncollectedNewPageCountPartialCollect)
-                {
+                } else if (partial && collectionParam.inPartialCollectMode &&
+                           collectionParam.uncollectedNewPageCount >
+                               collectionParam.uncollectedNewPageCountPartialCollect) {
                     newPageUsed = true;
-                }
-                else
-                {
+                } else {
                     byteCountUsed = !!allocSize;
                     timeUsed = !!timed;
                 }
 
-                Output::Print(byteCountUsed? u"*" : (allocSize? u" " : u"~"));
+                Output::Print(byteCountUsed ? u"*" : (allocSize ? u" " : u"~"));
                 Output::Print(u"B:%8d ", collectionParam.uncollectedAllocBytes);
-                Output::Print(timeUsed? u"*" : (timed? u" " : u"~"));
+                Output::Print(timeUsed ? u"*" : (timed ? u" " : u"~"));
                 Output::Print(u"T:%4d ", -collectionParam.timeDiff);
-                if (collectionParam.inPartialCollectMode)
-                {
+                if (collectionParam.inPartialCollectMode) {
                     Output::Print(u"L:%5d ", collectionParam.uncollectedNewPageCountPartialCollect);
-                }
-                else
-                {
+                } else {
                     Output::Print(u"L:----- ");
                 }
-                Output::Print(newPageUsed? u"*" : (partial? u" " : u"~"));
-                Output::Print(u"P:%5d(%9d) ", collectionParam.uncollectedNewPageCount, collectionParam.uncollectedNewPageCount * AutoSystemInfo::PageSize);
+                Output::Print(newPageUsed ? u"*" : (partial ? u" " : u"~"));
+                Output::Print(u"P:%5d(%9d) ", collectionParam.uncollectedNewPageCount,
+                              collectionParam.uncollectedNewPageCount * AutoSystemInfo::PageSize);
                 Output::Print(u"U:%8d", collectionParam.unusedPartialCollectFreeBytes);
             }
         }
@@ -5420,207 +4472,209 @@ Recycler::PrintCollectTrace(Js::Phase phase, bool finish, bool noConcurrentWork)
 #endif
 
 #ifdef RECYCLER_STATS
-void
-Recycler::PrintHeapBlockStats(char16_t const * name, HeapBlock::HeapBlockType type)
-{
+void Recycler::PrintHeapBlockStats(char16_t const *name, HeapBlock::HeapBlockType type) {
     size_t liveCount = collectionStats.heapBlockCount[type] - collectionStats.heapBlockFreeCount[type];
 
-    Output::Print(u" %6s : %5d %5d %5d %5.1f", name,
-        liveCount, collectionStats.heapBlockFreeCount[type], collectionStats.heapBlockCount[type],
-        static_cast<double>(collectionStats.heapBlockFreeCount[type]) / static_cast<double>(collectionStats.heapBlockCount[type]) * 100);
+    Output::Print(u" %6s : %5d %5d %5d %5.1f", name, liveCount, collectionStats.heapBlockFreeCount[type],
+                  collectionStats.heapBlockCount[type],
+                  static_cast<double>(collectionStats.heapBlockFreeCount[type]) /
+                      static_cast<double>(collectionStats.heapBlockCount[type]) * 100);
 
-    if (type < HeapBlock::SmallBlockTypeCount)
-    {
-        Output::Print(u" : %5d %6.1f : %5d %6.1f",
-            collectionStats.heapBlockSweptCount[type],
-            static_cast<double>(collectionStats.heapBlockSweptCount[type]) / static_cast<double>(liveCount) * 100,
-            collectionStats.heapBlockConcurrentSweptCount[type],
-            static_cast<double>(collectionStats.heapBlockConcurrentSweptCount[type]) / static_cast<double>(collectionStats.heapBlockSweptCount[type]) * 100);
+    if (type < HeapBlock::SmallBlockTypeCount) {
+        Output::Print(u" : %5d %6.1f : %5d %6.1f", collectionStats.heapBlockSweptCount[type],
+                      static_cast<double>(collectionStats.heapBlockSweptCount[type]) / static_cast<double>(liveCount) *
+                          100,
+                      collectionStats.heapBlockConcurrentSweptCount[type],
+                      static_cast<double>(collectionStats.heapBlockConcurrentSweptCount[type]) /
+                          static_cast<double>(collectionStats.heapBlockSweptCount[type]) * 100);
     }
 }
 
-void
-Recycler::PrintHeapBlockMemoryStats(char16_t const * name, HeapBlock::HeapBlockType type)
-{
+void Recycler::PrintHeapBlockMemoryStats(char16_t const *name, HeapBlock::HeapBlockType type) {
     size_t allocableFreeByteCount = collectionStats.heapBlockFreeByteCount[type];
     size_t partialUnusedBytes = 0;
-    if (this->enablePartialCollect)
-    {
-        partialUnusedBytes = allocableFreeByteCount
-            - collectionStats.smallNonLeafHeapBlockPartialReuseBytes[type];
+    if (this->enablePartialCollect) {
+        partialUnusedBytes = allocableFreeByteCount - collectionStats.smallNonLeafHeapBlockPartialReuseBytes[type];
         allocableFreeByteCount -= partialUnusedBytes;
     }
-    size_t blockPages = type < HeapBlock::HeapBlockType::SmallAllocBlockTypeCount ?
-        SmallAllocationBlockAttributes::PageCount : MediumAllocationBlockAttributes::PageCount;
-    size_t totalByteCount = (collectionStats.heapBlockCount[type] - collectionStats.heapBlockFreeCount[type]) * blockPages * AutoSystemInfo::PageSize;
+    size_t blockPages = type < HeapBlock::HeapBlockType::SmallAllocBlockTypeCount
+        ? SmallAllocationBlockAttributes::PageCount
+        : MediumAllocationBlockAttributes::PageCount;
+    size_t totalByteCount = (collectionStats.heapBlockCount[type] - collectionStats.heapBlockFreeCount[type]) *
+        blockPages * AutoSystemInfo::PageSize;
     size_t liveByteCount = totalByteCount - collectionStats.heapBlockFreeByteCount[type];
     Output::Print(u" %6s: %10d %10d", name, liveByteCount, allocableFreeByteCount);
 
     if (this->enablePartialCollect &&
-        (type == HeapBlock::HeapBlockType::SmallNormalBlockType
-      || type == HeapBlock::HeapBlockType::SmallFinalizableBlockType
-      || type == HeapBlock::HeapBlockType::SmallNormalBlockWithBarrierType
-      || type == HeapBlock::HeapBlockType::SmallFinalizableBlockWithBarrierType
-      || type == HeapBlock::HeapBlockType::MediumNormalBlockType
-      || type == HeapBlock::HeapBlockType::MediumFinalizableBlockType
-      || type == HeapBlock::HeapBlockType::MediumNormalBlockWithBarrierType
-      || type == HeapBlock::HeapBlockType::MediumFinalizableBlockWithBarrierType
-      ))
-    {
+        (type == HeapBlock::HeapBlockType::SmallNormalBlockType ||
+         type == HeapBlock::HeapBlockType::SmallFinalizableBlockType ||
+         type == HeapBlock::HeapBlockType::SmallNormalBlockWithBarrierType ||
+         type == HeapBlock::HeapBlockType::SmallFinalizableBlockWithBarrierType ||
+         type == HeapBlock::HeapBlockType::MediumNormalBlockType ||
+         type == HeapBlock::HeapBlockType::MediumFinalizableBlockType ||
+         type == HeapBlock::HeapBlockType::MediumNormalBlockWithBarrierType ||
+         type == HeapBlock::HeapBlockType::MediumFinalizableBlockWithBarrierType)) {
         Output::Print(u" %10d", partialUnusedBytes);
-    }
-    else
-    {
+    } else {
         Output::Print(u"           ");
     }
 
     Output::Print(u" %10d %6.1f", totalByteCount,
-        static_cast<double>(allocableFreeByteCount) / static_cast<double>(totalByteCount) * 100);
+                  static_cast<double>(allocableFreeByteCount) / static_cast<double>(totalByteCount) * 100);
 
     if (this->enablePartialCollect &&
-        (type == HeapBlock::HeapBlockType::SmallNormalBlockType
-        || type == HeapBlock::HeapBlockType::SmallFinalizableBlockType
-        || type == HeapBlock::HeapBlockType::SmallNormalBlockWithBarrierType
-        || type == HeapBlock::HeapBlockType::SmallFinalizableBlockWithBarrierType
-        || type == HeapBlock::HeapBlockType::MediumNormalBlockType
-        || type == HeapBlock::HeapBlockType::MediumFinalizableBlockType
-        || type == HeapBlock::HeapBlockType::MediumNormalBlockWithBarrierType
-        || type == HeapBlock::HeapBlockType::MediumFinalizableBlockWithBarrierType
-        ))
-    {
+        (type == HeapBlock::HeapBlockType::SmallNormalBlockType ||
+         type == HeapBlock::HeapBlockType::SmallFinalizableBlockType ||
+         type == HeapBlock::HeapBlockType::SmallNormalBlockWithBarrierType ||
+         type == HeapBlock::HeapBlockType::SmallFinalizableBlockWithBarrierType ||
+         type == HeapBlock::HeapBlockType::MediumNormalBlockType ||
+         type == HeapBlock::HeapBlockType::MediumFinalizableBlockType ||
+         type == HeapBlock::HeapBlockType::MediumNormalBlockWithBarrierType ||
+         type == HeapBlock::HeapBlockType::MediumFinalizableBlockWithBarrierType)) {
         Output::Print(u" %6.1f", static_cast<double>(partialUnusedBytes) / static_cast<double>(totalByteCount) * 100);
     }
 }
 
-void
-Recycler::PrintHeuristicCollectionStats()
-{
-    Output::Print(u"---------------------------------------------------------------------------------------------------------------\n");
+void Recycler::PrintHeuristicCollectionStats() {
+    Output::Print(u"---------------------------------------------------------------------------------------------------"
+                  u"------------\n");
     Output::Print(u"GC Trigger   : %10s %10s %10s", u"Start", u"Continue", u"Finish");
-    if (this->enablePartialCollect)
-    {
+    if (this->enablePartialCollect) {
         Output::Print(u" | Heuristics                   : %10s %10s %5s", u"", u"", u"%");
     }
     Output::Print(u"\n");
 
-    Output::Print(u"---------------------------------------------------------------------------------------------------------------\n");
-    Output::Print(u" Alloc bytes : %10d %10d %10d", collectionStats.startCollectAllocBytes, collectionStats.continueCollectAllocBytes, this->autoHeap.uncollectedAllocBytes);
-    if (this->enablePartialCollect)
-    {
-        Output::Print(u" | Cost                         : %10d %10d %5.1f", collectionStats.rescanRootBytes, collectionStats.estimatedPartialReuseBytes, collectionStats.collectCost * 100);
+    Output::Print(u"---------------------------------------------------------------------------------------------------"
+                  u"------------\n");
+    Output::Print(u" Alloc bytes : %10d %10d %10d", collectionStats.startCollectAllocBytes,
+                  collectionStats.continueCollectAllocBytes, this->autoHeap.uncollectedAllocBytes);
+    if (this->enablePartialCollect) {
+        Output::Print(u" | Cost                         : %10d %10d %5.1f", collectionStats.rescanRootBytes,
+                      collectionStats.estimatedPartialReuseBytes, collectionStats.collectCost * 100);
     }
     Output::Print(u"\n");
 
-    if (this->enablePartialCollect)
-    {
-        Output::Print(u"                                                | Efficacy                     : %10s %10s %5.1f\n", u"", u"", collectionStats.collectEfficacy * 100);
+    if (this->enablePartialCollect) {
+        Output::Print(
+            u"                                                | Efficacy                     : %10s %10s %5.1f\n", u"",
+            u"", collectionStats.collectEfficacy * 100);
     }
 
-    if (this->enablePartialCollect)
-    {
-        Output::Print(u" New page    : %10d %10s %10d", collectionStats.startCollectNewPageCount, u"", autoHeap.uncollectedNewPageCount);
-        Output::Print(u" | Partial Uncollect New Page   : %10d %10d", collectionStats.uncollectedNewPageCountPartialCollect * AutoSystemInfo::PageSize, this->uncollectedNewPageCountPartialCollect * AutoSystemInfo::PageSize);
+    if (this->enablePartialCollect) {
+        Output::Print(u" New page    : %10d %10s %10d", collectionStats.startCollectNewPageCount, u"",
+                      autoHeap.uncollectedNewPageCount);
+        Output::Print(u" | Partial Uncollect New Page   : %10d %10d",
+                      collectionStats.uncollectedNewPageCountPartialCollect * AutoSystemInfo::PageSize,
+                      this->uncollectedNewPageCountPartialCollect * AutoSystemInfo::PageSize);
         Output::Print(u"\n");
     }
 
     Output::Print(u" Finish try  : %10d %10s %10s", collectionStats.finishCollectTryCount, u"", u"");
-    if (this->enablePartialCollect)
-    {
-        Output::Print(u" | Partial Reuse Min Free Bytes :            %10d", collectionStats.partialCollectSmallHeapBlockReuseMinFreeBytes * AutoSystemInfo::PageSize);
+    if (this->enablePartialCollect) {
+        Output::Print(u" | Partial Reuse Min Free Bytes :            %10d",
+                      collectionStats.partialCollectSmallHeapBlockReuseMinFreeBytes * AutoSystemInfo::PageSize);
     }
     Output::Print(u"\n");
 }
 
-void
-Recycler::PrintMarkCollectionStats()
-{
-    size_t nonMark = collectionStats.tryMarkCount + collectionStats.tryMarkInteriorCount - collectionStats.remarkCount - collectionStats.markData.markCount;
-    size_t invalidCount = nonMark - collectionStats.tryMarkNullCount - collectionStats.tryMarkUnalignedCount
-        - collectionStats.tryMarkNonRecyclerMemoryCount
-        - collectionStats.tryMarkInteriorNonRecyclerMemoryCount
-        - collectionStats.tryMarkInteriorNullCount;
+void Recycler::PrintMarkCollectionStats() {
+    size_t nonMark = collectionStats.tryMarkCount + collectionStats.tryMarkInteriorCount - collectionStats.remarkCount -
+        collectionStats.markData.markCount;
+    size_t invalidCount = nonMark - collectionStats.tryMarkNullCount - collectionStats.tryMarkUnalignedCount -
+        collectionStats.tryMarkNonRecyclerMemoryCount - collectionStats.tryMarkInteriorNonRecyclerMemoryCount -
+        collectionStats.tryMarkInteriorNullCount;
     size_t leafCount = collectionStats.markData.markCount - collectionStats.scanCount;
-    Output::Print(u"---------------------------------------------------------------------------------------------------------------\n");
-    Output::Print(u"Try Mark    :%9s %5s %10s | Non-Mark  : %9s %5s | Mark    :%9s %5s \n", u"Count", u"%", u"Bytes", u"Count", u"%", u"Count", u"%");
-    Output::Print(u"---------------------------------------------------------------------------------------------------------------\n");
-    Output::Print(u" TryMark    :%9d       %10d | Null      : %9d %5.1f | Scan    :%9d %5.1f\n",
-        collectionStats.tryMarkCount, collectionStats.tryMarkCount * sizeof(void *),
-        collectionStats.tryMarkNullCount, static_cast<double>(collectionStats.tryMarkNullCount) / static_cast<double>(nonMark) * 100,
-        collectionStats.scanCount, static_cast<double>(collectionStats.scanCount) / static_cast<double>(collectionStats.markData.markCount) * 100);
-    Output::Print(u"   Non-Mark :%9d %5.1f            | Unaligned : %9d %5.1f | Leaf    :%9d %5.1f\n",
-        nonMark, static_cast<double>(nonMark) / static_cast<double>(collectionStats.tryMarkCount) * 100,
-        collectionStats.tryMarkUnalignedCount, static_cast<double>(collectionStats.tryMarkUnalignedCount) / static_cast<double>(nonMark) * 100,
-        leafCount, static_cast<double>(leafCount) / static_cast<double>(collectionStats.markData.markCount) * 100);
-    Output::Print(u"   Mark     :%9d %5.1f %10d | Non GC    : %9d %5.1f | Track   :%9d\n",
-        collectionStats.markData.markCount, static_cast<double>(collectionStats.markData.markCount) / static_cast<double>(collectionStats.tryMarkCount) * 100, collectionStats.markData.markBytes,
-        collectionStats.tryMarkNonRecyclerMemoryCount, static_cast<double>(collectionStats.tryMarkNonRecyclerMemoryCount) / static_cast<double>(nonMark) * 100,
+    Output::Print(u"---------------------------------------------------------------------------------------------------"
+                  u"------------\n");
+    Output::Print(u"Try Mark    :%9s %5s %10s | Non-Mark  : %9s %5s | Mark    :%9s %5s \n", u"Count", u"%", u"Bytes",
+                  u"Count", u"%", u"Count", u"%");
+    Output::Print(u"---------------------------------------------------------------------------------------------------"
+                  u"------------\n");
+    Output::Print(
+        u" TryMark    :%9d       %10d | Null      : %9d %5.1f | Scan    :%9d %5.1f\n", collectionStats.tryMarkCount,
+        collectionStats.tryMarkCount * sizeof(void *), collectionStats.tryMarkNullCount,
+        static_cast<double>(collectionStats.tryMarkNullCount) / static_cast<double>(nonMark) * 100,
+        collectionStats.scanCount,
+        static_cast<double>(collectionStats.scanCount) / static_cast<double>(collectionStats.markData.markCount) * 100);
+    Output::Print(u"   Non-Mark :%9d %5.1f            | Unaligned : %9d %5.1f | Leaf    :%9d %5.1f\n", nonMark,
+                  static_cast<double>(nonMark) / static_cast<double>(collectionStats.tryMarkCount) * 100,
+                  collectionStats.tryMarkUnalignedCount,
+                  static_cast<double>(collectionStats.tryMarkUnalignedCount) / static_cast<double>(nonMark) * 100,
+                  leafCount,
+                  static_cast<double>(leafCount) / static_cast<double>(collectionStats.markData.markCount) * 100);
+    Output::Print(
+        u"   Mark     :%9d %5.1f %10d | Non GC    : %9d %5.1f | Track   :%9d\n", collectionStats.markData.markCount,
+        static_cast<double>(collectionStats.markData.markCount) / static_cast<double>(collectionStats.tryMarkCount) *
+            100,
+        collectionStats.markData.markBytes, collectionStats.tryMarkNonRecyclerMemoryCount,
+        static_cast<double>(collectionStats.tryMarkNonRecyclerMemoryCount) / static_cast<double>(nonMark) * 100,
         collectionStats.trackCount);
-    Output::Print(u"   Remark   :%9d %5.1f            | Invalid   : %9d %5.1f \n",
-        collectionStats.remarkCount, static_cast<double>(collectionStats.remarkCount) / static_cast<double>(collectionStats.tryMarkCount) * 100,
-        invalidCount, static_cast<double>(invalidCount) / static_cast<double>(nonMark) * 100);
+    Output::Print(u"   Remark   :%9d %5.1f            | Invalid   : %9d %5.1f \n", collectionStats.remarkCount,
+                  static_cast<double>(collectionStats.remarkCount) / static_cast<double>(collectionStats.tryMarkCount) *
+                      100,
+                  invalidCount, static_cast<double>(invalidCount) / static_cast<double>(nonMark) * 100);
     Output::Print(u" TryMark Int:%9d       %10d | Null Int  : %9d %5.1f | Root    :%9d | New     :%9d\n",
-        collectionStats.tryMarkInteriorCount, collectionStats.tryMarkInteriorCount * sizeof(void *),
-        collectionStats.tryMarkInteriorNullCount, static_cast<double>(collectionStats.tryMarkInteriorNullCount) / static_cast<double>(nonMark) * 100,
-        collectionStats.rootCount, collectionStats.markThruNewObjCount);
+                  collectionStats.tryMarkInteriorCount, collectionStats.tryMarkInteriorCount * sizeof(void *),
+                  collectionStats.tryMarkInteriorNullCount,
+                  static_cast<double>(collectionStats.tryMarkInteriorNullCount) / static_cast<double>(nonMark) * 100,
+                  collectionStats.rootCount, collectionStats.markThruNewObjCount);
     Output::Print(u"                                        | Non GC Int: %9d %5.1f | Stack   :%9d | NewFalse:%9d\n",
-        collectionStats.tryMarkInteriorNonRecyclerMemoryCount, static_cast<double>(collectionStats.tryMarkInteriorNonRecyclerMemoryCount) / static_cast<double>(nonMark) * 100,
-        collectionStats.stackCount, collectionStats.markThruFalseNewObjCount);
+                  collectionStats.tryMarkInteriorNonRecyclerMemoryCount,
+                  static_cast<double>(collectionStats.tryMarkInteriorNonRecyclerMemoryCount) /
+                      static_cast<double>(nonMark) * 100,
+                  collectionStats.stackCount, collectionStats.markThruFalseNewObjCount);
 }
 
-void
-Recycler::PrintBackgroundCollectionStat(RecyclerCollectionStats::MarkData const& markData)
-{
-    Output::Print(u"BgSmall : %5d %6d %10d | BgLarge : %5d %6d %10d | BgMark :%9d ",
-        markData.rescanPageCount,
-        markData.rescanObjectCount,
-        markData.rescanObjectByteCount,
-        markData.rescanLargePageCount,
-        markData.rescanLargeObjectCount,
-        markData.rescanLargeByteCount,
-        markData.markCount);
-    double markRatio = static_cast<double>(markData.markCount) / static_cast<double>(collectionStats.markData.markCount) * 100;
-    if (markRatio == 100.0)
-    {
+void Recycler::PrintBackgroundCollectionStat(RecyclerCollectionStats::MarkData const &markData) {
+    Output::Print(u"BgSmall : %5d %6d %10d | BgLarge : %5d %6d %10d | BgMark :%9d ", markData.rescanPageCount,
+                  markData.rescanObjectCount, markData.rescanObjectByteCount, markData.rescanLargePageCount,
+                  markData.rescanLargeObjectCount, markData.rescanLargeByteCount, markData.markCount);
+    double markRatio =
+        static_cast<double>(markData.markCount) / static_cast<double>(collectionStats.markData.markCount) * 100;
+    if (markRatio == 100.0) {
         Output::Print(u" 100");
-    }
-    else
-    {
+    } else {
         Output::Print(u"%4.1f", markRatio);
     }
     Output::Print(u"\n");
 }
 
-void
-Recycler::PrintBackgroundCollectionStats()
-{
-    Output::Print(u"---------------------------------------------------------------------------------------------------------------\n");
-    Output::Print(u"BgSmall : %5s %6s %10s | BgLarge : %5s %6s %10s | BgMark :%9s %4s %s\n",
-        u"Pages", u"Count", u"Bytes", u"Pages", u"Count", u"Bytes", u"Count", u"%", u"NonLeafBytes   %");
-    Output::Print(u"---------------------------------------------------------------------------------------------------------------\n");
+void Recycler::PrintBackgroundCollectionStats() {
+    Output::Print(u"---------------------------------------------------------------------------------------------------"
+                  u"------------\n");
+    Output::Print(u"BgSmall : %5s %6s %10s | BgLarge : %5s %6s %10s | BgMark :%9s %4s %s\n", u"Pages", u"Count",
+                  u"Bytes", u"Pages", u"Count", u"Bytes", u"Count", u"%", u"NonLeafBytes   %");
+    Output::Print(u"---------------------------------------------------------------------------------------------------"
+                  u"------------\n");
 
     this->PrintBackgroundCollectionStat(collectionStats.backgroundMarkData[0]);
-    for (uint repeatCount = 1; repeatCount < RecyclerHeuristic::MaxBackgroundRepeatMarkCount; repeatCount++)
-    {
-        if (collectionStats.backgroundMarkData[repeatCount].markCount == 0)
-        {
+    for (uint repeatCount = 1; repeatCount < RecyclerHeuristic::MaxBackgroundRepeatMarkCount; repeatCount++) {
+        if (collectionStats.backgroundMarkData[repeatCount].markCount == 0) {
             break;
         }
-        collectionStats.backgroundMarkData[repeatCount].rescanPageCount -= collectionStats.backgroundMarkData[repeatCount - 1].rescanPageCount;
-        collectionStats.backgroundMarkData[repeatCount].rescanObjectCount -= collectionStats.backgroundMarkData[repeatCount - 1].rescanObjectCount;
-        collectionStats.backgroundMarkData[repeatCount].rescanObjectByteCount -= collectionStats.backgroundMarkData[repeatCount - 1].rescanObjectByteCount;
-        collectionStats.backgroundMarkData[repeatCount].rescanLargePageCount -= collectionStats.backgroundMarkData[repeatCount - 1].rescanLargePageCount;
-        collectionStats.backgroundMarkData[repeatCount].rescanLargeObjectCount -= collectionStats.backgroundMarkData[repeatCount - 1].rescanLargeObjectCount;
-        collectionStats.backgroundMarkData[repeatCount].rescanLargeByteCount -= collectionStats.backgroundMarkData[repeatCount - 1].rescanLargeByteCount;
+        collectionStats.backgroundMarkData[repeatCount].rescanPageCount -=
+            collectionStats.backgroundMarkData[repeatCount - 1].rescanPageCount;
+        collectionStats.backgroundMarkData[repeatCount].rescanObjectCount -=
+            collectionStats.backgroundMarkData[repeatCount - 1].rescanObjectCount;
+        collectionStats.backgroundMarkData[repeatCount].rescanObjectByteCount -=
+            collectionStats.backgroundMarkData[repeatCount - 1].rescanObjectByteCount;
+        collectionStats.backgroundMarkData[repeatCount].rescanLargePageCount -=
+            collectionStats.backgroundMarkData[repeatCount - 1].rescanLargePageCount;
+        collectionStats.backgroundMarkData[repeatCount].rescanLargeObjectCount -=
+            collectionStats.backgroundMarkData[repeatCount - 1].rescanLargeObjectCount;
+        collectionStats.backgroundMarkData[repeatCount].rescanLargeByteCount -=
+            collectionStats.backgroundMarkData[repeatCount - 1].rescanLargeByteCount;
         this->PrintBackgroundCollectionStat(collectionStats.backgroundMarkData[repeatCount]);
     }
 }
 
-void
-Recycler::PrintMemoryStats()
-{
-    Output::Print(u"----------------------------------------------------------------------------------------------------------------\n");
-    Output::Print(u"Memory (Bytes) %4s %10s %10s %10s %6s %6s\n", u"Live", u"Free", u"Unused", u"Total", u"Free%", u"Unused%");
-    Output::Print(u"----------------------------------------------------------------------------------------------------------------\n");
+void Recycler::PrintMemoryStats() {
+    Output::Print(u"---------------------------------------------------------------------------------------------------"
+                  u"-------------\n");
+    Output::Print(u"Memory (Bytes) %4s %10s %10s %10s %6s %6s\n", u"Live", u"Free", u"Unused", u"Total", u"Free%",
+                  u"Unused%");
+    Output::Print(u"---------------------------------------------------------------------------------------------------"
+                  u"-------------\n");
 
     PrintHeapBlockMemoryStats(u"Small", HeapBlock::SmallNormalBlockType);
     Output::Print(u"\n");
@@ -5643,34 +4697,33 @@ Recycler::PrintMemoryStats()
     PrintHeapBlockMemoryStats(u"MdLeaf", HeapBlock::MediumLeafBlockType);
     Output::Print(u"\n");
 
-    size_t largeHeapBlockUnusedByteCount = collectionStats.largeHeapBlockTotalByteCount - collectionStats.largeHeapBlockUsedByteCount
-        - collectionStats.heapBlockFreeByteCount[HeapBlock::LargeBlockType];
-    Output::Print(u"  Large: %10d %10d %10d %10d %6.1f %6.1f\n",
-        collectionStats.largeHeapBlockUsedByteCount,
-        collectionStats.heapBlockFreeByteCount[HeapBlock::LargeBlockType],
-        largeHeapBlockUnusedByteCount,
-        collectionStats.largeHeapBlockTotalByteCount,
-        static_cast<double>(collectionStats.heapBlockFreeByteCount[HeapBlock::LargeBlockType]) / static_cast<double>(collectionStats.largeHeapBlockTotalByteCount) * 100,
-        static_cast<double>(largeHeapBlockUnusedByteCount) / static_cast<double>(collectionStats.largeHeapBlockTotalByteCount) * 100);
+    size_t largeHeapBlockUnusedByteCount = collectionStats.largeHeapBlockTotalByteCount -
+        collectionStats.largeHeapBlockUsedByteCount - collectionStats.heapBlockFreeByteCount[HeapBlock::LargeBlockType];
+    Output::Print(u"  Large: %10d %10d %10d %10d %6.1f %6.1f\n", collectionStats.largeHeapBlockUsedByteCount,
+                  collectionStats.heapBlockFreeByteCount[HeapBlock::LargeBlockType], largeHeapBlockUnusedByteCount,
+                  collectionStats.largeHeapBlockTotalByteCount,
+                  static_cast<double>(collectionStats.heapBlockFreeByteCount[HeapBlock::LargeBlockType]) /
+                      static_cast<double>(collectionStats.largeHeapBlockTotalByteCount) * 100,
+                  static_cast<double>(largeHeapBlockUnusedByteCount) /
+                      static_cast<double>(collectionStats.largeHeapBlockTotalByteCount) * 100);
 
     Output::Print(u"\nSmall heap block zeroing stats since last GC\n");
-    Output::Print(u"Number of blocks with sweep state empty: normal=%d finalizable=%d leaf=%d\nNumber of blocks zeroed: %d\n",
-        collectionStats.numEmptySmallBlocks[HeapBlock::SmallNormalBlockType]
-        + collectionStats.numEmptySmallBlocks[HeapBlock::SmallNormalBlockWithBarrierType]
-        , collectionStats.numEmptySmallBlocks[HeapBlock::SmallFinalizableBlockType]
-        + collectionStats.numEmptySmallBlocks[HeapBlock::SmallFinalizableBlockWithBarrierType]
-        + collectionStats.numEmptySmallBlocks[HeapBlock::MediumNormalBlockType]
-        + collectionStats.numEmptySmallBlocks[HeapBlock::MediumNormalBlockWithBarrierType]
-        , collectionStats.numEmptySmallBlocks[HeapBlock::MediumFinalizableBlockType]
-        + collectionStats.numEmptySmallBlocks[HeapBlock::MediumFinalizableBlockWithBarrierType]
-        , collectionStats.numEmptySmallBlocks[HeapBlock::SmallLeafBlockType]
-        + collectionStats.numEmptySmallBlocks[HeapBlock::MediumLeafBlockType],
+    Output::Print(
+        u"Number of blocks with sweep state empty: normal=%d finalizable=%d leaf=%d\nNumber of blocks zeroed: %d\n",
+        collectionStats.numEmptySmallBlocks[HeapBlock::SmallNormalBlockType] +
+            collectionStats.numEmptySmallBlocks[HeapBlock::SmallNormalBlockWithBarrierType],
+        collectionStats.numEmptySmallBlocks[HeapBlock::SmallFinalizableBlockType] +
+            collectionStats.numEmptySmallBlocks[HeapBlock::SmallFinalizableBlockWithBarrierType] +
+            collectionStats.numEmptySmallBlocks[HeapBlock::MediumNormalBlockType] +
+            collectionStats.numEmptySmallBlocks[HeapBlock::MediumNormalBlockWithBarrierType],
+        collectionStats.numEmptySmallBlocks[HeapBlock::MediumFinalizableBlockType] +
+            collectionStats.numEmptySmallBlocks[HeapBlock::MediumFinalizableBlockWithBarrierType],
+        collectionStats.numEmptySmallBlocks[HeapBlock::SmallLeafBlockType] +
+            collectionStats.numEmptySmallBlocks[HeapBlock::MediumLeafBlockType],
         collectionStats.numZeroedOutSmallBlocks);
 }
 
-void
-Recycler::PrintCollectStats()
-{
+void Recycler::PrintCollectStats() {
     Output::Print(u"Collection Stats:\n");
 
     PrintHeuristicCollectionStats();
@@ -5680,151 +4733,167 @@ Recycler::PrintCollectStats()
     size_t freeCount = collectionStats.objectSweptCount - collectionStats.objectSweptFreeListCount;
     size_t freeBytes = collectionStats.objectSweptBytes - collectionStats.objectSweptFreeListBytes;
 
-    Output::Print(u"---------------------------------------------------------------------------------------------------------------\n");
+    Output::Print(u"---------------------------------------------------------------------------------------------------"
+                  u"------------\n");
     Output::Print(u"Rescan  : %5s %6s %10s | Track   : %5s | ", u"Pages", u"Count", u"Bytes", u"Count");
     Output::Print(u"Sweep     : %7s | SweptObj  : %5s %5s %10s\n", u"Count", u"Count", u"%%", u"Bytes");
-    Output::Print(u"---------------------------------------------------------------------------------------------------------------\n");
+    Output::Print(u"---------------------------------------------------------------------------------------------------"
+                  u"------------\n");
     Output::Print(u"  Small : ");
-    Output::Print(u"%5d %6d %10d | ", collectionStats.markData.rescanPageCount, collectionStats.markData.rescanObjectCount, collectionStats.markData.rescanObjectByteCount);
+    Output::Print(u"%5d %6d %10d | ", collectionStats.markData.rescanPageCount,
+                  collectionStats.markData.rescanObjectCount, collectionStats.markData.rescanObjectByteCount);
     Output::Print(u"Process : %5d | ", collectionStats.trackedObjectCount);
-    Output::Print(u" Scan     : %7d |  Free     : %6d %5.1f %10d\n",
-        collectionStats.objectSweepScanCount,
-        freeCount, static_cast<double>(freeCount) / static_cast<double>(collectionStats.objectSweptCount) * 100, freeBytes);
+    Output::Print(u" Scan     : %7d |  Free     : %6d %5.1f %10d\n", collectionStats.objectSweepScanCount, freeCount,
+                  static_cast<double>(freeCount) / static_cast<double>(collectionStats.objectSweptCount) * 100,
+                  freeBytes);
 
     Output::Print(u"  Large : ");
-    Output::Print(u"%5d %6d %10d | ",
-        collectionStats.markData.rescanLargePageCount, collectionStats.markData.rescanLargeObjectCount, collectionStats.markData.rescanLargeByteCount);
+    Output::Print(u"%5d %6d %10d | ", collectionStats.markData.rescanLargePageCount,
+                  collectionStats.markData.rescanLargeObjectCount, collectionStats.markData.rescanLargeByteCount);
     Output::Print(u"Client  : %5d | ", collectionStats.clientTrackedObjectCount);
-    Output::Print(u" Finalize : %7d |  Free List: %6d %5.1f %10d\n",
-        collectionStats.finalizeSweepCount,
-        collectionStats.objectSweptFreeListCount, static_cast<double>(collectionStats.objectSweptFreeListCount) / static_cast<double>(collectionStats.objectSweptCount) * 100, collectionStats.objectSweptFreeListBytes);
+    Output::Print(u" Finalize : %7d |  Free List: %6d %5.1f %10d\n", collectionStats.finalizeSweepCount,
+                  collectionStats.objectSweptFreeListCount,
+                  static_cast<double>(collectionStats.objectSweptFreeListCount) /
+                      static_cast<double>(collectionStats.objectSweptCount) * 100,
+                  collectionStats.objectSweptFreeListBytes);
 
-    Output::Print(u"---------------------------------------------------------------------------------------------------------------\n");
+    Output::Print(u"---------------------------------------------------------------------------------------------------"
+                  u"------------\n");
     Output::Print(u"SweptBlk:  Live  Free Total Free%% : Swept Swept%% : CSwpt CSwpt%%");
-    if (this->enablePartialCollect)
-    {
+    if (this->enablePartialCollect) {
         Output::Print(u" | Partial    : Count      Bytes     Existing");
     }
     Output::Print(u"\n");
-    Output::Print(u"---------------------------------------------------------------------------------------------------------------\n");
+    Output::Print(u"---------------------------------------------------------------------------------------------------"
+                  u"------------\n");
 
     PrintHeapBlockStats(u"Small", HeapBlock::SmallNormalBlockType);
-    if (this->enablePartialCollect)
-    {
+    if (this->enablePartialCollect) {
         Output::Print(u" |  Reuse     : %5d %10d %10d",
-            collectionStats.smallNonLeafHeapBlockPartialReuseCount[HeapBlock::SmallNormalBlockType],
-            collectionStats.smallNonLeafHeapBlockPartialReuseBytes[HeapBlock::MediumNormalBlockType],
-            collectionStats.smallNonLeafHeapBlockPartialReuseCount[HeapBlock::SmallNormalBlockType] * AutoSystemInfo::PageSize
-            - collectionStats.smallNonLeafHeapBlockPartialReuseBytes[HeapBlock::SmallNormalBlockType]);
+                      collectionStats.smallNonLeafHeapBlockPartialReuseCount[HeapBlock::SmallNormalBlockType],
+                      collectionStats.smallNonLeafHeapBlockPartialReuseBytes[HeapBlock::MediumNormalBlockType],
+                      collectionStats.smallNonLeafHeapBlockPartialReuseCount[HeapBlock::SmallNormalBlockType] *
+                              AutoSystemInfo::PageSize -
+                          collectionStats.smallNonLeafHeapBlockPartialReuseBytes[HeapBlock::SmallNormalBlockType]);
     }
     Output::Print(u"\n");
     PrintHeapBlockStats(u"SmFin", HeapBlock::SmallFinalizableBlockType);
-    if (this->enablePartialCollect)
-    {
-        Output::Print(u" |  Unused    : %5d %10d %10d",
+    if (this->enablePartialCollect) {
+        Output::Print(
+            u" |  Unused    : %5d %10d %10d",
             collectionStats.smallNonLeafHeapBlockPartialUnusedCount[HeapBlock::SmallFinalizableBlockType],
             collectionStats.smallNonLeafHeapBlockPartialUnusedBytes[HeapBlock::SmallFinalizableBlockType],
-            collectionStats.smallNonLeafHeapBlockPartialUnusedCount[HeapBlock::SmallFinalizableBlockType] * AutoSystemInfo::PageSize
-                - collectionStats.smallNonLeafHeapBlockPartialUnusedBytes[HeapBlock::SmallFinalizableBlockType]);
+            collectionStats.smallNonLeafHeapBlockPartialUnusedCount[HeapBlock::SmallFinalizableBlockType] *
+                    AutoSystemInfo::PageSize -
+                collectionStats.smallNonLeafHeapBlockPartialUnusedBytes[HeapBlock::SmallFinalizableBlockType]);
     }
     Output::Print(u"\n");
 
     PrintHeapBlockStats(u"SmSWB", HeapBlock::SmallNormalBlockWithBarrierType);
-    if (this->enablePartialCollect)
-    {
-        Output::Print(u" |  Unused    : %5d %10d %10d",
+    if (this->enablePartialCollect) {
+        Output::Print(
+            u" |  Unused    : %5d %10d %10d",
             collectionStats.smallNonLeafHeapBlockPartialUnusedCount[HeapBlock::SmallNormalBlockWithBarrierType],
             collectionStats.smallNonLeafHeapBlockPartialUnusedBytes[HeapBlock::SmallNormalBlockWithBarrierType],
-            collectionStats.smallNonLeafHeapBlockPartialUnusedCount[HeapBlock::SmallNormalBlockWithBarrierType] * AutoSystemInfo::PageSize
-            - collectionStats.smallNonLeafHeapBlockPartialUnusedBytes[HeapBlock::SmallNormalBlockWithBarrierType]);
+            collectionStats.smallNonLeafHeapBlockPartialUnusedCount[HeapBlock::SmallNormalBlockWithBarrierType] *
+                    AutoSystemInfo::PageSize -
+                collectionStats.smallNonLeafHeapBlockPartialUnusedBytes[HeapBlock::SmallNormalBlockWithBarrierType]);
     }
     Output::Print(u"\n");
     PrintHeapBlockStats(u"SmFin", HeapBlock::SmallFinalizableBlockWithBarrierType);
-    if (this->enablePartialCollect)
-    {
-        Output::Print(u" |  Unused    : %5d %10d %10d",
+    if (this->enablePartialCollect) {
+        Output::Print(
+            u" |  Unused    : %5d %10d %10d",
             collectionStats.smallNonLeafHeapBlockPartialUnusedCount[HeapBlock::SmallFinalizableBlockWithBarrierType],
             collectionStats.smallNonLeafHeapBlockPartialUnusedBytes[HeapBlock::SmallFinalizableBlockWithBarrierType],
-            collectionStats.smallNonLeafHeapBlockPartialUnusedCount[HeapBlock::SmallFinalizableBlockWithBarrierType] * AutoSystemInfo::PageSize
-            - collectionStats.smallNonLeafHeapBlockPartialUnusedBytes[HeapBlock::SmallFinalizableBlockWithBarrierType]);
+            collectionStats.smallNonLeafHeapBlockPartialUnusedCount[HeapBlock::SmallFinalizableBlockWithBarrierType] *
+                    AutoSystemInfo::PageSize -
+                collectionStats
+                    .smallNonLeafHeapBlockPartialUnusedBytes[HeapBlock::SmallFinalizableBlockWithBarrierType]);
     }
     Output::Print(u"\n");
 
     // TODO: This seems suspicious- why are we looking at smallNonLeaf while print out leaf...
     PrintHeapBlockStats(u"SmLeaf", HeapBlock::SmallLeafBlockType);
-    if (this->enablePartialCollect)
-    {
+    if (this->enablePartialCollect) {
         Output::Print(u" |  ReuseFin  : %5d %10d %10d",
-            collectionStats.smallNonLeafHeapBlockPartialReuseCount[HeapBlock::SmallFinalizableBlockType],
-            collectionStats.smallNonLeafHeapBlockPartialReuseBytes[HeapBlock::SmallFinalizableBlockType],
-            collectionStats.smallNonLeafHeapBlockPartialReuseCount[HeapBlock::SmallFinalizableBlockType] * AutoSystemInfo::PageSize
-                - collectionStats.smallNonLeafHeapBlockPartialReuseBytes[HeapBlock::SmallFinalizableBlockType]);
+                      collectionStats.smallNonLeafHeapBlockPartialReuseCount[HeapBlock::SmallFinalizableBlockType],
+                      collectionStats.smallNonLeafHeapBlockPartialReuseBytes[HeapBlock::SmallFinalizableBlockType],
+                      collectionStats.smallNonLeafHeapBlockPartialReuseCount[HeapBlock::SmallFinalizableBlockType] *
+                              AutoSystemInfo::PageSize -
+                          collectionStats.smallNonLeafHeapBlockPartialReuseBytes[HeapBlock::SmallFinalizableBlockType]);
     }
     Output::Print(u"\n");
 
     PrintHeapBlockStats(u"Medium", HeapBlock::MediumNormalBlockType);
-    if (this->enablePartialCollect)
-    {
+    if (this->enablePartialCollect) {
         Output::Print(u" |  Reuse     : %5d %10d %10d",
-            collectionStats.smallNonLeafHeapBlockPartialReuseCount[HeapBlock::MediumNormalBlockType],
-            collectionStats.smallNonLeafHeapBlockPartialReuseBytes[HeapBlock::MediumNormalBlockType],
-            collectionStats.smallNonLeafHeapBlockPartialReuseCount[HeapBlock::MediumNormalBlockType] * AutoSystemInfo::PageSize
-            - collectionStats.smallNonLeafHeapBlockPartialReuseBytes[HeapBlock::MediumNormalBlockType]);
+                      collectionStats.smallNonLeafHeapBlockPartialReuseCount[HeapBlock::MediumNormalBlockType],
+                      collectionStats.smallNonLeafHeapBlockPartialReuseBytes[HeapBlock::MediumNormalBlockType],
+                      collectionStats.smallNonLeafHeapBlockPartialReuseCount[HeapBlock::MediumNormalBlockType] *
+                              AutoSystemInfo::PageSize -
+                          collectionStats.smallNonLeafHeapBlockPartialReuseBytes[HeapBlock::MediumNormalBlockType]);
     }
     Output::Print(u"\n");
     PrintHeapBlockStats(u"MdFin", HeapBlock::MediumFinalizableBlockType);
-    if (this->enablePartialCollect)
-    {
-        Output::Print(u" |  Unused    : %5d %10d %10d",
+    if (this->enablePartialCollect) {
+        Output::Print(
+            u" |  Unused    : %5d %10d %10d",
             collectionStats.smallNonLeafHeapBlockPartialUnusedCount[HeapBlock::MediumFinalizableBlockType],
             collectionStats.smallNonLeafHeapBlockPartialUnusedBytes[HeapBlock::MediumFinalizableBlockType],
-            collectionStats.smallNonLeafHeapBlockPartialUnusedCount[HeapBlock::MediumFinalizableBlockType] * AutoSystemInfo::PageSize
-            - collectionStats.smallNonLeafHeapBlockPartialUnusedBytes[HeapBlock::MediumFinalizableBlockType]);
+            collectionStats.smallNonLeafHeapBlockPartialUnusedCount[HeapBlock::MediumFinalizableBlockType] *
+                    AutoSystemInfo::PageSize -
+                collectionStats.smallNonLeafHeapBlockPartialUnusedBytes[HeapBlock::MediumFinalizableBlockType]);
     }
     Output::Print(u"\n");
 
     PrintHeapBlockStats(u"MdSWB", HeapBlock::MediumNormalBlockWithBarrierType);
-    if (this->enablePartialCollect)
-    {
-        Output::Print(u" |  Unused    : %5d %10d %10d",
+    if (this->enablePartialCollect) {
+        Output::Print(
+            u" |  Unused    : %5d %10d %10d",
             collectionStats.smallNonLeafHeapBlockPartialUnusedCount[HeapBlock::MediumNormalBlockWithBarrierType],
             collectionStats.smallNonLeafHeapBlockPartialUnusedBytes[HeapBlock::MediumNormalBlockWithBarrierType],
-            collectionStats.smallNonLeafHeapBlockPartialUnusedCount[HeapBlock::MediumNormalBlockWithBarrierType] * AutoSystemInfo::PageSize
-            - collectionStats.smallNonLeafHeapBlockPartialUnusedBytes[HeapBlock::MediumNormalBlockWithBarrierType]);
+            collectionStats.smallNonLeafHeapBlockPartialUnusedCount[HeapBlock::MediumNormalBlockWithBarrierType] *
+                    AutoSystemInfo::PageSize -
+                collectionStats.smallNonLeafHeapBlockPartialUnusedBytes[HeapBlock::MediumNormalBlockWithBarrierType]);
     }
     Output::Print(u"\n");
     PrintHeapBlockStats(u"MdFin", HeapBlock::MediumFinalizableBlockWithBarrierType);
-    if (this->enablePartialCollect)
-    {
-        Output::Print(u" |  Unused    : %5d %10d %10d",
+    if (this->enablePartialCollect) {
+        Output::Print(
+            u" |  Unused    : %5d %10d %10d",
             collectionStats.smallNonLeafHeapBlockPartialUnusedCount[HeapBlock::MediumFinalizableBlockWithBarrierType],
             collectionStats.smallNonLeafHeapBlockPartialUnusedBytes[HeapBlock::MediumFinalizableBlockWithBarrierType],
-            collectionStats.smallNonLeafHeapBlockPartialUnusedCount[HeapBlock::MediumFinalizableBlockWithBarrierType] * AutoSystemInfo::PageSize
-            - collectionStats.smallNonLeafHeapBlockPartialUnusedBytes[HeapBlock::MediumFinalizableBlockWithBarrierType]);
+            collectionStats.smallNonLeafHeapBlockPartialUnusedCount[HeapBlock::MediumFinalizableBlockWithBarrierType] *
+                    AutoSystemInfo::PageSize -
+                collectionStats
+                    .smallNonLeafHeapBlockPartialUnusedBytes[HeapBlock::MediumFinalizableBlockWithBarrierType]);
     }
     Output::Print(u"\n");
 
     // TODO: This seems suspicious- why are we looking at smallNonLeaf while print out leaf...
     PrintHeapBlockStats(u"MdLeaf", HeapBlock::MediumNormalBlockType);
-    if (this->enablePartialCollect)
-    {
-        Output::Print(u" |  ReuseFin  : %5d %10d %10d",
+    if (this->enablePartialCollect) {
+        Output::Print(
+            u" |  ReuseFin  : %5d %10d %10d",
             collectionStats.smallNonLeafHeapBlockPartialReuseCount[HeapBlock::MediumFinalizableBlockType],
             collectionStats.smallNonLeafHeapBlockPartialReuseBytes[HeapBlock::MediumFinalizableBlockType],
-            collectionStats.smallNonLeafHeapBlockPartialReuseCount[HeapBlock::MediumFinalizableBlockType] * AutoSystemInfo::PageSize
-            - collectionStats.smallNonLeafHeapBlockPartialReuseBytes[HeapBlock::MediumFinalizableBlockType]);
+            collectionStats.smallNonLeafHeapBlockPartialReuseCount[HeapBlock::MediumFinalizableBlockType] *
+                    AutoSystemInfo::PageSize -
+                collectionStats.smallNonLeafHeapBlockPartialReuseBytes[HeapBlock::MediumFinalizableBlockType]);
     }
     Output::Print(u"\n");
 
     // TODO: This can't possibly be correct...check on this later
     PrintHeapBlockStats(u"Large", HeapBlock::LargeBlockType);
-    if (this->enablePartialCollect)
-    {
-        Output::Print(u"                               |  UnusedFin : %5d %10d %10d",
+    if (this->enablePartialCollect) {
+        Output::Print(
+            u"                               |  UnusedFin : %5d %10d %10d",
             collectionStats.smallNonLeafHeapBlockPartialUnusedCount[HeapBlock::SmallFinalizableBlockType],
             collectionStats.smallNonLeafHeapBlockPartialUnusedBytes[HeapBlock::SmallFinalizableBlockType],
-            collectionStats.smallNonLeafHeapBlockPartialUnusedCount[HeapBlock::SmallFinalizableBlockType] * AutoSystemInfo::PageSize
-                - collectionStats.smallNonLeafHeapBlockPartialUnusedBytes[HeapBlock::SmallFinalizableBlockType]);
+            collectionStats.smallNonLeafHeapBlockPartialUnusedCount[HeapBlock::SmallFinalizableBlockType] *
+                    AutoSystemInfo::PageSize -
+                collectionStats.smallNonLeafHeapBlockPartialUnusedBytes[HeapBlock::SmallFinalizableBlockType]);
     }
     Output::Print(u"\n");
 
@@ -5834,22 +4903,18 @@ Recycler::PrintCollectStats()
 }
 #endif
 
-void Recycler::VerifyPageHeapFillAfterAlloc(char* memBlock, size_t size, ObjectInfoBits attributes)
-{
+void Recycler::VerifyPageHeapFillAfterAlloc(char *memBlock, size_t size, ObjectInfoBits attributes) {
     Assert(memBlock != nullptr);
-    if (IsPageHeapEnabled())
-    {
-        HeapBlock* heapBlock = this->FindHeapBlock(memBlock);
+    if (IsPageHeapEnabled()) {
+        HeapBlock *heapBlock = this->FindHeapBlock(memBlock);
         Assert(heapBlock);
-        if (heapBlock->IsLargeHeapBlock())
-        {
-            LargeHeapBlock* largeHeapBlock = static_cast<LargeHeapBlock*>(heapBlock);
+        if (heapBlock->IsLargeHeapBlock()) {
+            LargeHeapBlock *largeHeapBlock = static_cast<LargeHeapBlock *>(heapBlock);
             if (largeHeapBlock->InPageHeapMode()
 #ifdef RECYCLER_NO_PAGE_REUSE
                 && !largeHeapBlock->GetPageAllocator(largeHeapBlock->heapInfo)->IsPageReuseDisabled()
 #endif
-                )
-            {
+            ) {
                 largeHeapBlock->VerifyPageHeapPattern();
             }
         }
@@ -5857,33 +4922,27 @@ void Recycler::VerifyPageHeapFillAfterAlloc(char* memBlock, size_t size, ObjectI
 }
 
 #ifdef RECYCLER_ZERO_MEM_CHECK
-void
-Recycler::VerifyZeroFill(void * address, size_t size)
-{
+void Recycler::VerifyZeroFill(void *address, size_t size) {
     byte expectedFill = 0;
 #ifdef RECYCLER_MEMORY_VERIFY
-    if (this->VerifyEnabled())
-    {
+    if (this->VerifyEnabled()) {
         expectedFill = Recycler::VerifyMemFill;
     }
 #endif
 
-    Assert(Verifier::IsAll(static_cast<byte*>(address), size, expectedFill));
+    Assert(Verifier::IsAll(static_cast<byte *>(address), size, expectedFill));
 }
 
-void
-Recycler::VerifyLargeAllocZeroFill(void * address, size_t size, ObjectInfoBits attributes)
-{
+void Recycler::VerifyLargeAllocZeroFill(void *address, size_t size, ObjectInfoBits attributes) {
     // Large allocs will have already written the dummy vtable at the beginning of the allocation
     // if either FinalizeBit or TrackBit attributes were set. Skip the verify for that memory
     // if that is the case.
-    if ((attributes & (FinalizeBit | TrackBit)) != 0)
-    {
+    if ((attributes & (FinalizeBit | TrackBit)) != 0) {
         // Verify that it really is the dummy v-table before skipping it.
         DummyVTableObject dummy;
-        Assert((*reinterpret_cast<void**>(&dummy)) == *static_cast<void**>(address));
+        Assert((*reinterpret_cast<void **>(&dummy)) == *static_cast<void **>(address));
 
-        address = static_cast<char*>(address) + sizeof(DummyVTableObject);
+        address = static_cast<char *>(address) + sizeof(DummyVTableObject);
         size -= sizeof(DummyVTableObject);
     }
     VerifyZeroFill(address, size);
@@ -5892,31 +4951,25 @@ Recycler::VerifyLargeAllocZeroFill(void * address, size_t size, ObjectInfoBits a
 #endif
 
 #ifdef RECYCLER_MEMORY_VERIFY
-void
-Recycler::FillCheckPad(void * address, size_t size, size_t alignedAllocSize, bool objectAlreadyInitialized)
-{
-    if (this->VerifyEnabled())
-    {
-        void* addressToVerify = address;
+void Recycler::FillCheckPad(void *address, size_t size, size_t alignedAllocSize, bool objectAlreadyInitialized) {
+    if (this->VerifyEnabled()) {
+        void *addressToVerify = address;
         size_t sizeToVerify = alignedAllocSize;
 
-        if (objectAlreadyInitialized)
-        {
-            addressToVerify = (static_cast<char*>(address) + size);
+        if (objectAlreadyInitialized) {
+            addressToVerify = (static_cast<char *>(address) + size);
             sizeToVerify = (alignedAllocSize - size);
-        }
-        else
-        {
+        } else {
             // It could be the case that an uninitialized object already has a dummy vtable installed
             // at the beginning of the address. If that is the case, we can't verify the fill pattern
             // on that memory, since it's already been initialized.
             // Note that FillPadNoCheck will skip over the first sizeof(FreeObject) bytes, which
             // prevents overwriting of the vtable.
-            static_assert(sizeof(DummyVTableObject) == sizeof(void*), "Incorrect size for a DummyVTableObject - it must contain a single v-table pointer");
+            static_assert(sizeof(DummyVTableObject) == sizeof(void *),
+                          "Incorrect size for a DummyVTableObject - it must contain a single v-table pointer");
             DummyVTableObject dummy;
-            if (*reinterpret_cast<void**>(&dummy) == *static_cast<void**>(address))
-            {
-                addressToVerify = static_cast<char*>(address) + sizeof(DummyVTableObject);
+            if (*reinterpret_cast<void **>(&dummy) == *static_cast<void **>(address)) {
+                addressToVerify = static_cast<char *>(address) + sizeof(DummyVTableObject);
                 sizeToVerify = alignedAllocSize - sizeof(DummyVTableObject);
             }
         }
@@ -5928,96 +4981,87 @@ Recycler::FillCheckPad(void * address, size_t size, size_t alignedAllocSize, boo
     }
 }
 
-void
-Recycler::FillPadNoCheck(void * address, size_t size, size_t alignedAllocSize, bool objectAlreadyInitialized)
-{
+void Recycler::FillPadNoCheck(void *address, size_t size, size_t alignedAllocSize, bool objectAlreadyInitialized) {
     // Ignore the first word
-    if (!objectAlreadyInitialized && size > sizeof(FreeObject))
-    {
-        memset(static_cast<char*>(address) + sizeof(FreeObject), 0, size - sizeof(FreeObject));
+    if (!objectAlreadyInitialized && size > sizeof(FreeObject)) {
+        memset(static_cast<char *>(address) + sizeof(FreeObject), 0, size - sizeof(FreeObject));
     }
 
     // write the pad size at the end;
-    *reinterpret_cast<size_t*>(static_cast<char*>(address) + alignedAllocSize - sizeof(size_t)) = alignedAllocSize - size;
+    *reinterpret_cast<size_t *>(static_cast<char *>(address) + alignedAllocSize - sizeof(size_t)) =
+        alignedAllocSize - size;
 }
 
-void Recycler::Verify(Js::Phase phase)
-{
-    if (verifyEnabled && (!this->CollectionInProgress()))
-    {
-        if (GetRecyclerFlagsTable().RecyclerVerify.IsEnabled(phase))
-        {
+void Recycler::Verify(Js::Phase phase) {
+    if (verifyEnabled && (!this->CollectionInProgress())) {
+        if (GetRecyclerFlagsTable().RecyclerVerify.IsEnabled(phase)) {
             autoHeap.Verify();
         }
     }
 }
 
-void Recycler::VerifyCheck(bool cond, std::string_view msg, void * address, void * corruptedAddress)
-{
-    if (!cond)
-    {
-        chakra::Logger::error(std::format("RECYCLER CORRUPTION: StartAddress={} CorruptedAddress={}: {}", address, corruptedAddress, msg));
+void Recycler::VerifyCheck(bool cond, std::string_view msg, void *address, void *corruptedAddress) {
+    if (!cond) {
+        chakra::Logger::error(std::format("RECYCLER CORRUPTION: StartAddress={} CorruptedAddress={}: {}", address,
+                                          corruptedAddress, msg));
         Js::Throw::FatalInternalError();
     }
 }
 
-void Recycler::VerifyCheckFill(void * address, size_t size)
-{
-    Assert(Verifier::IsAll(static_cast<byte*>(address), size, Recycler::VerifyMemFill));
+void Recycler::VerifyCheckFill(void *address, size_t size) {
+    Assert(Verifier::IsAll(static_cast<byte *>(address), size, Recycler::VerifyMemFill));
 }
 
-void Recycler::VerifyCheckPadExplicitFreeList(void * address, size_t size)
-{
-    size_t * paddingAddress = reinterpret_cast<size_t*>(static_cast<byte*>(address) + size - sizeof(size_t));
+void Recycler::VerifyCheckPadExplicitFreeList(void *address, size_t size) {
+    size_t *paddingAddress = reinterpret_cast<size_t *>(static_cast<byte *>(address) + size - sizeof(size_t));
     size_t padding = *paddingAddress;
 
-#pragma warning(suppress:4310)
-    Assert(padding != 0xCACACACACACACACA);  // Explicit free objects have to have been initialized at some point before they were freed
+#pragma warning(suppress : 4310)
+    Assert(
+        padding !=
+        0xCACACACACACACACA); // Explicit free objects have to have been initialized at some point before they were freed
 
-    Recycler::VerifyCheck(padding >= verifyPad + sizeof(size_t) &&  padding < size, "Invalid padding size", address, paddingAddress);
-    for (byte * i = static_cast<byte*>(address) + size - padding; i < reinterpret_cast<byte*>(paddingAddress); i++)
-    {
+    Recycler::VerifyCheck(padding >= verifyPad + sizeof(size_t) && padding < size, "Invalid padding size", address,
+                          paddingAddress);
+    for (byte *i = static_cast<byte *>(address) + size - padding; i < reinterpret_cast<byte *>(paddingAddress); i++) {
         Recycler::VerifyCheck(*i == Recycler::VerifyMemFill, "buffer overflow", address, i);
     }
 }
-void Recycler::VerifyCheckPad(void * address, size_t size)
-{
-    size_t * paddingAddress = reinterpret_cast<size_t*>(static_cast<byte*>(address) + size - sizeof(size_t));
+
+void Recycler::VerifyCheckPad(void *address, size_t size) {
+    size_t *paddingAddress = reinterpret_cast<size_t *>(static_cast<byte *>(address) + size - sizeof(size_t));
     size_t padding = *paddingAddress;
 
-#pragma warning(suppress:4310)
-    if (padding == 0xCACACACACACACACA)
-    {
+#pragma warning(suppress : 4310)
+    if (padding == 0xCACACACACACACACA) {
         // Nascent block have objects that are not initialized with pad size
         Recycler::VerifyCheckFill(address, size);
         return;
     }
-    Recycler::VerifyCheck(padding >= verifyPad + sizeof(size_t) &&  padding < size, "Invalid padding size", address, paddingAddress);
-    for (byte * i = static_cast<byte*>(address) + size - padding; i < reinterpret_cast<byte*>(paddingAddress); i++)
-    {
+    Recycler::VerifyCheck(padding >= verifyPad + sizeof(size_t) && padding < size, "Invalid padding size", address,
+                          paddingAddress);
+    for (byte *i = static_cast<byte *>(address) + size - padding; i < reinterpret_cast<byte *>(paddingAddress); i++) {
         Recycler::VerifyCheck(*i == Recycler::VerifyMemFill, "buffer overflow", address, i);
     }
 }
 #endif
 
-Recycler::AutoSetupRecyclerForNonCollectingMark::AutoSetupRecyclerForNonCollectingMark(Recycler& recycler, bool setupForHeapEnumeration)
-    : m_recycler(recycler), m_setupDone(false)
-{
-    if (! setupForHeapEnumeration)
-    {
+Recycler::AutoSetupRecyclerForNonCollectingMark::AutoSetupRecyclerForNonCollectingMark(Recycler &recycler,
+                                                                                       bool setupForHeapEnumeration)
+    : m_recycler(recycler), m_setupDone(false) {
+    if (!setupForHeapEnumeration) {
         DoCommonSetup();
     }
 }
 
-void Recycler::AutoSetupRecyclerForNonCollectingMark::DoCommonSetup()
-{
-    Assert(m_recycler.collectionState == CollectionStateNotCollecting || m_recycler.collectionState == CollectionStateExit);
+void Recycler::AutoSetupRecyclerForNonCollectingMark::DoCommonSetup() {
+    Assert(m_recycler.collectionState == CollectionStateNotCollecting ||
+           m_recycler.collectionState == CollectionStateExit);
     Assert(!m_recycler.DoQueueTrackedObject());
     // We need to get out of partial collect before we do the mark because we
     // will mess with the free bit vector state
     // GC-CONSIDER: don't mess with the free bit vector?
-    if (m_recycler.inPartialCollectMode)
-    {
+    if (m_recycler.inPartialCollectMode) {
         m_recycler.FinishPartialCollect();
     }
     m_previousCollectionState = m_recycler.collectionState;
@@ -6028,8 +5072,7 @@ void Recycler::AutoSetupRecyclerForNonCollectingMark::DoCommonSetup()
     m_setupDone = true;
 }
 
-void Recycler::AutoSetupRecyclerForNonCollectingMark::SetupForHeapEnumeration()
-{
+void Recycler::AutoSetupRecyclerForNonCollectingMark::SetupForHeapEnumeration() {
     Assert(!m_recycler.isHeapEnumInProgress);
     Assert(!m_recycler.allowAllocationDuringHeapEnum);
     m_recycler.EnsureNotCollecting();
@@ -6040,8 +5083,7 @@ void Recycler::AutoSetupRecyclerForNonCollectingMark::SetupForHeapEnumeration()
     m_recycler.isCollectionDisabled = true;
 }
 
-Recycler::AutoSetupRecyclerForNonCollectingMark::~AutoSetupRecyclerForNonCollectingMark()
-{
+Recycler::AutoSetupRecyclerForNonCollectingMark::~AutoSetupRecyclerForNonCollectingMark() {
     Assert(m_setupDone);
     Assert(!m_recycler.allowAllocationDuringHeapEnum);
 #ifdef RECYCLER_STATS
@@ -6053,22 +5095,18 @@ Recycler::AutoSetupRecyclerForNonCollectingMark::~AutoSetupRecyclerForNonCollect
 }
 
 #ifdef RECYCLER_DUMP_OBJECT_GRAPH
-bool Recycler::DumpObjectGraph(RecyclerObjectGraphDumper::Param * param)
-{
+bool Recycler::DumpObjectGraph(RecyclerObjectGraphDumper::Param *param) {
     bool succeeded = false;
     bool isExited = (this->collectionState == CollectionStateExit);
-    if (isExited)
-    {
+    if (isExited) {
         this->SetCollectionState(CollectionStateNotCollecting);
     }
-    if (this->collectionState != CollectionStateNotCollecting)
-    {
+    if (this->collectionState != CollectionStateNotCollecting) {
         Output::Print(u"Can't dump object graph when collecting\n");
         Output::Flush();
         return succeeded;
     }
-    BEGIN_NO_EXCEPTION
-    {
+    BEGIN_NO_EXCEPTION {
         RecyclerObjectGraphDumper objectGraphDumper(this, param);
 
         Recycler::AutoSetupRecyclerForNonCollectingMark AutoSetupRecyclerForNonCollectingMark(*this);
@@ -6078,8 +5116,7 @@ bool Recycler::DumpObjectGraph(RecyclerObjectGraphDumper::Param * param)
 
         this->objectGraphDumper = nullptr;
 #ifdef RECYCLER_STATS
-        if (param)
-        {
+        if (param) {
             param->stats = this->collectionStats;
         }
 #endif
@@ -6087,33 +5124,24 @@ bool Recycler::DumpObjectGraph(RecyclerObjectGraphDumper::Param * param)
     }
     END_NO_EXCEPTION
 
-    if (isExited)
-    {
+    if (isExited) {
         this->SetCollectionState(CollectionStateExit);
     }
 
-    if (!succeeded)
-    {
+    if (!succeeded) {
         Output::Print(u"Out of memory dumping object graph\n");
     }
     Output::Flush();
     return succeeded;
 }
 
-void
-Recycler::DumpObjectDescription(void *objectAddress)
-{
-    Output::Print(u"Address %p", objectAddress);
-}
+void Recycler::DumpObjectDescription(void *objectAddress) { Output::Print(u"Address %p", objectAddress); }
 #endif
 
 #ifdef RECYCLER_STRESS
 // All stress mode collect art implicitly instantiate here
-bool
-Recycler::StressCollectNow()
-{
-    if (this->recyclerStress)
-    {
+bool Recycler::StressCollectNow() {
+    if (this->recyclerStress) {
         this->CollectNow<CollectStress>();
         return true;
     }
@@ -6122,28 +5150,20 @@ Recycler::StressCollectNow()
 #endif // RECYCLER_STRESS
 
 #ifdef RECYCLER_VERIFY_MARK
-void
-Recycler::VerifyMark()
-{
+void Recycler::VerifyMark() {
     VerifyMarkRoots();
     // Can't really verify stack since the recycler code between ScanStack to now may have introduce false references.
     // VerifyMarkStack();
     autoHeap.VerifyMark();
 }
 
-void
-Recycler::VerifyMarkRoots()
-{
+void Recycler::VerifyMarkRoots() {
     {
         this->VerifyMark(transientPinnedObject);
-        pinnedObjectMap.Map([this](void * obj, PinRecord const &refCount)
-        {
-            if (refCount == 0)
-            {
+        pinnedObjectMap.Map([this](void *obj, PinRecord const &refCount) {
+            if (refCount == 0) {
                 Assert(this->hasPendingUnpinnedObject);
-            }
-            else
-            {
+            } else {
                 // Use the pinrecord as the source reference
                 this->VerifyMark(obj);
             }
@@ -6151,97 +5171,70 @@ Recycler::VerifyMarkRoots()
     }
 
     DList<GuestArenaAllocator, HeapAllocator>::Iterator guestArenaIter(&guestArenaList);
-    while (guestArenaIter.Next())
-    {
-        if (guestArenaIter.Data().pendingDelete)
-        {
+    while (guestArenaIter.Next()) {
+        if (guestArenaIter.Data().pendingDelete) {
             Assert(this->hasPendingDeleteGuestArena);
-        }
-        else
-        {
+        } else {
             VerifyMarkArena(&guestArenaIter.Data());
         }
     }
 
     DList<ArenaData *, HeapAllocator>::Iterator externalGuestArenaIter(&externalGuestArenaList);
-    while (externalGuestArenaIter.Next())
-    {
+    while (externalGuestArenaIter.Next()) {
         VerifyMarkArena(externalGuestArenaIter.Data());
     }
 
     // We can't check external roots here
 }
 
-void
-Recycler::VerifyMarkArena(ArenaData * alloc)
-{
+void Recycler::VerifyMarkArena(ArenaData *alloc) {
     VerifyMarkBigBlockList(alloc->GetBigBlocks(false));
     VerifyMarkBigBlockList(alloc->GetFullBlocks());
     VerifyMarkArenaMemoryBlockList(alloc->GetMemoryBlocks());
 }
 
-void
-Recycler::VerifyMarkBigBlockList(BigBlock * memoryBlocks)
-{
+void Recycler::VerifyMarkBigBlockList(BigBlock *memoryBlocks) {
     BigBlock *blockp = memoryBlocks;
-    while (blockp != NULL)
-    {
-        void** base=reinterpret_cast<void**>(blockp->GetBytes());
-        size_t slotCount = blockp->currentByte / sizeof(void*);
-        for (size_t i=0; i < slotCount; i++)
-        {
+    while (blockp != NULL) {
+        void **base = reinterpret_cast<void **>(blockp->GetBytes());
+        size_t slotCount = blockp->currentByte / sizeof(void *);
+        for (size_t i = 0; i < slotCount; i++) {
             VerifyMark(base[i]);
         }
         blockp = blockp->nextBigBlock;
     }
 }
 
-void
-Recycler::VerifyMarkArenaMemoryBlockList(ArenaMemoryBlock * memoryBlocks)
-{
+void Recycler::VerifyMarkArenaMemoryBlockList(ArenaMemoryBlock *memoryBlocks) {
     ArenaMemoryBlock *blockp = memoryBlocks;
-    while (blockp != NULL)
-    {
-        void** base=reinterpret_cast<void**>(blockp->GetBytes());
-        size_t slotCount = blockp->nbytes / sizeof(void*);
-        for (size_t i=0; i< slotCount; i++)
-        {
+    while (blockp != NULL) {
+        void **base = reinterpret_cast<void **>(blockp->GetBytes());
+        size_t slotCount = blockp->nbytes / sizeof(void *);
+        for (size_t i = 0; i < slotCount; i++) {
             VerifyMark(base[i]);
         }
         blockp = blockp->next;
     }
 }
 
-bool
-Recycler::VerifyMark(void * target)
-{
-    return VerifyMark(nullptr, target);
-}
+bool Recycler::VerifyMark(void *target) { return VerifyMark(nullptr, target); }
 
 // objectAddress is nullptr in case of roots
-bool
-Recycler::VerifyMark(void * objectAddress, void * target)
-{
-    void * realAddress;
-    HeapBlock * heapBlock;
-    if (this->enableScanInteriorPointers)
-    {
+bool Recycler::VerifyMark(void *objectAddress, void *target) {
+    void *realAddress;
+    HeapBlock *heapBlock;
+    if (this->enableScanInteriorPointers) {
         heapBlock = heapBlockMap.GetHeapBlock(target);
-        if (heapBlock == nullptr)
-        {
+        if (heapBlock == nullptr) {
             return false;
         }
         realAddress = heapBlock->GetRealAddressFromInterior(target);
-        if (realAddress == nullptr)
-        {
+        if (realAddress == nullptr) {
             return false;
         }
-    }
-    else
-    {
+    } else {
         heapBlock = this->FindHeapBlock(target);
-        if (heapBlock == nullptr)
-        {
+        if (heapBlock == nullptr) {
             return false;
         }
         realAddress = target;
@@ -6250,27 +5243,22 @@ Recycler::VerifyMark(void * objectAddress, void * target)
 }
 #endif
 
-ArenaAllocator *
-Recycler::CreateGuestArena(char16_t const * name, void (*outOfMemoryFunc)())
-{
+ArenaAllocator *Recycler::CreateGuestArena(char16_t const *name, void (*outOfMemoryFunc)()) {
     // Note, guest arenas use the large block allocator.
-    return guestArenaList.PrependNode(&HeapAllocator::Instance, name, this->GetDefaultHeapInfo()->GetRecyclerLargeBlockPageAllocator(), outOfMemoryFunc);
+    return guestArenaList.PrependNode(&HeapAllocator::Instance, name,
+                                      this->GetDefaultHeapInfo()->GetRecyclerLargeBlockPageAllocator(),
+                                      outOfMemoryFunc);
 }
 
-void
-Recycler::DeleteGuestArena(ArenaAllocator * arenaAllocator)
-{
-    GuestArenaAllocator * guestArenaAllocator = static_cast<GuestArenaAllocator *>(arenaAllocator);
-    if (this->hasPendingConcurrentFindRoot)
-    {
+void Recycler::DeleteGuestArena(ArenaAllocator *arenaAllocator) {
+    GuestArenaAllocator *guestArenaAllocator = static_cast<GuestArenaAllocator *>(arenaAllocator);
+    if (this->hasPendingConcurrentFindRoot) {
         // We are doing concurrent find root, don't modify the list and mark the arena to be delete
         // later when we do find root in thread.
         Assert(guestArenaList.HasElement(guestArenaAllocator));
         this->hasPendingDeleteGuestArena = true;
         guestArenaAllocator->pendingDelete = true;
-    }
-    else
-    {
+    } else {
         guestArenaList.RemoveElement(&HeapAllocator::Instance, guestArenaAllocator);
     }
 
@@ -6281,29 +5269,24 @@ Recycler::DeleteGuestArena(ArenaAllocator * arenaAllocator)
 }
 
 #ifdef PROFILE_EXEC
-ArenaAllocator *
-Recycler::AddBackgroundProfilerArena()
-{
-    return this->backgroundProfilerArena.PrependNode(&HeapAllocator::Instance,
-        u"BgGCProfiler", &this->backgroundProfilerPageAllocator, Js::Throw::OutOfMemory);
+ArenaAllocator *Recycler::AddBackgroundProfilerArena() {
+    return this->backgroundProfilerArena.PrependNode(&HeapAllocator::Instance, u"BgGCProfiler",
+                                                     &this->backgroundProfilerPageAllocator, Js::Throw::OutOfMemory);
 }
 
-void
-Recycler::ReleaseBackgroundProfilerArena(ArenaAllocator * arena)
-{
+void Recycler::ReleaseBackgroundProfilerArena(ArenaAllocator *arena) {
     this->backgroundProfilerArena.RemoveElement(&HeapAllocator::Instance, arena);
 }
 
-void
-Recycler::SetProfiler(Js::Profiler * profiler, Js::Profiler * backgroundProfiler)
-{
+void Recycler::SetProfiler(Js::Profiler *profiler, Js::Profiler *backgroundProfiler) {
     this->profiler = profiler;
     this->backgroundProfiler = backgroundProfiler;
 }
 #endif
 
-void Recycler::SetDOMWrapperTracingCallback(void * state, DOMWrapperTracingCallback tracingCallback, DOMWrapperTracingDoneCallback tracingDoneCallback, DOMWrapperTracingEnterFinalPauseCallback enterFinalPauseCallback)
-{
+void Recycler::SetDOMWrapperTracingCallback(void *state, DOMWrapperTracingCallback tracingCallback,
+                                            DOMWrapperTracingDoneCallback tracingDoneCallback,
+                                            DOMWrapperTracingEnterFinalPauseCallback enterFinalPauseCallback) {
     Assert(state);
     Assert(tracingCallback);
     Assert(enterFinalPauseCallback);
@@ -6313,91 +5296,74 @@ void Recycler::SetDOMWrapperTracingCallback(void * state, DOMWrapperTracingCallb
     this->collectionWrapper->SetDOMWrapperTracingEnterFinalPauseCallback(enterFinalPauseCallback);
 }
 
-void Recycler::ClearDOMWrapperTracingCallback()
-{
+void Recycler::ClearDOMWrapperTracingCallback() {
     this->collectionWrapper->SetWrapperTracingCallbackState(nullptr);
     this->collectionWrapper->SetDOMWrapperTracingCallback(nullptr);
     this->collectionWrapper->SetDOMWrapperTracingDoneCallback(nullptr);
     this->collectionWrapper->SetDOMWrapperTracingEnterFinalPauseCallback(nullptr);
 }
 
-bool Recycler::ProcessObjectBeforeCollectCallbacks(bool atShutdown/*= false*/)
-{
-    if (this->objectBeforeCollectCallbackList == nullptr)
-    {
+bool Recycler::ProcessObjectBeforeCollectCallbacks(bool atShutdown /*= false*/) {
+    if (this->objectBeforeCollectCallbackList == nullptr) {
         return false; // no callbacks
     }
     Assert(atShutdown || this->IsMarkState());
 
     Assert(!this->IsInObjectBeforeCollectCallback());
-    AutoRestoreValue<ObjectBeforeCollectCallbackState> autoInObjectBeforeCollectCallback(&objectBeforeCollectCallbackState,
+    AutoRestoreValue<ObjectBeforeCollectCallbackState> autoInObjectBeforeCollectCallback(
+        &objectBeforeCollectCallbackState,
         atShutdown ? ObjectBeforeCollectCallback_Shutdown : ObjectBeforeCollectCallback_Normal);
 
     // The callbacks may register/unregister callbacks while we are enumerating the current map. To avoid
     // conflicting usage of the callback map, we swap it out. New registration will go to a new map.
-    std::unique_ptr<ObjectBeforeCollectCallbackList, std::function<void(ObjectBeforeCollectCallbackList *)>> oldCallbackList{objectBeforeCollectCallbackList, [this](ObjectBeforeCollectCallbackList * callbackList)
-    {
-        DeleteObject<ArenaAllocator>(&objectBeforeCollectCallbackArena, callbackList);
-    }};
+    std::unique_ptr<ObjectBeforeCollectCallbackList, std::function<void(ObjectBeforeCollectCallbackList *)>>
+        oldCallbackList{objectBeforeCollectCallbackList, [this](ObjectBeforeCollectCallbackList *callbackList) {
+                            DeleteObject<ArenaAllocator>(&objectBeforeCollectCallbackArena, callbackList);
+                        }};
     this->objectBeforeCollectCallbackList = nullptr;
 
     bool hasRemainingCallbacks = false;
-    FOREACH_SLIST_ENTRY_EDITING(ObjectBeforeCollectCallbackData, data, oldCallbackList, iter)
-    {
+    FOREACH_SLIST_ENTRY_EDITING(ObjectBeforeCollectCallbackData, data, oldCallbackList, iter) {
         bool remove = true;
-        if (data.callback != nullptr)
-        {
-            void* object = data.object;
-            if (atShutdown || !this->IsObjectMarked(object))
-            {
-                if (data.callbackWrapper != nullptr)
-                {
+        if (data.callback != nullptr) {
+            void *object = data.object;
+            if (atShutdown || !this->IsObjectMarked(object)) {
+                if (data.callbackWrapper != nullptr) {
                     data.callbackWrapper(data.callback, object, data.callbackState, data.threadContext);
-                }
-                else
-                {
+                } else {
                     data.callback(object, data.callbackState);
                 }
-            }
-            else
-            {
+            } else {
                 hasRemainingCallbacks = true;
                 remove = false; // Do not remove this entry, remaining callback for future
             }
         }
-        if (remove)
-        {
+        if (remove) {
             iter.RemoveCurrent();
         }
-    } NEXT_SLIST_ENTRY_EDITING;
+    }
+    NEXT_SLIST_ENTRY_EDITING;
 
     // Merge back remaining callbacks if any
-    if (hasRemainingCallbacks)
-    {
-        if (this->objectBeforeCollectCallbackList == nullptr)
-        {
+    if (hasRemainingCallbacks) {
+        if (this->objectBeforeCollectCallbackList == nullptr) {
             this->objectBeforeCollectCallbackList = oldCallbackList.release();
-        }
-        else
-        {
+        } else {
             // Swap back, since old list is likely larger
-            ObjectBeforeCollectCallbackList* tmp = oldCallbackList.release();
-            oldCallbackList = std::unique_ptr<ObjectBeforeCollectCallbackList, std::function<void(ObjectBeforeCollectCallbackList *)>>{this->objectBeforeCollectCallbackList, [this](ObjectBeforeCollectCallbackList * callbackList)
-            {
-                DeleteObject<ArenaAllocator>(&objectBeforeCollectCallbackArena, callbackList);
-            }};
+            ObjectBeforeCollectCallbackList *tmp = oldCallbackList.release();
+            oldCallbackList = std::unique_ptr<ObjectBeforeCollectCallbackList,
+                                              std::function<void(ObjectBeforeCollectCallbackList *)>>{
+                this->objectBeforeCollectCallbackList, [this](ObjectBeforeCollectCallbackList *callbackList) {
+                    DeleteObject<ArenaAllocator>(&objectBeforeCollectCallbackArena, callbackList);
+                }};
             this->objectBeforeCollectCallbackList = tmp;
 
-            try
-            {
+            try {
                 AUTO_NESTED_HANDLED_EXCEPTION_TYPE(ExceptionType_OutOfMemory);
-                oldCallbackList->Map([&](const ObjectBeforeCollectCallbackData& data)
-                {
+                oldCallbackList->Map([&](const ObjectBeforeCollectCallbackData &data) {
                     this->objectBeforeCollectCallbackList->Push(data);
                 });
-            }
-            catch (Js::OutOfMemoryException)
-            {
+            } catch (Js::OutOfMemoryException) {
                 // can't recover from OOM here
                 AssertOrFailFast(UNREACHED);
             }
@@ -6407,37 +5373,17 @@ bool Recycler::ProcessObjectBeforeCollectCallbacks(bool atShutdown/*= false*/)
     return true; // maybe called callbacks
 }
 
-void Recycler::ClearObjectBeforeCollectCallbacks()
-{
+void Recycler::ClearObjectBeforeCollectCallbacks() {
     // This is called at shutting down. All objects will be gone. Invoke each registered callback if any.
-    ProcessObjectBeforeCollectCallbacks(/*atShutdown*/true);
+    ProcessObjectBeforeCollectCallbacks(/*atShutdown*/ true);
     Assert(objectBeforeCollectCallbackList == nullptr);
 }
 
-void
-Recycler::NotifyFree(char *address, size_t size)
-{
+void Recycler::NotifyFree(char *address, size_t size) {
     RecyclerMemoryTracking::ReportFree(this, address, size);
-    ;
-    ;
-    ;
-
-    if (HeapInfo::IsSmallBlockAllocation(HeapInfo::GetAlignedSizeNoCheck(size)))
-    {
-        ;
-        ;
-        ;
-    }
-    else
-    {
-        ;
-        ;
-        ;
-    }
 
 #ifdef RECYCLER_MEMORY_VERIFY
-    if (this->VerifyEnabled())
-    {
+    if (this->VerifyEnabled()) {
         VerifyCheckPad(address, size);
     }
 #endif
@@ -6446,65 +5392,49 @@ Recycler::NotifyFree(char *address, size_t size)
     collectionStats.objectSweptCount++;
     collectionStats.objectSweptBytes += size;
 
-    if (!isForceSweeping)
-    {
+    if (!isForceSweeping) {
         collectionStats.objectSweptFreeListCount++;
         collectionStats.objectSweptFreeListBytes += size;
     }
 #endif
 }
 
-void
-Recycler::RegisterPendingWriteBarrierBlock(void* address, size_t bytes)
-{
+void Recycler::RegisterPendingWriteBarrierBlock(void *address, size_t bytes) {
 #if DBG
-    WBSetBitRange(static_cast<char*>(address), static_cast<uint>(bytes)/sizeof(void*));
+    WBSetBitRange(static_cast<char *>(address), static_cast<uint>(bytes) / sizeof(void *));
 #endif
     pendingWriteBarrierBlockMap.Item(address, bytes);
     RecyclerWriteBarrierManager::WriteBarrier(address, bytes);
 }
-void
-Recycler::UnRegisterPendingWriteBarrierBlock(void* address)
-{
-    pendingWriteBarrierBlockMap.Remove(address);
-}
+
+void Recycler::UnRegisterPendingWriteBarrierBlock(void *address) { pendingWriteBarrierBlockMap.Remove(address); }
 
 #if DBG
-void
-Recycler::WBVerifyBitIsSet(char* addr, char* target)
-{
+void Recycler::WBVerifyBitIsSet(char *addr, char *target) {
     std::unique_lock<std::recursive_mutex> lock(recyclerListLock);
-    Recycler* recycler = Recycler::recyclerList;
-    while (recycler)
-    {
-        auto heapBlock = recycler->FindHeapBlock(reinterpret_cast<void*>(reinterpret_cast<unsigned long>(addr) & ~HeapInfo::ObjectAlignmentMask));
-        if (heapBlock)
-        {
+    Recycler *recycler = Recycler::recyclerList;
+    while (recycler) {
+        auto heapBlock = recycler->FindHeapBlock(
+            reinterpret_cast<void *>(reinterpret_cast<unsigned long>(addr) & ~HeapInfo::ObjectAlignmentMask));
+        if (heapBlock) {
             heapBlock->WBVerifyBitIsSet(addr);
             break;
         }
         recycler = recycler->next;
     }
 }
-void
-Recycler::WBSetBit([[maybe_unused]] char* addr)
-{
-}
 
-void
-Recycler::WBSetBitRange([[maybe_unused]] char* addr, [[maybe_unused]] uint count)
-{
-}
-bool
-Recycler::WBCheckIsRecyclerAddress(char* addr)
-{
+void Recycler::WBSetBit([[maybe_unused]] char *addr) {}
+
+void Recycler::WBSetBitRange([[maybe_unused]] char *addr, [[maybe_unused]] uint count) {}
+
+bool Recycler::WBCheckIsRecyclerAddress(char *addr) {
     std::unique_lock<std::recursive_mutex> lock(recyclerListLock);
-    Recycler* recycler = Recycler::recyclerList;
-    while (recycler)
-    {
-        auto heapBlock = recycler->FindHeapBlock(reinterpret_cast<void*>(reinterpret_cast<unsigned long>(addr) & ~HeapInfo::ObjectAlignmentMask));
-        if (heapBlock)
-        {
+    Recycler *recycler = Recycler::recyclerList;
+    while (recycler) {
+        auto heapBlock = recycler->FindHeapBlock(
+            reinterpret_cast<void *>(reinterpret_cast<unsigned long>(addr) & ~HeapInfo::ObjectAlignmentMask));
+        if (heapBlock) {
             return true;
         }
         recycler = recycler->next;
@@ -6514,9 +5444,7 @@ Recycler::WBCheckIsRecyclerAddress(char* addr)
 #endif
 
 #ifdef RECYCLER_FINALIZE_CHECK
-void
-Recycler::VerifyFinalize()
-{
+void Recycler::VerifyFinalize() {
     // We can't check this if we are marking
     Assert(!this->IsMarkState());
 
@@ -6524,46 +5452,42 @@ Recycler::VerifyFinalize()
 #if DBG
     Assert(currentFinalizableObjectCount == this->collectionStats.finalizeCount);
 #else
-    if (currentFinalizableObjectCount != >this->collectionStats.finalizeCount)
-    {
+    if (currentFinalizableObjectCount != > this->collectionStats.finalizeCount) {
         Output::Print(u"ERROR: Recycler dropped some finalizable objects");
         DebugBreak();
     }
 #endif
 }
 #endif
-size_t
-RecyclerHeapObjectInfo::GetSize() const
-{
+size_t RecyclerHeapObjectInfo::GetSize() const {
     Assert(m_heapBlock);
 
     size_t size;
-    if (isUsingLargeHeapBlock)
-    {
+    if (isUsingLargeHeapBlock) {
         size = m_largeHeapBlockHeader->objectSize;
-    }
-    else
-    {
+    } else {
         // All small heap block types have the same layout for the object size field.
-        size = static_cast<SmallHeapBlock*>(m_heapBlock)->GetObjectSize();
+        size = static_cast<SmallHeapBlock *>(m_heapBlock)->GetObjectSize();
     }
 
 #ifdef RECYCLER_MEMORY_VERIFY
-    if (m_recycler->VerifyEnabled())
-    {
-        size -= *reinterpret_cast<size_t*>(static_cast<char*>(m_address) + size - sizeof(size_t));
+    if (m_recycler->VerifyEnabled()) {
+        size -= *reinterpret_cast<size_t *>(static_cast<char *>(m_address) + size - sizeof(size_t));
     }
 #endif
     return size;
 }
 
-template char* Recycler::AllocWithAttributesInlined<static_cast<Memory::ObjectInfoBits>(32), false>(size_t);
+template char *Recycler::AllocWithAttributesInlined<static_cast<Memory::ObjectInfoBits>(32), false>(size_t);
 #ifdef RECYCLER_VISITED_HOST
-template char* Recycler::AllocZeroWithAttributesInlined<RecyclerVisitedHostTracedFinalizableBits, /* nothrow = */true>(size_t);
-template char* Recycler::AllocZeroWithAttributesInlined<RecyclerVisitedHostFinalizableBits, /* nothrow = */true>(size_t);
-template char* Recycler::AllocZeroWithAttributesInlined<RecyclerVisitedHostTracedBits, /* nothrow = */true>(size_t);
-template char* Recycler::AllocZeroWithAttributesInlined<LeafBit, /* nothrow = */true>(size_t);
+template char *
+Recycler::AllocZeroWithAttributesInlined<RecyclerVisitedHostTracedFinalizableBits, /* nothrow = */ true>(size_t);
+template char *
+Recycler::AllocZeroWithAttributesInlined<RecyclerVisitedHostFinalizableBits, /* nothrow = */ true>(size_t);
+template char *Recycler::AllocZeroWithAttributesInlined<RecyclerVisitedHostTracedBits, /* nothrow = */ true>(size_t);
+template char *Recycler::AllocZeroWithAttributesInlined<LeafBit, /* nothrow = */ true>(size_t);
 #endif
-}
+} // namespace Memory
 
-template _Ret_notnull_ void * operator new<Memory::Recycler>(size_t byteSize, Memory::Recycler * alloc, char * (Memory::Recycler::*AllocFunc)(size_t));
+template _Ret_notnull_ void *operator new<Memory::Recycler>(size_t byteSize, Memory::Recycler *alloc,
+                                                            char *(Memory::Recycler::*AllocFunc)(size_t));
