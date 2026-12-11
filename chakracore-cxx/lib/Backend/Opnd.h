@@ -5,6 +5,10 @@
 
 #pragma once
 
+#if DBG_DUMP || defined(ENABLE_IR_VIEWER)
+#include "IRDumpFlags.h"
+#endif
+
 class Value;
 
 namespace IR {
@@ -1213,25 +1217,11 @@ public:
         return this->guardedPropOps;
     }
 
-    void EnsureGuardedPropOps(JitArenaAllocator* allocator)
-    {
-        if (this->guardedPropOps == nullptr)
-        {
-            this->guardedPropOps = JitAnew(allocator, BVSparse<JitArenaAllocator>, allocator);
-        }
-    }
+    void EnsureGuardedPropOps(JitArenaAllocator* allocator);
 
-    void SetGuardedPropOp(uint propOpId)
-    {
-        Assert(this->guardedPropOps != nullptr);
-        this->guardedPropOps->Set(propOpId);
-    }
+    void SetGuardedPropOp(uint propOpId);
 
-    void AddGuardedPropOps(const BVSparse<JitArenaAllocator>* propOps)
-    {
-        Assert(this->guardedPropOps != nullptr);
-        this->guardedPropOps->Or(propOps);
-    }
+    void AddGuardedPropOps(const BVSparse<JitArenaAllocator>* propOps);
 
     BVSparse<JitArenaAllocator>* GetWriteGuards()
     {

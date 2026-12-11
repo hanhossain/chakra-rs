@@ -4,81 +4,38 @@
 //-------------------------------------------------------------------------------------------------------
 #pragma once
 
-class IntOverflowDoesNotMatterRange
-{
+namespace IR {
+class Instr;
+}
+
+class IntOverflowDoesNotMatterRange {
 private:
     IR::Instr *firstInstr;
     IR::Instr *const lastInstr;
 
-    // These syms are required to have int values before the first instruction (before we start ignoring int overflows in this
-    // on instructions in this range). Any bailouts necessary to force them to ints need to be inserted before the range.
+    // These syms are required to have int values before the first instruction (before we start ignoring int overflows
+    // in this on instructions in this range). Any bailouts necessary to force them to ints need to be inserted before
+    // the range.
     BVSparse<JitArenaAllocator> symsRequiredToBeInt;
     BVSparse<JitArenaAllocator> symsRequiredToBeLossyInt; // these are a subset of the above bit-vector
 
     IntOverflowDoesNotMatterRange *const next;
 
 public:
-    IntOverflowDoesNotMatterRange(
-        JitArenaAllocator *const allocator,
-        IR::Instr *const firstInstr,
-        IR::Instr *const lastInstr,
-        IntOverflowDoesNotMatterRange *const next)
-        : firstInstr(firstInstr),
-        lastInstr(lastInstr),
-        symsRequiredToBeInt(allocator),
-        symsRequiredToBeLossyInt(allocator),
-        next(next)
-    {
-        Assert(firstInstr);
-        Assert(lastInstr);
-        Assert(lastInstr->m_opcode == Js::OpCode::NoIntOverflowBoundary);
-    }
+    IntOverflowDoesNotMatterRange(JitArenaAllocator *allocator, IR::Instr *firstInstr, IR::Instr *lastInstr,
+                                  IntOverflowDoesNotMatterRange *next);
 
-    static IntOverflowDoesNotMatterRange *New(
-        JitArenaAllocator *const allocator,
-        IR::Instr *const firstInstr,
-        IR::Instr *const lastInstr,
-        IntOverflowDoesNotMatterRange *const next)
-    {
-        return JitAnew(allocator, IntOverflowDoesNotMatterRange, allocator, firstInstr, lastInstr, next);
-    }
+    IntOverflowDoesNotMatterRange(const IntOverflowDoesNotMatterRange &copy) = delete;
+    IntOverflowDoesNotMatterRange &operator=(const IntOverflowDoesNotMatterRange &rhs) = delete;
 
-    void Delete(JitArenaAllocator *const allocator)
-    {
-        JitAdelete(allocator, this);
-    }
+    static IntOverflowDoesNotMatterRange *New(JitArenaAllocator *allocator, IR::Instr *firstInstr, IR::Instr *lastInstr,
+                                              IntOverflowDoesNotMatterRange *next);
 
-public:
-    IR::Instr *FirstInstr() const
-    {
-        return firstInstr;
-    }
-
-    void SetFirstInstr(IR::Instr *const firstInstr)
-    {
-        Assert(firstInstr);
-        this->firstInstr = firstInstr;
-    }
-
-    IR::Instr *LastInstr() const
-    {
-        return lastInstr;
-    }
-
-    BVSparse<JitArenaAllocator> *SymsRequiredToBeInt()
-    {
-        return &symsRequiredToBeInt;
-    }
-
-    BVSparse<JitArenaAllocator> *SymsRequiredToBeLossyInt()
-    {
-        return &symsRequiredToBeLossyInt;
-    }
-
-    IntOverflowDoesNotMatterRange *Next() const
-    {
-        return next;
-    }
-
-    PREVENT_COPY(IntOverflowDoesNotMatterRange)
+    void Delete(JitArenaAllocator *allocator);
+    IR::Instr *FirstInstr() const;
+    void SetFirstInstr(IR::Instr *firstInstr);
+    IR::Instr *LastInstr() const;
+    BVSparse<JitArenaAllocator> *SymsRequiredToBeInt();
+    BVSparse<JitArenaAllocator> *SymsRequiredToBeLossyInt();
+    IntOverflowDoesNotMatterRange *Next() const;
 };

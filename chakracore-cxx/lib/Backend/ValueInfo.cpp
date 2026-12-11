@@ -3,6 +3,7 @@
 // Licensed under the MIT license. See LICENSE.txt file in the project root for full license information.
 //-------------------------------------------------------------------------------------------------------
 #include "Backend.h"
+#include "Memory/Arena/JitArenaAllocator.h"
 
 bool ValueInfo::HasIntConstantValue(const bool includeLikelyInt) const
 {
@@ -649,6 +650,10 @@ ValueInfo::Copy(JitArenaAllocator * allocator)
     return CopyWithGenericStructureKind(allocator);
 }
 
+ValueInfo *ValueInfo::CopyWithGenericStructureKind(JitArenaAllocator *allocator) const {
+    return JitAnew(allocator, ValueInfo, *this, false);
+}
+
 bool
 ValueInfo::GetIntValMinMax(int *pMin, int *pMax, bool doAggressiveIntTypeSpec)
 {
@@ -665,6 +670,9 @@ ValueInfo::GetIntValMinMax(int *pMin, int *pMax, bool doAggressiveIntTypeSpec)
     return false;
 }
 
+ValueInfo *ValueInfo::New(JitArenaAllocator *const alloc, const ValueType type) {
+    return JitAnew(alloc, ValueInfo, type, ValueStructureKind::Generic);
+}
 ValueInfo *
 ValueInfo::MergeLikelyIntValueInfo(JitArenaAllocator* alloc, Value *toDataVal, Value *fromDataVal, ValueType const newValueType)
 {
@@ -835,3 +843,64 @@ void ValueInfo::Dump()
     }
 }
 #endif
+
+Value *Value::New(JitArenaAllocator *const allocator, const ValueNumber valueNumber, ValueInfo *valueInfo) {
+    return JitAnew(allocator, Value, valueNumber, valueInfo);
+}
+
+IntRangeValueInfo *IntRangeValueInfo::New(JitArenaAllocator *const allocator, const int32_t lowerBound,
+                                          const int32_t upperBound, const bool wasNegativeZeroPreventedByBailout) {
+    return JitAnew(allocator, IntRangeValueInfo, IntConstantBounds(lowerBound, upperBound),
+                   wasNegativeZeroPreventedByBailout);
+}
+IntRangeValueInfo *IntRangeValueInfo::Copy(JitArenaAllocator *const allocator) const {
+    return JitAnew(allocator, IntRangeValueInfo, *this);
+}
+
+FloatConstantValueInfo *FloatConstantValueInfo::New(JitArenaAllocator *const allocator,
+                                                    const FloatConstType floatValue) {
+    return JitAnew(allocator, FloatConstantValueInfo, floatValue);
+}
+FloatConstantValueInfo *FloatConstantValueInfo::Copy(JitArenaAllocator *const allocator) const {
+    return JitAnew(allocator, FloatConstantValueInfo, *this);
+}
+VarConstantValueInfo *VarConstantValueInfo::New(JitArenaAllocator *const allocator, Js::Var varValue,
+                                                ValueType valueType, bool isFunction, Js::Var localVarValue) {
+    return JitAnew(allocator, VarConstantValueInfo, varValue, valueType, isFunction, localVarValue);
+}
+VarConstantValueInfo *VarConstantValueInfo::Copy(JitArenaAllocator *const allocator) const {
+    return JitAnew(allocator, VarConstantValueInfo, *this);
+}
+
+JsTypeValueInfo *JsTypeValueInfo::New(JitArenaAllocator *const allocator, JITTypeHolder typeSet) {
+    return JitAnew(allocator, JsTypeValueInfo, typeSet);
+}
+JsTypeValueInfo *JsTypeValueInfo::New(JitArenaAllocator *const allocator, Js::EquivalentTypeSet *typeSet) {
+    return JitAnew(allocator, JsTypeValueInfo, typeSet);
+}
+JsTypeValueInfo *JsTypeValueInfo::New(JitArenaAllocator *const allocator, const JITTypeHolder type,
+                                      Js::EquivalentTypeSet *typeSet) {
+    return JitAnew(allocator, JsTypeValueInfo, type, typeSet);
+}
+JsTypeValueInfo *JsTypeValueInfo::Copy(JitArenaAllocator *const allocator) const {
+    return JitAnew(allocator, JsTypeValueInfo, *this);
+}
+ArrayValueInfo *ArrayValueInfo::New(JitArenaAllocator *const allocator, const ValueType valueType,
+                                    StackSym *const headSegmentSym, StackSym *const headSegmentLengthSym,
+                                    StackSym *const lengthSym, Sym *const symStore) {
+    Assert(allocator);
+
+    return JitAnew(allocator, ArrayValueInfo, valueType, headSegmentSym, headSegmentLengthSym, lengthSym, symStore);
+}
+
+template <typename T, typename U, ValueStructureKind kind>
+U *_IntConstantValueInfo<T, U, kind>::New(JitArenaAllocator *const allocator, const T intValue) {
+    return JitAnew(allocator, U, intValue);
+}
+template <typename T, typename U, ValueStructureKind kind>
+U *_IntConstantValueInfo<T, U, kind>::Copy(JitArenaAllocator *const allocator) const {
+    return JitAnew(allocator, U, *((U *)this));
+}
+
+template class _IntConstantValueInfo<int, IntConstantValueInfo, ValueStructureKind::IntConstant>;
+template class _IntConstantValueInfo<long, Int64ConstantValueInfo, ValueStructureKind::Int64Constant>;

@@ -9,7 +9,7 @@ class FixedFieldInfo
 {
 public:
     FixedFieldInfo() : m_data() { }
-    static void PopulateFixedField(_In_opt_ Js::Type * type, _In_opt_ Js::Var var, _Out_ FixedFieldInfo * fixed);
+    static void PopulateFixedField(Js::Type * type, Js::Var var, FixedFieldInfo * fixed);
 
     void SetNextHasSameFixedField();
 

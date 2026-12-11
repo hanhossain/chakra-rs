@@ -5,6 +5,9 @@
 //-------------------------------------------------------------------------------------------------------
 #pragma once
 #include "Exceptions/OperationAbortedException.h"
+#if DBG_DUMP || defined(ENABLE_IR_VIEWER)
+#include "IRDumpFlags.h"
+#endif
 
 struct CodeGenWorkItem;
 class Lowerer;

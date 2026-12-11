@@ -4,7 +4,37 @@
 //-------------------------------------------------------------------------------------------------------
 #include "AsmJsMath.h"
 #include "Backend.h"
+#include "Memory/Arena/JitArenaAllocator.h"
 #include "WasmMath.h"
+
+void CapturedValues::CopyTo(JitArenaAllocator *allocator, CapturedValues *other) const {
+    Assert(other != nullptr);
+    this->constantValues.CopyTo(allocator, other->constantValues);
+    this->copyPropSyms.CopyTo(allocator, other->copyPropSyms);
+
+    if (other->argObjSyms != nullptr) {
+        other->argObjSyms->ClearAll();
+        JitAdelete(allocator, other->argObjSyms);
+    }
+
+    if (this->argObjSyms != nullptr) {
+        other->argObjSyms = this->argObjSyms->CopyNew(allocator);
+    } else {
+        other->argObjSyms = nullptr;
+    }
+
+    // Ignore refCount because other objects might still reference it
+}
+
+BranchJumpTableWrapper *BranchJumpTableWrapper::New(JitArenaAllocator *allocator, uint tableSize) {
+    BranchJumpTableWrapper *branchTargets = JitAnew(allocator, BranchJumpTableWrapper, tableSize);
+
+    // Create the jump table for integers
+
+    void **jmpTable = JitAnewArrayZ(allocator, void *, tableSize);
+    branchTargets->jmpTable = jmpTable;
+    return branchTargets;
+}
 
 namespace IR
 {
@@ -1530,6 +1560,20 @@ ExitInstr::New(Js::OpCode opcode, Func *func)
     exitInstr = JitAnew(func->m_alloc, IR::ExitInstr);
     exitInstr->Init(opcode, InstrKindExit, func);
     return exitInstr;
+}
+
+LabelInstr::LabelInstr(JitArenaAllocator *allocator)
+    : Instr(), labelRefs(allocator), m_isLoopTop(false), m_block(nullptr), isOpHelper(false), m_hasNonBranchRef(false),
+      m_region(nullptr), m_loweredBasicBlock(nullptr), m_isDataLabel(false), m_isForInExit(false)
+#if DBG
+      ,
+      m_noHelperAssert(false), m_name(nullptr)
+#endif
+{
+#if DBG_DUMP
+    m_id = 0;
+#endif
+    m_pc.pc = nullptr;
 }
 
 ///----------------------------------------------------------------------------

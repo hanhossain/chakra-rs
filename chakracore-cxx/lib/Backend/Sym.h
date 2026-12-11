@@ -2,9 +2,11 @@
 // Copyright (C) Microsoft Corporation and contributors. All rights reserved.
 // Licensed under the MIT license. See LICENSE.txt file in the project root for full license information.
 //-------------------------------------------------------------------------------------------------------
-
 #pragma once
 
+#if DBG_DUMP || defined(ENABLE_IR_VIEWER)
+#include "IRDumpFlags.h"
+#endif
 
 class Lifetime;
 
