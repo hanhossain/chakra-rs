@@ -10,6 +10,10 @@
 #include "LazyBailOutRecord.h"
 #include "Memory/Arena/NoRecoverMemoryArenaAllocator.h"
 
+#if DBG_DUMP || defined(ENABLE_IR_VIEWER)
+#include "IRDumpFlags.h"
+#endif
+
 ///----------------------------------------------------------------------------
 ///
 /// Encoder::Encode

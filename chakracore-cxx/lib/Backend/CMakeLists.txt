@@ -70,6 +70,7 @@ add_library (Chakra.Backend OBJECT
     IntBounds.cpp
     IntConstMath.cpp
     InterpreterThunkEmitter.cpp
+    IntOverflowDoesNotMatterRange.cpp
     JavascriptNativeOperators.cpp
     JITOutput.cpp
     JITTimeConstructorCache.cpp

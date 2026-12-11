@@ -9,7 +9,7 @@ static_assert(sizeof(FixedFieldIDL) == sizeof(FixedFieldInfo));
 
 /* static */
 void
-FixedFieldInfo::PopulateFixedField(_In_opt_ Js::Type * type, _In_opt_ Js::Var var, _Out_ FixedFieldInfo * fixed)
+FixedFieldInfo::PopulateFixedField(Js::Type * type, Js::Var var, FixedFieldInfo * fixed)
 {
     FixedFieldIDL * rawFF = fixed->GetRaw();
     rawFF->fieldValue = var;

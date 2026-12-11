@@ -4,6 +4,7 @@
 //-------------------------------------------------------------------------------------------------------
 #include <string>
 #include "Backend.h"
+#include "Memory/Arena/JitArenaAllocator.h"
 
 namespace IR
 {
@@ -1034,6 +1035,22 @@ PropertySymOpnd::UpdateSlotForFinalType()
 bool PropertySymOpnd::HasFinalType() const
 {
     return this->finalType != nullptr;
+}
+
+void PropertySymOpnd::EnsureGuardedPropOps(JitArenaAllocator *allocator) {
+    if (this->guardedPropOps == nullptr) {
+        this->guardedPropOps = JitAnew(allocator, BVSparse<JitArenaAllocator>, allocator);
+    }
+}
+
+void PropertySymOpnd::SetGuardedPropOp(uint propOpId) {
+    Assert(this->guardedPropOps != nullptr);
+    this->guardedPropOps->Set(propOpId);
+}
+
+void PropertySymOpnd::AddGuardedPropOps(const BVSparse<JitArenaAllocator> *propOps) {
+    Assert(this->guardedPropOps != nullptr);
+    this->guardedPropOps->Or(propOps);
 }
 
 PropertySymOpnd *

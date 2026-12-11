@@ -55,10 +55,7 @@ private:
     }
 
 public:
-    static ValueInfo * New(JitArenaAllocator *const alloc, const ValueType type)
-    {
-        return JitAnew(alloc, ValueInfo, type, ValueStructureKind::Generic);
-    }
+    static ValueInfo * New(JitArenaAllocator *const alloc, const ValueType type);
     static ValueInfo * MergeLikelyIntValueInfo(JitArenaAllocator* alloc, Value *toDataVal, Value *fromDataVal, const ValueType newValueType);
     static ValueInfo * NewIntRangeValueInfo(JitArenaAllocator* alloc, int32_t min, int32_t max, bool wasNegativeZeroPreventedByBailout);
 
@@ -260,12 +257,7 @@ public:
     void SetIsShared();
 
     ValueInfo *             Copy(JitArenaAllocator * allocator);
-
-    ValueInfo *             CopyWithGenericStructureKind(JitArenaAllocator * allocator) const
-    {
-        return JitAnew(allocator, ValueInfo, *this, false);
-    }
-
+    ValueInfo *             CopyWithGenericStructureKind(JitArenaAllocator * allocator) const;
     bool                    GetIntValMinMax(int *pMin, int *pMax, bool doAggressiveIntTypeSpec);
 
 #if DBG_DUMP
@@ -290,10 +282,7 @@ protected:
     };
 
 public:
-    static Value *New(JitArenaAllocator *const allocator, const ValueNumber valueNumber, ValueInfo *valueInfo)
-    {
-        return JitAnew(allocator, Value, valueNumber, valueInfo);
-    }
+    static Value *New(JitArenaAllocator *const allocator, const ValueNumber valueNumber, ValueInfo *valueInfo);
 
     ValueNumber GetValueNumber() const { return this->valueNumber; }
     ValueInfo * GetValueInfo() { return this->valueInfo; }
@@ -323,15 +312,9 @@ class _IntConstantValueInfo : public ValueInfo
 private:
     const T intValue;
 public:
-    static U *New(JitArenaAllocator *const allocator, const T intValue)
-    {
-        return JitAnew(allocator, U, intValue);
-    }
+    static U *New(JitArenaAllocator *const allocator, const T intValue);
 
-    U *Copy(JitArenaAllocator *const allocator) const
-    {
-        return JitAnew(allocator, U, *((U*)this));
-    }
+    U *Copy(JitArenaAllocator *const allocator) const;
 
     _IntConstantValueInfo(const T intValue)
         : ValueInfo(GetInt(IsTaggable(intValue)), kind),
@@ -411,20 +394,9 @@ public:
         JitArenaAllocator *const allocator,
         const int32_t lowerBound,
         const int32_t upperBound,
-        const bool wasNegativeZeroPreventedByBailout)
-    {
-        return
-            JitAnew(
-                allocator,
-                IntRangeValueInfo,
-                IntConstantBounds(lowerBound, upperBound),
-                wasNegativeZeroPreventedByBailout);
-    }
+        const bool wasNegativeZeroPreventedByBailout);
 
-    IntRangeValueInfo *Copy(JitArenaAllocator *const allocator) const
-    {
-        return JitAnew(allocator, IntRangeValueInfo, *this);
-    }
+    IntRangeValueInfo *Copy(JitArenaAllocator *const allocator) const;
 
 public:
     bool WasNegativeZeroPreventedByBailout() const
@@ -446,15 +418,9 @@ public:
 
     static FloatConstantValueInfo *New(
         JitArenaAllocator *const allocator,
-        const FloatConstType floatValue)
-    {
-        return JitAnew(allocator, FloatConstantValueInfo, floatValue);
-    }
+        const FloatConstType floatValue);
 
-    FloatConstantValueInfo *Copy(JitArenaAllocator *const allocator) const
-    {
-        return JitAnew(allocator, FloatConstantValueInfo, *this);
-    }
+    FloatConstantValueInfo *Copy(JitArenaAllocator *const allocator) const;
 
 public:
     FloatConstType FloatValue() const
@@ -477,15 +443,8 @@ public:
     {
     }
 
-    static VarConstantValueInfo *New(JitArenaAllocator *const allocator, Js::Var varValue, ValueType valueType, bool isFunction = false, Js::Var localVarValue = nullptr)
-    {
-        return JitAnew(allocator, VarConstantValueInfo, varValue, valueType, isFunction, localVarValue);
-    }
-
-    VarConstantValueInfo *Copy(JitArenaAllocator *const allocator) const
-    {
-        return JitAnew(allocator, VarConstantValueInfo, *this);
-    }
+    static VarConstantValueInfo *New(JitArenaAllocator *const allocator, Js::Var varValue, ValueType valueType, bool isFunction = false, Js::Var localVarValue = nullptr);
+    VarConstantValueInfo *Copy(JitArenaAllocator *const allocator) const;
 
 public:
     Js::Var VarValue(bool useLocal = false) const
@@ -540,15 +499,8 @@ public:
     {
     }
 
-    static JsTypeValueInfo * New(JitArenaAllocator *const allocator, JITTypeHolder typeSet)
-    {
-        return JitAnew(allocator, JsTypeValueInfo, typeSet);
-    }
-
-    static JsTypeValueInfo * New(JitArenaAllocator *const allocator, Js::EquivalentTypeSet * typeSet)
-    {
-        return JitAnew(allocator, JsTypeValueInfo, typeSet);
-    }
+    static JsTypeValueInfo * New(JitArenaAllocator *const allocator, JITTypeHolder typeSet);
+    static JsTypeValueInfo * New(JitArenaAllocator *const allocator, Js::EquivalentTypeSet * typeSet);
 
     JsTypeValueInfo(const JITTypeHolder type, Js::EquivalentTypeSet * typeSet)
         : ValueInfo(Uninitialized, ValueStructureKind::JsType),
@@ -556,16 +508,10 @@ public:
     {
     }
 
-    static JsTypeValueInfo * New(JitArenaAllocator *const allocator, const JITTypeHolder type, Js::EquivalentTypeSet * typeSet)
-    {
-        return JitAnew(allocator, JsTypeValueInfo, type, typeSet);
-    }
+    static JsTypeValueInfo * New(JitArenaAllocator *const allocator, const JITTypeHolder type, Js::EquivalentTypeSet * typeSet);
 
 public:
-    JsTypeValueInfo * Copy(JitArenaAllocator *const allocator) const
-    {
-        return JitAnew(allocator, JsTypeValueInfo, *this);
-    }
+    JsTypeValueInfo * Copy(JitArenaAllocator *const allocator) const;
 
     JITTypeHolder GetJsType() const
     {
@@ -633,12 +579,7 @@ public:
         StackSym *const headSegmentSym,
         StackSym *const headSegmentLengthSym,
         StackSym *const lengthSym,
-        Sym *const symStore = nullptr)
-    {
-        Assert(allocator);
-
-        return JitAnew(allocator, ArrayValueInfo, valueType, headSegmentSym, headSegmentLengthSym, lengthSym, symStore);
-    }
+        Sym *const symStore = nullptr);
 
     ValueInfo *Copy(
         JitArenaAllocator *const allocator,

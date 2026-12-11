@@ -5,6 +5,11 @@
 #pragma once
 
 #include "JavascriptNativeOperators.h"
+#include "Reg.h"
+
+#if DBG_DUMP || defined(ENABLE_IR_VIEWER)
+#include "IRDumpFlags.h"
+#endif
 
 class Func;
 class BasicBlock;
@@ -17,6 +22,10 @@ class GlobOpt;
 class BailOutInfo;
 class GeneratorBailInInfo;
 class SCCLiveness;
+class FixedFieldInfo;
+class PropertySym;
+class Lifetime;
+class Loop;
 
 struct LazyBailOutRecord;
 
@@ -54,29 +63,7 @@ struct CapturedValues
         refCount++;
     }
 
-    void CopyTo(JitArenaAllocator *allocator, CapturedValues *other) const
-    {
-        Assert(other != nullptr);
-        this->constantValues.CopyTo(allocator, other->constantValues);
-        this->copyPropSyms.CopyTo(allocator, other->copyPropSyms);
-
-        if (other->argObjSyms != nullptr)
-        {
-            other->argObjSyms->ClearAll();
-            JitAdelete(allocator, other->argObjSyms);
-        }
-
-        if (this->argObjSyms != nullptr)
-        {
-            other->argObjSyms = this->argObjSyms->CopyNew(allocator);
-        }
-        else
-        {
-            other->argObjSyms = nullptr;
-        }
-
-        // Ignore refCount because other objects might still reference it
-    }
+    void CopyTo(JitArenaAllocator *allocator, CapturedValues *other) const;
 };
 
 class LoweredBasicBlock;
@@ -94,16 +81,7 @@ public:
     IR::LabelInstr * labelInstr;
     int tableSize;
 
-    static BranchJumpTableWrapper* New(JitArenaAllocator * allocator, uint tableSize)
-    {
-        BranchJumpTableWrapper * branchTargets = JitAnew(allocator, BranchJumpTableWrapper, tableSize);
-
-        //Create the jump table for integers
-
-        void* * jmpTable = JitAnewArrayZ(allocator, void*, tableSize);
-        branchTargets->jmpTable = jmpTable;
-        return branchTargets;
-    }
+    static BranchJumpTableWrapper* New(JitArenaAllocator * allocator, uint tableSize);
 };
 
 namespace IR {
@@ -736,18 +714,7 @@ class LabelInstr : public Instr
 
 
 public:
-    LabelInstr(JitArenaAllocator * allocator) : Instr(), labelRefs(allocator), m_isLoopTop(false), m_block(nullptr), isOpHelper(false),
-        m_hasNonBranchRef(false), m_region(nullptr), m_loweredBasicBlock(nullptr), m_isDataLabel(false), m_isForInExit(false)
-#if DBG
-        , m_noHelperAssert(false)
-        , m_name(nullptr)
-#endif
-    {
-#if DBG_DUMP
-        m_id = 0;
-#endif
-        m_pc.pc = nullptr;
-    }
+    LabelInstr(JitArenaAllocator * allocator);
 
     static LabelInstr *     New(Js::OpCode opcode, Func *func, bool isOpHelper = false);
 
