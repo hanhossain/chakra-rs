@@ -33,9 +33,7 @@ public:
     InlineeFrameSymsDictionary  inlineeFrameSyms;
     JsUtil::List<Func*, JitArenaAllocator>     inlineeStack;
 
-    LoweredBasicBlock(JitArenaAllocator* allocator) : inlineeFrameLifetimes(allocator), inlineeStack(allocator), inlineeFrameSyms(allocator)
-    {
-    }
+    LoweredBasicBlock(JitArenaAllocator* allocator);
 
     static LoweredBasicBlock* New(JitArenaAllocator * allocator);
     void Delete(JitArenaAllocator* allocator);

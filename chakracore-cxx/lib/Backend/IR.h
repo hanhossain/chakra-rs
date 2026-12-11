@@ -1076,13 +1076,7 @@ public:
 class GeneratorBailInInstr : public LabelInstr
 {
 private:
-    GeneratorBailInInstr(JitArenaAllocator* allocator, IR::Instr* yieldInstr) :
-        LabelInstr(allocator),
-        yieldInstr(yieldInstr),
-        upwardExposedUses(allocator)
-    {
-        Assert(yieldInstr != nullptr && yieldInstr->m_opcode == Js::OpCode::Yield);
-    }
+    GeneratorBailInInstr(JitArenaAllocator* allocator, IR::Instr* yieldInstr);
 
 public:
     IR::Instr* yieldInstr;

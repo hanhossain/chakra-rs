@@ -9,6 +9,7 @@
 #include "JitTransferData.h"
 #include "LazyBailOutRecord.h"
 #include "Memory/Arena/NoRecoverMemoryArenaAllocator.h"
+#include "Memory/Arena/JitArenaAllocator.h"
 
 #if DBG_DUMP || defined(ENABLE_IR_VIEWER)
 #include "IRDumpFlags.h"

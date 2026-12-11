@@ -4241,6 +4241,11 @@ bool Instr::UnaryCalculator(IntConstType src1Const, IntConstType *pResult, IRTyp
     return true;
 }
 
+GeneratorBailInInstr::GeneratorBailInInstr(JitArenaAllocator *allocator, IR::Instr *yieldInstr)
+    : LabelInstr(allocator), yieldInstr(yieldInstr), upwardExposedUses(allocator) {
+    Assert(yieldInstr != nullptr && yieldInstr->m_opcode == Js::OpCode::Yield);
+}
+
 GeneratorBailInInstr*
 GeneratorBailInInstr::New(IR::Instr* yieldInstr, Func* func)
 {

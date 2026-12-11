@@ -4,6 +4,7 @@
 //-------------------------------------------------------------------------------------------------------
 
 #include "Backend.h"
+#include "Memory/Arena/JitArenaAllocator.h"
 
 static_assert(sizeof(JITTimeConstructorCache) == sizeof(JITTimeConstructorCacheIDL));
 

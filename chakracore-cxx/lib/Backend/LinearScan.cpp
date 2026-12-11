@@ -39,8 +39,10 @@ extern const IRType RegTypes[RegNumCount] =
 #undef REGDAT
 };
 
+LoweredBasicBlock::LoweredBasicBlock(JitArenaAllocator *allocator)
+    : inlineeFrameLifetimes(allocator), inlineeStack(allocator), inlineeFrameSyms(allocator) {}
 
-LoweredBasicBlock* LoweredBasicBlock::New(JitArenaAllocator* allocator)
+LoweredBasicBlock * LoweredBasicBlock::New(JitArenaAllocator* allocator)
 {
     return JitAnew(allocator, LoweredBasicBlock, allocator);
 }

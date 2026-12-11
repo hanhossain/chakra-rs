@@ -81,31 +81,7 @@ class IRBuilderAsmJs
     friend struct IRBuilderAsmJsSwitchAdapter;
 
 public:
-    IRBuilderAsmJs(Func * func)
-        : m_func(func)
-        , m_switchAdapter(this)
-        , m_switchBuilder(&m_switchAdapter)
-    {
-        if (!m_func->GetJITFunctionBody()->IsWasmFunction())
-        {
-            m_statementReader = Anew(func->m_alloc, Js::StatementReader<Js::FunctionBody::ArenaStatementMapList>);
-        }
-        func->m_workItem->InitializeReader(&m_jnReader, m_statementReader, func->m_alloc);
-        m_asmFuncInfo = m_func->GetJITFunctionBody()->GetAsmJsInfo();
-#if 0
-        // templatized JIT loop body
-        if (func->IsLoopBody())
-        {
-            Js::LoopEntryPointInfo* loopEntryPointInfo = (Js::LoopEntryPointInfo*)(func->m_workItem->GetEntryPoint());
-            if (loopEntryPointInfo->GetIsTJMode())
-            {
-                m_IsTJLoopBody = true;
-                func->isTJLoopBody = true;
-            }
-        }
-#endif
-    }
-
+    IRBuilderAsmJs(Func * func);
     void Build();
 
 private:
