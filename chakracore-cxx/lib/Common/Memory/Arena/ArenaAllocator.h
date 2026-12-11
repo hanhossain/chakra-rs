@@ -36,57 +36,14 @@ namespace Memory {
 class ArenaAllocator : public ArenaAllocatorBase<InPlaceFreeListPolicy> {
 public:
     ArenaAllocator(const char16_t *name, PageAllocator *pageAllocator, void (*outOfMemoryFunc)(),
-                   void (*recoverMemoryFunc)() = JsUtil::ExternalApi::RecoverUnusedMemory)
-        : ArenaAllocatorBase(name, pageAllocator, outOfMemoryFunc, recoverMemoryFunc) {}
-
-    char *Alloc(size_t requestedBytes) { return AllocInternal(requestedBytes); }
-
-    char *AllocZero(size_t nbytes) {
-        char *buffer = Alloc(nbytes);
-        memset(buffer, 0, nbytes);
-#if DBG
-        // Since we successfully allocated, we shouldn't have integer overflow here
-        memset(buffer + nbytes, 0, Math::Align(nbytes, ArenaAllocatorBase::ObjectAlignment) - nbytes);
-#endif
-        return buffer;
-    }
-
-    char *AllocLeaf(size_t requestedBytes) {
-        // Leaf allocation is not meaningful here, but needed by Allocator-templatized classes that may call one of the
-        // Leaf versions of AllocatorNew
-        return Alloc(requestedBytes);
-    }
-
-    char *NoThrowAlloc(size_t requestedBytes) {
-        void (*tempOutOfMemoryFunc)() = outOfMemoryFunc;
-        outOfMemoryFunc = nullptr;
-        char *buffer = AllocInternal(requestedBytes);
-        outOfMemoryFunc = tempOutOfMemoryFunc;
-        return buffer;
-    }
-
-    char *NoThrowAllocZero(size_t requestedBytes) {
-        char *buffer = NoThrowAlloc(requestedBytes);
-        if (buffer != nullptr) {
-            memset(buffer, 0, requestedBytes);
-        }
-        return buffer;
-    }
-
-    char *NoThrowNoRecoveryAlloc(size_t requestedBytes) {
-        void (*tempRecoverMemoryFunc)() = recoverMemoryFunc;
-        recoverMemoryFunc = nullptr;
-        char *buffer = NoThrowAlloc(requestedBytes);
-        recoverMemoryFunc = tempRecoverMemoryFunc;
-        return buffer;
-    }
-
-    char *NoThrowNoRecoveryAllocZero(size_t requestedBytes) {
-        char *buffer = NoThrowNoRecoveryAlloc(requestedBytes);
-        if (buffer != nullptr) {
-            memset(buffer, 0, requestedBytes);
-        }
-        return buffer;
-    }
+                   void (*recoverMemoryFunc)());
+    ArenaAllocator(const char16_t *name, PageAllocator *pageAllocator, void (*outOfMemoryFunc)());
+    char *Alloc(size_t requestedBytes);
+    char *AllocZero(size_t nbytes);
+    char *AllocLeaf(size_t requestedBytes);
+    char *NoThrowAlloc(size_t requestedBytes);
+    char *NoThrowAllocZero(size_t requestedBytes);
+    char *NoThrowNoRecoveryAlloc(size_t requestedBytes);
+    char *NoThrowNoRecoveryAllocZero(size_t requestedBytes);
 };
 } // namespace Memory
