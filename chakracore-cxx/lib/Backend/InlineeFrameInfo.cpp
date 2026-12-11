@@ -4,6 +4,7 @@
 //-------------------------------------------------------------------------------------------------------
 #include "Backend.h"
 #include "Common/InlinedFrameLayout.h"
+#include "Memory/Arena/JitArenaAllocator.h"
 
 #define BAILOUT_FLUSH(functionBody) \
     if (Js::Configuration::Global.flags.TestTrace.IsEnabled(Js::BailOutPhase, functionBody->GetSourceContextId(),functionBody->GetLocalFunctionId()) || \
@@ -63,6 +64,12 @@ bool BailoutConstantValue::IsEqual(const BailoutConstantValue & bailoutConstValu
         }
     }
     return false;
+}
+
+InlineeFrameInfo *InlineeFrameInfo::New(JitArenaAllocator *alloc) {
+    InlineeFrameInfo *frameInfo = JitAnewStructZ(alloc, InlineeFrameInfo);
+    frameInfo->arguments = JitAnew(alloc, ArgList, alloc);
+    return frameInfo;
 }
 
 void InlineeFrameInfo::AllocateRecord(Func* inlinee, intptr_t functionBodyAddr)

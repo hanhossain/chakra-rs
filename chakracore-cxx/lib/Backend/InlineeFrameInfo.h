@@ -150,14 +150,9 @@ struct InlineeFrameInfo
 
     bool isRecorded;
 
-    static InlineeFrameInfo* New(JitArenaAllocator* alloc)
-    {
-        InlineeFrameInfo* frameInfo = JitAnewStructZ(alloc, InlineeFrameInfo);
-        frameInfo->arguments = JitAnew(alloc, ArgList, alloc);
-        return frameInfo;
-    }
+    static InlineeFrameInfo* New(JitArenaAllocator* alloc);
 
-    template<class Fn>
+    template <class Fn>
     void IterateSyms(Fn callback, bool inReverse = false)
     {
         auto iterator = [=](uint index, InlineFrameInfoValue& value)
