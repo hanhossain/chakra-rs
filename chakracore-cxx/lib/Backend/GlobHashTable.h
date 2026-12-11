@@ -4,6 +4,7 @@
 //-------------------------------------------------------------------------------------------------------
 #pragma once
 #include "ExprHash.h"
+#include "Memory/Arena/JitArenaAllocator.h"
 
 template <typename TData, typename TElement>
 class HashBucket
