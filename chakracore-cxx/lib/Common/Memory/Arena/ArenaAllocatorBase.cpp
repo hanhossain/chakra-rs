@@ -22,6 +22,13 @@ Memory::ArenaAllocatorBase<TFreeListPolicy, ObjectAlignmentBitShiftArg, RequireO
     ArenaMemoryTracking::ArenaCreated(this, name);
 }
 
+template <class TFreeListPolicy, std::size_t ObjectAlignmentBitShiftArg, bool RequireObjectAlignment,
+          size_t MaxObjectSize>
+Memory::ArenaAllocatorBase<TFreeListPolicy, ObjectAlignmentBitShiftArg, RequireObjectAlignment,
+                   MaxObjectSize>::ArenaAllocatorBase(char16_t const *name, PageAllocator *pageAllocator,
+                                                      void (*outOfMemoryFunc)())
+    : ArenaAllocatorBase(name, pageAllocator, outOfMemoryFunc, JsUtil::ExternalApi::RecoverUnusedMemory) {}
+
 template <class TFreeListPolicy, size_t ObjectAlignmentBitShiftArg, bool RequireObjectAlignment, size_t MaxObjectSize>
 Memory::ArenaAllocatorBase<TFreeListPolicy, ObjectAlignmentBitShiftArg, RequireObjectAlignment,
                            MaxObjectSize>::~ArenaAllocatorBase() {
@@ -120,6 +127,18 @@ size_t
 Memory::ArenaAllocatorBase<TFreeListPolicy, ObjectAlignmentBitShiftArg, RequireObjectAlignment, MaxObjectSize>::Size() {
     UpdateCacheBlock();
     return Size(this->fullBlocks) + Size(this->bigBlocks) + AllocatedSize(this->mallocBlocks);
+}
+
+template <class TFreeListPolicy, std::size_t ObjectAlignmentBitShiftArg, bool RequireObjectAlignment,
+          size_t MaxObjectSize>
+size_t
+Memory::ArenaAllocatorBase<TFreeListPolicy, ObjectAlignmentBitShiftArg, RequireObjectAlignment, MaxObjectSize>::FreeListSize()
+    const {
+#ifdef ARENA_ALLOCATOR_FREE_LIST_SIZE
+    return this->freeListSize;
+#else
+    return 0;
+#endif
 }
 
 template <class TFreeListPolicy, size_t ObjectAlignmentBitShiftArg, bool RequireObjectAlignment, size_t MaxObjectSize>
@@ -366,6 +385,14 @@ template char *Memory::ArenaAllocatorBase<InPlaceFreeListPolicy, 0, 0, 0>::Alloc
 
 // otherwise duplicate instantination of AllocInternal Error
 template char *Memory::ArenaAllocatorBase<InPlaceFreeListPolicy, 3, 0, 0>::AllocInternal(size_t requestedBytes);
+
+template <class TFreeListPolicy, std::size_t ObjectAlignmentBitShiftArg, bool RequireObjectAlignment,
+          size_t MaxObjectSize>
+size_t
+ArenaAllocatorBase<TFreeListPolicy, ObjectAlignmentBitShiftArg, RequireObjectAlignment, MaxObjectSize>::GetAlignedSize(
+    size_t size) {
+    return AllocSizeMath::Align(size, ArenaAllocatorBase::ObjectAlignment);
+}
 
 template <class TFreeListPolicy, size_t ObjectAlignmentBitShiftArg, bool RequireObjectAlignment, size_t MaxObjectSize>
 char *Memory::ArenaAllocatorBase<TFreeListPolicy, ObjectAlignmentBitShiftArg, RequireObjectAlignment,

@@ -11,4 +11,3 @@
 #include "Memory/Arena/JitArenaAllocator.h"
 #include "Memory/Arena/ArenaMemoryBlock.h"
 #include "Memory/Arena/ArenaData.h"
-#include "Memory/Arena/ArenaAllocatorBase.h"
