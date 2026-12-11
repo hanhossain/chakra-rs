@@ -1,5 +1,8 @@
 #include "InlineCacheAllocator.h"
+
 #include "Memory/Verifier.h"
+#include "Memory/Arena/ArenaMemoryBlock.h"
+
 namespace Memory {
 #if DBG
 void InlineCacheAllocator::CheckIsAllZero(bool lockdown) {

@@ -1,5 +1,7 @@
 #include "CacheAllocator.h"
+
 #include "Memory/Verifier.h"
+#include "Memory/Arena/ArenaMemoryBlock.h"
 
 namespace Memory {
 CacheAllocator::CacheAllocator(const char16_t *name, PageAllocator *pageAllocator, void (*outOfMemoryFunc)())
