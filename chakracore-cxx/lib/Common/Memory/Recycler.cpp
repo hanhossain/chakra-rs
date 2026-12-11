@@ -569,6 +569,115 @@ void Recycler::ReportExternalMemoryFree(size_t size) {
     }
 }
 
+char *Recycler::Alloc(size_t size) { return AllocWithAttributes<WithBarrierBit, false>(size); }
+
+char *Recycler::AllocInlined(size_t size) { return AllocWithAttributesInlined<WithBarrierBit, false>(size); }
+
+char *Recycler::AllocZero(size_t size) { return AllocZeroWithAttributes<WithBarrierBit, false>(size); }
+
+char *Recycler::AllocZeroInlined(size_t size) { return AllocZeroWithAttributesInlined<WithBarrierBit, false>(size); }
+
+char *Recycler::AllocFinalized(size_t size) {
+    return AllocWithAttributes<FinalizableWithBarrierObjectBits, false>(size);
+}
+
+char *Recycler::AllocFinalizedInlined(size_t size) {
+    return AllocWithAttributesInlined<FinalizableWithBarrierObjectBits, false>(size);
+}
+
+char *Recycler::AllocTracked(size_t size) {
+    return AllocWithAttributes<ClientTrackableObjectWithBarrierBits, false>(size);
+}
+
+char *Recycler::AllocTrackedInlined(size_t size) {
+    return AllocWithAttributesInlined<ClientTrackableObjectWithBarrierBits, false>(size);
+}
+
+char *Recycler::AllocFinalizedClientTracked(size_t size) {
+    return AllocWithAttributes<ClientTrackableObjectWithBarrierBits, false>(size);
+}
+
+char *Recycler::AllocFinalizedClientTrackedInlined(size_t size) {
+    return AllocWithAttributesInlined<ClientTrackableObjectWithBarrierBits, false>(size);
+}
+
+#ifdef RECYCLER_WRITE_BARRIER_ALLOC
+char *Recycler::AllocWithBarrier(size_t size) { return AllocWithAttributes<WithBarrierBit, false>(size); }
+
+char *Recycler::AllocWithBarrierInlined(size_t size) { return AllocWithAttributesInlined<WithBarrierBit, false>(size); }
+
+char *Recycler::AllocZeroWithBarrier(size_t size) { return AllocZeroWithAttributes<WithBarrierBit, false>(size); }
+
+char *Recycler::AllocZeroWithBarrierInlined(size_t size) {
+    return AllocZeroWithAttributesInlined<WithBarrierBit, false>(size);
+}
+
+char *Recycler::AllocFinalizedWithBarrier(size_t size) {
+    return AllocWithAttributes<FinalizableWithBarrierObjectBits, false>(size);
+}
+
+char *Recycler::AllocFinalizedWithBarrierInlined(size_t size) {
+    return AllocWithAttributesInlined<FinalizableWithBarrierObjectBits, false>(size);
+}
+
+char *Recycler::AllocTrackedWithBarrier(size_t size) {
+    return AllocWithAttributes<ClientTrackableObjectWithBarrierBits, false>(size);
+}
+
+char *Recycler::AllocTrackedWithBarrierInlined(size_t size) {
+    return AllocWithAttributesInlined<ClientTrackableObjectWithBarrierBits, false>(size);
+}
+
+char *Recycler::AllocFinalizedClientTrackedWithBarrier(size_t size) {
+    return AllocWithAttributes<ClientFinalizableObjectWithBarrierBits, false>(size);
+}
+
+char *Recycler::AllocFinalizedClientTrackedWithBarrierInlined(size_t size) {
+    return AllocWithAttributesInlined<ClientFinalizableObjectWithBarrierBits, false>(size);
+}
+#endif
+char *Recycler::AllocLeaf(size_t size) { return AllocWithAttributes<LeafBit, false>(size); }
+
+char *Recycler::AllocLeafInlined(size_t size) { return AllocWithAttributesInlined<LeafBit, false>(size); }
+
+char *Recycler::AllocFinalizedLeaf(size_t size) { return AllocWithAttributes<FinalizableLeafBits, false>(size); }
+
+char *Recycler::AllocFinalizedLeafInlined(size_t size) {
+    return AllocWithAttributesInlined<FinalizableLeafBits, false>(size);
+}
+
+char *Recycler::AllocTrackedLeaf(size_t size) { return AllocWithAttributes<ClientTrackableLeafBits, false>(size); }
+
+char *Recycler::AllocTrackedLeafInlined(size_t size) {
+    return AllocWithAttributesInlined<ClientTrackableLeafBits, false>(size);
+}
+
+char *Recycler::AllocLeafZero(size_t size) { return AllocZeroWithAttributes<LeafBit, false>(size); }
+
+char *Recycler::AllocLeafZeroInlined(size_t size) { return AllocZeroWithAttributesInlined<LeafBit, false>(size); }
+
+char *Recycler::AllocZeroTrackedLeaf(size_t size) {
+    return AllocZeroWithAttributes<ClientTrackableLeafBits, false>(size);
+}
+
+char *Recycler::AllocZeroTrackedLeafInlined(size_t size) {
+    return AllocZeroWithAttributesInlined<ClientTrackableLeafBits, false>(size);
+}
+
+char *Recycler::NoThrowAllocImplicitRootLeaf(size_t size) {
+    return AllocZeroWithAttributes<ImplicitRootLeafBits, true>(size);
+}
+
+char *Recycler::NoThrowAllocImplicitRootLeafInlined(size_t size) {
+    return AllocZeroWithAttributesInlined<ImplicitRootLeafBits, true>(size);
+}
+
+char *Recycler::NoThrowAllocImplicitRoot(size_t size) { return AllocZeroWithAttributes<ImplicitRootBit, true>(size); }
+
+char *Recycler::NoThrowAllocImplicitRootInlined(size_t size) {
+    return AllocZeroWithAttributesInlined<ImplicitRootBit, true>(size);
+}
+
 /*------------------------------------------------------------------------------------------------
  * Idle Decommit
  *------------------------------------------------------------------------------------------------*/

@@ -5,6 +5,8 @@
 #include "Common/vtregistry.h"
 #include "Common/vtinfo.h"
 
+#include "Memory/Arena/ArenaAllocator.h"
+
 #if DBG
 VirtualTableRegistry::TableEntry VirtualTableRegistry::m_knownVtables[MAX_KNOWN_VTABLES];
 uint32_t VirtualTableRegistry::m_knownVtableCount = 0;

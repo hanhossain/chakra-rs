@@ -6,6 +6,7 @@
 #ifdef PROFILE_EXEC
 #include "Core/ProfileInstrument.h"
 #include "Core/Output.h"
+#include "Memory/Arena/ArenaAllocator.h"
 #include "Memory/ArenaAllocator.h"
 
 #define HIRES_PROFILER

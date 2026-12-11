@@ -1,4 +1,6 @@
 #pragma once
+#include "Memory/Arena/ArenaAllocatorBase.h"
+
 namespace Memory {
 // Implements free-listing in separate memory. Bucketizes allocation sizes, there is a free list
 // per bucket. Space for the free lists is allocated from the heap. This is used by

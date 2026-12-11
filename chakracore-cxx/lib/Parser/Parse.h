@@ -5,6 +5,7 @@
 #pragma once
 #include "Memory/RecyclerRootPtr.h"
 
+#include "Memory/Arena/ArenaAllocator.h"
 #include "ParseFlags.h"
 
 namespace Js

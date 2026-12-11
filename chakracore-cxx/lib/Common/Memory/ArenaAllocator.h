@@ -6,5 +6,3 @@
 #include "Memory/PageAllocator.h"
 #include "Memory/MemoryTracking.h"
 #include "DataStructures/SparseBitVector.h"
-
-#include "Memory/Arena/ArenaAllocator.h"

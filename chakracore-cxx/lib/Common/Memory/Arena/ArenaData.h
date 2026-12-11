@@ -1,7 +1,18 @@
 #pragma once
+
 namespace Memory {
 struct BigBlock;
 struct ArenaMemoryBlock;
+
+template <typename TVirtualAlloc, typename TSegment, typename TPageSegment>
+class PageAllocatorBase;
+class VirtualAllocWrapper;
+template <typename TVirtualAlloc>
+class SegmentBase;
+template<typename TVirtualAlloc>
+class PageSegmentBase;
+typedef PageAllocatorBase<VirtualAllocWrapper, SegmentBase<VirtualAllocWrapper>, PageSegmentBase<VirtualAllocWrapper>>
+    PageAllocator;
 
 // Basic data layout of arena allocators. This data should be all that is needed
 // to perform operations that traverse all allocated memory in the arena:
