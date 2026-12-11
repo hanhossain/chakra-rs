@@ -24,6 +24,7 @@
 #include "Common/Jobs.inl"
 #include "Memory/RecyclerWriteBarrierManager.h"
 #include "Memory/XDataAllocator.h"
+#include "Memory/Arena/ArenaAllocator.h"
 
 namespace JsUtil
 {
