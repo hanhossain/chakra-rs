@@ -34,54 +34,16 @@ private:
 
 public:
     JitArenaAllocator(const char16_t *name, PageAllocator *pageAllocator, void (*outOfMemoryFunc)(),
-                      void (*recoverMemoryFunc)() = JsUtil::ExternalApi::RecoverUnusedMemory)
-        : bvFreeList(nullptr), ArenaAllocator(name, pageAllocator, outOfMemoryFunc, recoverMemoryFunc) {}
-
-    char *Alloc(size_t requestedBytes) {
-        // Fast path
-        if (sizeof(BVSparseNode) == requestedBytes) {
-            // Fast path for BVSparseNode allocation
-            if (bvFreeList) {
-                BVSparseNode *node = bvFreeList;
-                bvFreeList = bvFreeList->next;
-                return reinterpret_cast<char *>(node);
-            }
-
-            // If the free list is empty, then do the allocation right away for the BVSparseNode size.
-            // You could call ArenaAllocator::Alloc here, but direct RealAlloc avoids unnecessary checks.
-            return ArenaAllocatorBase::RealAllocInlined(requestedBytes);
-        }
-        return ArenaAllocator::Alloc(requestedBytes);
-    }
-
-    void Free(void *buffer, size_t byteSize) { return FreeInline(buffer, byteSize); }
-
-    void FreeInline(void *buffer, size_t byteSize) {
-        if (sizeof(BVSparseNode) == byteSize) {
-            // FastPath
-            static_cast<BVSparseNode *>(buffer)->next = bvFreeList;
-            bvFreeList = static_cast<BVSparseNode *>(buffer);
-            return;
-        }
-        return ArenaAllocator::Free(buffer, byteSize);
-    }
-
-    char *AllocZero(size_t nbytes) { return ArenaAllocator::AllocZero(nbytes); }
-
-    char *AllocLeaf(size_t requestedBytes) { return ArenaAllocator::AllocLeaf(requestedBytes); }
-
-    char *NoThrowAlloc(size_t requestedBytes) { return ArenaAllocator::NoThrowAlloc(requestedBytes); }
-
-    char *NoThrowAllocZero(size_t requestedBytes) { return ArenaAllocator::NoThrowAllocZero(requestedBytes); }
-
-    void Reset() {
-        bvFreeList = nullptr;
-        ArenaAllocator::Reset();
-    }
-
-    void Clear() {
-        bvFreeList = nullptr;
-        ArenaAllocator::Clear();
-    }
+                      void (*recoverMemoryFunc)());
+    JitArenaAllocator(const char16_t *name, PageAllocator *pageAllocator, void (*outOfMemoryFunc)());
+    char *Alloc(size_t requestedBytes);
+    void Free(void *buffer, size_t byteSize);
+    void FreeInline(void *buffer, size_t byteSize);
+    char *AllocZero(size_t nbytes);
+    char *AllocLeaf(size_t requestedBytes);
+    char *NoThrowAlloc(size_t requestedBytes);
+    char *NoThrowAllocZero(size_t requestedBytes);
+    void Reset();
+    void Clear();
 };
 } // namespace Memory

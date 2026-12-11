@@ -8,6 +8,7 @@ set (CCM_SOURCE_FILES ${CCM_SOURCE_FILES}
     Arena/InlineCacheAllocator.cpp
     Arena/InlineCacheFreeListPolicy.cpp
     Arena/InPlaceFreeListPolicy.cpp
+    Arena/JitArenaAllocator.cpp
     Arena/StandAloneFreeListPolicy.cpp
     CustomHeap.cpp
     FfiRecycler.cpp
