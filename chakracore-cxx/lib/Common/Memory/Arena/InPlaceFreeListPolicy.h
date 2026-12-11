@@ -20,7 +20,7 @@ public:
 #if DBG
     static void MergeDelayFreeList(void *freeList);
 #endif
-    static void PrepareFreeObject(__out_bcount(size) void *object, _In_ size_t size) {
+    static void PrepareFreeObject(void *object, _In_ size_t size) {
 #ifdef ARENA_MEMORY_VERIFY
         memset(object, InPlaceFreeListPolicy::DbgFreeMemFill, size);
 #endif
