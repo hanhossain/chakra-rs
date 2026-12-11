@@ -35,9 +35,12 @@ public:
     ArenaAllocatorBase(char16_t const *name, PageAllocator *pageAllocator, void (*outOfMemoryFunc)());
     ~ArenaAllocatorBase();
 
-    void Reset();
+    ArenaAllocatorBase(const ArenaAllocatorBase &other) = delete;
+    ArenaAllocatorBase(ArenaAllocatorBase &&other) noexcept;
+    ArenaAllocatorBase &operator=(const ArenaAllocatorBase &other) = delete;
+    ArenaAllocatorBase &operator=(ArenaAllocatorBase &&other) noexcept;
 
-    void Move(ArenaAllocatorBase *srcAllocator);
+    void Reset();
 
     void Clear();
 

@@ -11,6 +11,13 @@ class ArenaData {
 protected:
     ArenaData(PageAllocator *pageAllocator);
 
+public:
+    ArenaData(const ArenaData &other) = delete;
+    ArenaData(ArenaData &&other) noexcept;
+
+    ArenaData &operator=(const ArenaData &other) = delete;
+    ArenaData &operator=(ArenaData &&other) noexcept;
+
 protected:
     BigBlock *bigBlocks;
     BigBlock *fullBlocks;
