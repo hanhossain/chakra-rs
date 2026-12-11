@@ -77,21 +77,13 @@ private:
 
 public:
     ObjTypeGuardBucket() : guardedPropertyOps(nullptr), monoGuardType(nullptr) {}
+    ObjTypeGuardBucket(BVSparse<JitArenaAllocator>* guardedPropertyOps);
 
-    ObjTypeGuardBucket(BVSparse<JitArenaAllocator>* guardedPropertyOps) : monoGuardType(nullptr)
-    {
-        this->guardedPropertyOps = (guardedPropertyOps != nullptr ? guardedPropertyOps->CopyNew() : nullptr);
-    }
-
-    void Copy(ObjTypeGuardBucket *pNew) const
-    {
-        pNew->guardedPropertyOps = this->guardedPropertyOps ? this->guardedPropertyOps->CopyNew() : nullptr;
-        pNew->monoGuardType = this->monoGuardType;
-    }
+    void Copy(ObjTypeGuardBucket *pNew) const;
 
     BVSparse<JitArenaAllocator> *GetGuardedPropertyOps() const  { return this->guardedPropertyOps; }
     void SetGuardedPropertyOps(BVSparse<JitArenaAllocator> *guardedPropertyOps) { this->guardedPropertyOps = guardedPropertyOps; }
-    void AddToGuardedPropertyOps(uint propertyOpId) { Assert(this->guardedPropertyOps != nullptr); this->guardedPropertyOps->Set(propertyOpId); }
+    void AddToGuardedPropertyOps(uint propertyOpId);
 
     bool NeedsMonoCheck() const { return this->monoGuardType != nullptr; }
     void SetMonoGuardType(JITTypeHolder type) { this->monoGuardType = type; }
@@ -110,16 +102,13 @@ private:
 public:
     ObjWriteGuardBucket() : writeGuards(nullptr) {}
 
-    ObjWriteGuardBucket(BVSparse<JitArenaAllocator>* writeGuards) { this->writeGuards = (writeGuards != nullptr ? writeGuards->CopyNew() : nullptr); }
+    ObjWriteGuardBucket(BVSparse<JitArenaAllocator>* writeGuards);
 
-    void Copy(ObjWriteGuardBucket *pNew) const
-    {
-        pNew->writeGuards = this->writeGuards ? this->writeGuards->CopyNew() : nullptr;
-    }
+    void Copy(ObjWriteGuardBucket *pNew) const;
 
     BVSparse<JitArenaAllocator> *GetWriteGuards() const  { return this->writeGuards; }
     void SetWriteGuards(BVSparse<JitArenaAllocator> *writeGuards) { this->writeGuards = writeGuards; }
-    void AddToWriteGuards(uint writeGuardId) { Assert(this->writeGuards != nullptr); this->writeGuards->Set(writeGuardId); }
+    void AddToWriteGuards(uint writeGuardId);
 
 #if DBG_DUMP
     void Dump() const;
@@ -535,25 +524,8 @@ public:
         return pathDependentInfo;
     }
 
-    void SetPathDependentInfo(const PathDependentInfo &info, JitArenaAllocator *const alloc)
-    {
-        Assert(info.HasInfo());
-
-        if (!pathDependentInfo)
-        {
-            pathDependentInfo = JitAnew(alloc, PathDependentInfo, info);
-        }
-        else
-        {
-            *pathDependentInfo = info;
-        }
-    }
-
-    void ClearPathDependentInfo(JitArenaAllocator * alloc)
-    {
-        JitAdelete(alloc, pathDependentInfo);
-        pathDependentInfo = nullptr;
-    }
+    void SetPathDependentInfo(const PathDependentInfo &info, JitArenaAllocator *const alloc);
+    void ClearPathDependentInfo(JitArenaAllocator * alloc);
 
 private:
     BasicBlock *         predBlock;
@@ -731,36 +703,7 @@ public:
     } regAlloc;
 
 public:
-    Loop(JitArenaAllocator * alloc, Func *func)
-        : topFunc(func),
-        blockList(alloc),
-        parent(nullptr),
-        landingPad(nullptr),
-        loopTopLabel(nullptr),
-        symsUsedBeforeDefined(nullptr),
-        likelyIntSymsUsedBeforeDefined(nullptr),
-        likelyNumberSymsUsedBeforeDefined(nullptr),
-        forceFloat64SymsOnEntry(nullptr),
-        symsDefInLoop(nullptr),
-        symsAssignedToInLoop(nullptr),
-        needImplicitCallBailoutChecksForJsArrayCheckHoist(false),
-        inductionVariables(nullptr),
-        preservesNumberValue(nullptr),
-        dominatingLoopCountableBlock(nullptr),
-        loopCount(nullptr),
-        loopCountBasedBoundBaseSyms(nullptr),
-        symClusterList(nullptr),
-        internallyDereferencedSyms(nullptr),
-        outwardSpeculationMaskInstrs(nullptr),
-        isDead(false),
-        allFieldsKilled(false),
-        isLeaf(true),
-        isProcessed(false),
-        initialValueFieldMap(alloc),
-        symsRequiringCompensationToMergedValueInfoMap(nullptr)
-    {
-        this->loopNumber = ++func->loopCount;
-    }
+    Loop(JitArenaAllocator * alloc, Func *func);
 
     void                SetHeadBlock(BasicBlock *block) { headBlock = block; }
     BasicBlock *        GetHeadBlock() const { Assert(headBlock == blockList.Head()); return headBlock; }

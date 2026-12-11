@@ -9087,3 +9087,20 @@ BackwardPass::IsTraceEnabled() const
         (PHASE_TRACE(Js::SimpleJitPhase, func) || !func->IsSimpleJit());
 }
 #endif
+
+BackwardPass::FloatSymEquivalenceClass::FloatSymEquivalenceClass(JitArenaAllocator *const allocator)
+    : bv(allocator), requiresBailOnNotNumber(false) {}
+
+void BackwardPass::FloatSymEquivalenceClass::Set(const StackSym *const sym) {
+    bv.Set(sym->m_id);
+    if (sym->m_requiresBailOnNotNumber) {
+        requiresBailOnNotNumber = true;
+    }
+}
+
+void BackwardPass::FloatSymEquivalenceClass::Or(const FloatSymEquivalenceClass *const other) {
+    bv.Or(&other->bv);
+    if (other->requiresBailOnNotNumber) {
+        requiresBailOnNotNumber = true;
+    }
+}

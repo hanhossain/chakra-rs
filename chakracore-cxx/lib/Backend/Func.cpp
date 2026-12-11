@@ -1648,6 +1648,14 @@ StackArgWithFormalsTracker::GetScopeObjSym()
     return m_scopeObjSym;
 }
 
+Cloner::~Cloner() {
+    if (symMap) {
+        Adelete(alloc, symMap);
+    }
+    if (labelMap) {
+        Adelete(alloc, labelMap);
+    }
+}
 
 void
 Cloner::AddInstr(IR::Instr * instrOrig, IR::Instr * instrClone)
@@ -1765,6 +1773,10 @@ void Func::MarkConstantAddressSyms(BVSparse<JitArenaAllocator> * bv)
     {
         bv->Set(regOpnd->m_sym->m_id);
     });
+}
+
+void Func::AddYieldOffsetResumeLabel(uint32_t offset, IR::LabelInstr *label) {
+    m_yieldOffsetResumeLabelList->Add(YieldOffsetResumeLabel(offset, label));
 }
 
 IR::Instr *

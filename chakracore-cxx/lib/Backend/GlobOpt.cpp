@@ -17600,6 +17600,30 @@ GlobOpt::ProcessMemOp()
     } NEXT_LOOP_EDITING;
 }
 
+template <class Fn>
+void GlobOpt::TrackByteCodeUsesForInstrAddedInOptInstr(IR::Instr *trackByteCodeUseOnInstr, Fn fn) {
+    BVSparse<JitArenaAllocator> *currentBytecodeUses = this->byteCodeUses;
+    PropertySym *currentPropertySymUse = this->propertySymUse;
+    PropertySym *tempPropertySymUse = NULL;
+    this->byteCodeUses = NULL;
+    BVSparse<JitArenaAllocator> *tempByteCodeUse =
+        JitAnew(this->tempAlloc, BVSparse<JitArenaAllocator>, this->tempAlloc);
+#if DBG
+    BVSparse<JitArenaAllocator> *currentBytecodeUsesBeforeOpt = this->byteCodeUsesBeforeOpt;
+    this->byteCodeUsesBeforeOpt = tempByteCodeUse;
+#endif
+    this->propertySymUse = NULL;
+    GlobOpt::TrackByteCodeSymUsed(trackByteCodeUseOnInstr, tempByteCodeUse, &tempPropertySymUse);
+
+    fn();
+
+    this->byteCodeUses = currentBytecodeUses;
+    this->propertySymUse = currentPropertySymUse;
+#if DBG
+    this->byteCodeUsesBeforeOpt = currentBytecodeUsesBeforeOpt;
+#endif
+}
+
 void GlobOpt::PRE::FieldPRE(Loop *loop)
 {
     JitArenaAllocator *alloc = this->globOpt->tempAlloc;

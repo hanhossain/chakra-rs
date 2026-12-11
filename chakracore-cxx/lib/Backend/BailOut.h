@@ -14,25 +14,7 @@ public:
 
     typedef uint StartCallInfo;
 
-    BailOutInfo(uint32_t bailOutOffset, Func* bailOutFunc) :
-        bailOutOffset(bailOutOffset), bailOutFunc(bailOutFunc),
-        byteCodeUpwardExposedUsed(nullptr), polymorphicCacheIndex((uint)-1), startCallCount(0), startCallInfo(nullptr), bailOutInstr(nullptr), bailInInstr(nullptr),
-        totalOutParamCount(0), argOutSyms(nullptr), bailOutRecord(nullptr), wasCloned(false), isInvertedBranch(false), sharedBailOutKind(true), isLoopTopBailOutInfo(false), canDeadStore(true),
-        outParamInlinedArgSlot(nullptr), liveVarSyms(nullptr), liveLosslessInt32Syms(nullptr), liveFloat64Syms(nullptr),
-        branchConditionOpnd(nullptr),
-        stackLiteralBailOutInfoCount(0), stackLiteralBailOutInfo(nullptr),
-        clearedDstByteCodeUpwardExposedUseId(SymID_Invalid)
-    {
-        Assert(bailOutOffset != Js::Constants::NoByteCodeOffset);
-#if DBG
-        wasCopied = false;
-#endif
-        this->capturedValues = JitAnew(bailOutFunc->m_alloc, CapturedValues);
-        this->capturedValues->refCount = 1;
-
-        this->usedCapturedValues = JitAnew(bailOutFunc->m_alloc, CapturedValues);
-        this->usedCapturedValues->argObjSyms = nullptr;
-    }
+    BailOutInfo(uint32_t bailOutOffset, Func* bailOutFunc);
 
     void PartialDeepCopyTo(BailOutInfo *const bailOutInfo) const;
     void Clear(JitArenaAllocator * allocator);

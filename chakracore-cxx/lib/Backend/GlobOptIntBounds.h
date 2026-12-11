@@ -45,17 +45,9 @@ public:
         const ValueType type,
         const IntBounds *const bounds,
         const bool wasNegativeZeroPreventedByBailout,
-        JitArenaAllocator *const allocator)
-    {
-        Assert(allocator);
-        return JitAnew(allocator, IntBoundedValueInfo, type, bounds, wasNegativeZeroPreventedByBailout);
-    }
+        JitArenaAllocator *const allocator);
 
-    IntBoundedValueInfo *Copy(JitArenaAllocator *const allocator) const
-    {
-        Assert(allocator);
-        return JitAnew(allocator, IntBoundedValueInfo, *this);
-    }
+    IntBoundedValueInfo *Copy(JitArenaAllocator *const allocator) const;
 
 public:
     const IntBounds *Bounds() const

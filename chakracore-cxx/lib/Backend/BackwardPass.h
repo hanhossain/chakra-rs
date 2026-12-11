@@ -217,9 +217,7 @@ private:
         bool requiresBailOnNotNumber;
 
     public:
-        FloatSymEquivalenceClass(JitArenaAllocator *const allocator) : bv(allocator), requiresBailOnNotNumber(false)
-        {
-        }
+        FloatSymEquivalenceClass(JitArenaAllocator *const allocator);
 
         BVSparse<JitArenaAllocator> *Bv()
         {
@@ -231,23 +229,9 @@ private:
             return requiresBailOnNotNumber;
         }
 
-        void Set(const StackSym *const sym)
-        {
-            bv.Set(sym->m_id);
-            if(sym->m_requiresBailOnNotNumber)
-            {
-                requiresBailOnNotNumber = true;
-            }
-        }
+        void Set(const StackSym *const sym);
 
-        void Or(const FloatSymEquivalenceClass *const other)
-        {
-            bv.Or(&other->bv);
-            if(other->requiresBailOnNotNumber)
-            {
-                requiresBailOnNotNumber = true;
-            }
-        }
+        void Or(const FloatSymEquivalenceClass *const other);
     };
 
     typedef JsUtil::BaseDictionary<SymID, FloatSymEquivalenceClass *, JitArenaAllocator> FloatSymEquivalenceMap;

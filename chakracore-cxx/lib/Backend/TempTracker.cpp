@@ -3,6 +3,7 @@
 // Licensed under the MIT license. See LICENSE.txt file in the project root for full license information.
 //-------------------------------------------------------------------------------------------------------
 #include "Backend.h"
+#include "Memory/Arena/JitArenaAllocator.h"
 
 /* ===================================================================================
  * TempTracker runs the mark temp algorithm.  The template parameter provides information

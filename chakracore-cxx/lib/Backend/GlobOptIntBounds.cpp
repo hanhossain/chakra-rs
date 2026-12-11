@@ -3,6 +3,19 @@
 // Licensed under the MIT license. See LICENSE.txt file in the project root for full license information.
 //-------------------------------------------------------------------------------------------------------
 #include "Backend.h"
+#include "Memory/Arena/JitArenaAllocator.h"
+
+IntBoundedValueInfo *IntBoundedValueInfo::New(const ValueType type, const IntBounds *const bounds,
+                                              const bool wasNegativeZeroPreventedByBailout,
+                                              JitArenaAllocator *const allocator) {
+    Assert(allocator);
+    return JitAnew(allocator, IntBoundedValueInfo, type, bounds, wasNegativeZeroPreventedByBailout);
+}
+
+IntBoundedValueInfo *IntBoundedValueInfo::Copy(JitArenaAllocator *const allocator) const {
+    Assert(allocator);
+    return JitAnew(allocator, IntBoundedValueInfo, *this);
+}
 
 void GlobOpt::AddSubConstantInfo::Set(
     StackSym *const srcSym,

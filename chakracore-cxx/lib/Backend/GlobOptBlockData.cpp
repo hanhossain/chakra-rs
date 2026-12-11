@@ -3,6 +3,13 @@
 // Licensed under the MIT license. See LICENSE.txt file in the project root for full license information.
 //-------------------------------------------------------------------------------------------------------
 #include "Backend.h"
+#include "Memory/Arena/JitArenaAllocator.h"
+
+void GlobOptBlockData::OnDataInitialized(JitArenaAllocator *const allocator) {
+    Assert(allocator);
+
+    hasDataRef = JitAnew(allocator, bool, true);
+}
 
 void
 GlobOptBlockData::NullOutBlockData(GlobOpt* globOpt, Func* func)

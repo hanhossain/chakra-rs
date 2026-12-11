@@ -9,6 +9,14 @@
 #include "ByteCode/OpCodeUtilAsmJs.h"
 #include "WasmParseTree.h"
 
+IRBuilderAsmJs::IRBuilderAsmJs(Func *func) : m_func(func), m_switchAdapter(this), m_switchBuilder(&m_switchAdapter) {
+    if (!m_func->GetJITFunctionBody()->IsWasmFunction()) {
+        m_statementReader = Anew(func->m_alloc, Js::StatementReader<Js::FunctionBody::ArenaStatementMapList>);
+    }
+    func->m_workItem->InitializeReader(&m_jnReader, m_statementReader, func->m_alloc);
+    m_asmFuncInfo = m_func->GetJITFunctionBody()->GetAsmJsInfo();
+}
+
 void
 IRBuilderAsmJs::Build()
 {

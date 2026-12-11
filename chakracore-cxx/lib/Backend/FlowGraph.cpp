@@ -3722,6 +3722,33 @@ FlowEdge::New(FlowGraph * graph)
     return edge;
 }
 
+void FlowEdge::SetPathDependentInfo(const PathDependentInfo &info, JitArenaAllocator *const alloc) {
+    Assert(info.HasInfo());
+
+    if (!pathDependentInfo) {
+        pathDependentInfo = JitAnew(alloc, PathDependentInfo, info);
+    } else {
+        *pathDependentInfo = info;
+    }
+}
+void FlowEdge::ClearPathDependentInfo(JitArenaAllocator *alloc) {
+    JitAdelete(alloc, pathDependentInfo);
+    pathDependentInfo = nullptr;
+}
+
+Loop::Loop(JitArenaAllocator *alloc, Func *func)
+    : topFunc(func), blockList(alloc), parent(nullptr), landingPad(nullptr), loopTopLabel(nullptr),
+      symsUsedBeforeDefined(nullptr), likelyIntSymsUsedBeforeDefined(nullptr),
+      likelyNumberSymsUsedBeforeDefined(nullptr), forceFloat64SymsOnEntry(nullptr), symsDefInLoop(nullptr),
+      symsAssignedToInLoop(nullptr), needImplicitCallBailoutChecksForJsArrayCheckHoist(false),
+      inductionVariables(nullptr), preservesNumberValue(nullptr), dominatingLoopCountableBlock(nullptr),
+      loopCount(nullptr), loopCountBasedBoundBaseSyms(nullptr), symClusterList(nullptr),
+      internallyDereferencedSyms(nullptr), outwardSpeculationMaskInstrs(nullptr), isDead(false), allFieldsKilled(false),
+      isLeaf(true), isProcessed(false), initialValueFieldMap(alloc),
+      symsRequiringCompensationToMergedValueInfoMap(nullptr) {
+    this->loopNumber = ++func->loopCount;
+}
+
 bool
 Loop::IsDescendentOrSelf(Loop const * loop) const
 {
@@ -4172,21 +4199,49 @@ AddPropertyCacheBucket::Dump() const
     Assert(this->finalType != nullptr);
     Output::Print(u" initial type: 0x%x, final type: 0x%x ", this->initialType->GetAddr(), this->finalType->GetAddr());
 }
+#endif
 
+ObjTypeGuardBucket::ObjTypeGuardBucket(BVSparse<JitArenaAllocator> *guardedPropertyOps) : monoGuardType(nullptr) {
+    this->guardedPropertyOps = (guardedPropertyOps != nullptr ? guardedPropertyOps->CopyNew() : nullptr);
+}
+
+void ObjTypeGuardBucket::Copy(ObjTypeGuardBucket *pNew) const {
+    pNew->guardedPropertyOps = this->guardedPropertyOps ? this->guardedPropertyOps->CopyNew() : nullptr;
+    pNew->monoGuardType = this->monoGuardType;
+}
+
+void ObjTypeGuardBucket::AddToGuardedPropertyOps(uint propertyOpId) {
+    Assert(this->guardedPropertyOps != nullptr);
+    this->guardedPropertyOps->Set(propertyOpId);
+}
+
+#if DBG_DUMP
 void
 ObjTypeGuardBucket::Dump() const
 {
     Assert(this->guardedPropertyOps != nullptr);
     this->guardedPropertyOps->Dump();
 }
+#endif
 
+ObjWriteGuardBucket::ObjWriteGuardBucket(BVSparse<JitArenaAllocator> *writeGuards) {
+    this->writeGuards = (writeGuards != nullptr ? writeGuards->CopyNew() : nullptr);
+}
+void ObjWriteGuardBucket::Copy(ObjWriteGuardBucket *pNew) const {
+    pNew->writeGuards = this->writeGuards ? this->writeGuards->CopyNew() : nullptr;
+}
+void ObjWriteGuardBucket::AddToWriteGuards(uint writeGuardId) {
+    Assert(this->writeGuards != nullptr);
+    this->writeGuards->Set(writeGuardId);
+}
+
+#if DBG_DUMP
 void
 ObjWriteGuardBucket::Dump() const
 {
     Assert(this->writeGuards != nullptr);
     this->writeGuards->Dump();
 }
-
 #endif
 
 void

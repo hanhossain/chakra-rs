@@ -38,17 +38,7 @@ struct Cloner
     {
     }
 
-    ~Cloner()
-    {
-        if (symMap)
-        {
-            Adelete(alloc, symMap);
-        }
-        if (labelMap)
-        {
-            Adelete(alloc, labelMap);
-        }
-    }
+    ~Cloner();
 
     void AddInstr(IR::Instr * instrOrig, IR::Instr * instrClone);
     void Finish();
@@ -853,10 +843,7 @@ public:
         }
     }
 
-    void AddYieldOffsetResumeLabel(uint32_t offset, IR::LabelInstr* label)
-    {
-        m_yieldOffsetResumeLabelList->Add(YieldOffsetResumeLabel(offset, label));
-    }
+    void AddYieldOffsetResumeLabel(uint32_t offset, IR::LabelInstr* label);
 
     template <typename Fn>
     void MapYieldOffsetResumeLabels(Fn fn)

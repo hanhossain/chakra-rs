@@ -203,12 +203,7 @@ private:
     GlobOpt *                               globOpt;
 
 public:
-    void OnDataInitialized(JitArenaAllocator *const allocator)
-    {
-        Assert(allocator);
-
-        hasDataRef = JitAnew(allocator, bool, true);
-    }
+    void OnDataInitialized(JitArenaAllocator *const allocator);
 
     void OnDataReused(GlobOptBlockData *const fromData)
     {

@@ -8,6 +8,7 @@
 #include "Language/JavascriptFunctionArgIndex.h"
 #include "LazyBailOutRecord.h"
 #include "Common/InlinedFrameLayout.h"
+#include "Memory/Arena/JitArenaAllocator.h"
 
 extern const IRType RegTypes[RegNumCount];
 
@@ -19,6 +20,25 @@ constexpr uint8_t BailOnNoProfileRejitLimit = 50;
 
 /// Maximum number of bailouts for a single bailout record after which rejit is forced.
 constexpr uint8_t RejitMaxBailOutCount = 500;
+
+BailOutInfo::BailOutInfo(uint32_t bailOutOffset, Func *bailOutFunc)
+    : bailOutOffset(bailOutOffset), bailOutFunc(bailOutFunc), byteCodeUpwardExposedUsed(nullptr),
+      polymorphicCacheIndex((uint)-1), startCallCount(0), startCallInfo(nullptr), bailOutInstr(nullptr),
+      bailInInstr(nullptr), totalOutParamCount(0), argOutSyms(nullptr), bailOutRecord(nullptr), wasCloned(false),
+      isInvertedBranch(false), sharedBailOutKind(true), isLoopTopBailOutInfo(false), canDeadStore(true),
+      outParamInlinedArgSlot(nullptr), liveVarSyms(nullptr), liveLosslessInt32Syms(nullptr), liveFloat64Syms(nullptr),
+      branchConditionOpnd(nullptr), stackLiteralBailOutInfoCount(0), stackLiteralBailOutInfo(nullptr),
+      clearedDstByteCodeUpwardExposedUseId(SymID_Invalid) {
+    Assert(bailOutOffset != Js::Constants::NoByteCodeOffset);
+#if DBG
+    wasCopied = false;
+#endif
+    this->capturedValues = JitAnew(bailOutFunc->m_alloc, CapturedValues);
+    this->capturedValues->refCount = 1;
+
+    this->usedCapturedValues = JitAnew(bailOutFunc->m_alloc, CapturedValues);
+    this->usedCapturedValues->argObjSyms = nullptr;
+}
 
 // In `FillBailOutRecord`, some of the fields of BailOutInfo are modified directly,
 // so simply doing a shallow copy of pointers when duplicating the BailOutInfo to

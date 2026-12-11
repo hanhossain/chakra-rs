@@ -299,6 +299,38 @@ IRBuilder::AddEnvOpndForInnerFrameDisplay(IR::Instr *instr, uint offset)
 ///
 ///----------------------------------------------------------------------------
 
+IRBuilder::IRBuilder(Func *func)
+    : m_func(func), m_argsOnStack(0), m_loopBodyRetIPSym(nullptr), m_ldSlots(nullptr), m_loopCounterSym(nullptr),
+      callTreeHasSomeProfileInfo(false), finallyBlockLevel(0), m_saveLoopImplicitCallFlags(nullptr),
+      handlerOffsetStack(nullptr), m_switchAdapter(this), m_switchBuilder(&m_switchAdapter), m_stackFuncPtrSym(nullptr),
+      m_loopBodyForInEnumeratorArrayOpnd(nullptr), m_paramScopeDone(false)
+#if DBG
+      ,
+      m_callsOnStack(0), m_usedAsTemp(nullptr)
+#endif
+      ,
+      seenLdStackArgPtr(false), expectApplyArg(false), seenProfiledBeginSwitch(false), longBranchMap(nullptr),
+      m_generatorJumpTable(GeneratorJumpTable(func, this)) {
+    auto loopCount = func->GetJITFunctionBody()->GetLoopCount();
+    if (loopCount > 0) {
+#if DBG
+        m_saveLoopImplicitCallFlags = AnewArrayZ(func->m_alloc, IR::Opnd *, loopCount);
+#else
+        m_saveLoopImplicitCallFlags = AnewArray(func->m_alloc, IR::Opnd *, loopCount);
+#endif
+    }
+
+    // Note: use original byte code without debugging probes, so that we don't jit BPs inserted by the user.
+    func->m_workItem->InitializeReader(&m_jnReader, &m_statementReader, func->m_alloc);
+}
+
+IRBuilder::~IRBuilder() {
+    Assert(m_func->GetJITFunctionBody()->GetLoopCount() == 0 || m_saveLoopImplicitCallFlags);
+    if (m_saveLoopImplicitCallFlags) {
+        AdeleteArray(m_func->m_alloc, m_func->GetJITFunctionBody()->GetLoopCount(), m_saveLoopImplicitCallFlags);
+    }
+}
+
 void
 IRBuilder::Build()
 {
