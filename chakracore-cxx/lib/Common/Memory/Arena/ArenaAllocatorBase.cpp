@@ -44,6 +44,38 @@ Memory::ArenaAllocatorBase<TFreeListPolicy, ObjectAlignmentBitShiftArg, RequireO
     TFreeListPolicy::Release(this->freeList);
 }
 
+template <class TFreeListPolicy, std::size_t ObjectAlignmentBitShiftArg, bool RequireObjectAlignment,
+          size_t MaxObjectSize>
+ArenaAllocatorBase<TFreeListPolicy, ObjectAlignmentBitShiftArg, RequireObjectAlignment,
+                   MaxObjectSize>::ArenaAllocatorBase(ArenaAllocatorBase &&other) noexcept
+    : Allocator(std::move(other)), ArenaData(std::move(other)), cacheBlockEnd(std::move(other.cacheBlockEnd)),
+      largestHole(other.largestHole), blockState(other.blockState),
+#if DBG
+      needsDelayFreeList(other.needsDelayFreeList),
+#endif
+      freeListSize(other.freeListSize), freeList(other.freeList) {
+}
+
+template <class TFreeListPolicy, std::size_t ObjectAlignmentBitShiftArg, bool RequireObjectAlignment,
+          size_t MaxObjectSize>
+ArenaAllocatorBase<TFreeListPolicy, ObjectAlignmentBitShiftArg, RequireObjectAlignment, MaxObjectSize> &
+ArenaAllocatorBase<TFreeListPolicy, ObjectAlignmentBitShiftArg, RequireObjectAlignment, MaxObjectSize>::operator=(
+    ArenaAllocatorBase &&other) noexcept {
+    if (this == &other)
+        return *this;
+    Allocator::operator=(std::move(other));
+    ArenaData::operator=(std::move(other));
+    cacheBlockEnd = std::move(other.cacheBlockEnd);
+    largestHole = other.largestHole;
+    blockState = other.blockState;
+#if DBG
+    needsDelayFreeList = other.needsDelayFreeList;
+#endif
+    freeListSize = other.freeListSize;
+    freeList = other.freeList;
+    return *this;
+}
+
 template <class TFreeListPolicy, size_t ObjectAlignmentBitShiftArg, bool RequireObjectAlignment, size_t MaxObjectSize>
 void Memory::ArenaAllocatorBase<TFreeListPolicy, ObjectAlignmentBitShiftArg, RequireObjectAlignment,
                                 MaxObjectSize>::Reset() {
@@ -63,24 +95,6 @@ void Memory::ArenaAllocatorBase<TFreeListPolicy, ObjectAlignmentBitShiftArg, Req
         return;
     }
     FullReset();
-}
-
-template <class TFreeListPolicy, size_t ObjectAlignmentBitShiftArg, bool RequireObjectAlignment, size_t MaxObjectSize>
-void Memory::ArenaAllocatorBase<TFreeListPolicy, ObjectAlignmentBitShiftArg, RequireObjectAlignment,
-                                MaxObjectSize>::Move(ArenaAllocatorBase *srcAllocator) {
-    Assert(!lockBlockList);
-    Assert(srcAllocator != nullptr);
-    Allocator::Move(srcAllocator);
-
-    Assert(this->pageAllocator == srcAllocator->pageAllocator);
-    AllocatorFieldMove(this, srcAllocator, bigBlocks);
-    AllocatorFieldMove(this, srcAllocator, largestHole);
-    AllocatorFieldMove(this, srcAllocator, cacheBlockCurrent);
-    AllocatorFieldMove(this, srcAllocator, cacheBlockEnd);
-    AllocatorFieldMove(this, srcAllocator, mallocBlocks);
-    AllocatorFieldMove(this, srcAllocator, fullBlocks);
-    AllocatorFieldMove(this, srcAllocator, blockState);
-    AllocatorFieldMove(this, srcAllocator, freeList);
 }
 
 template <class TFreeListPolicy, size_t ObjectAlignmentBitShiftArg, bool RequireObjectAlignment, size_t MaxObjectSize>

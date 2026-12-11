@@ -586,6 +586,26 @@ public:
     }
 
     TaggedPointer() : ptr(NULL) {};
+
+    TaggedPointer(const TaggedPointer &other) : ptr(other.ptr) {}
+
+    TaggedPointer(TaggedPointer &&other) noexcept : ptr(other.ptr) {}
+
+    TaggedPointer &operator=(const TaggedPointer &other) {
+        if (this == &other)
+            return *this;
+        ptr = other.ptr;
+        return *this;
+    }
+
+    TaggedPointer &operator=(TaggedPointer &&other) noexcept {
+        if (this == &other)
+            return *this;
+        ptr = other.ptr;
+        other.ptr = nullptr;
+        return *this;
+    }
+
 private:
     T * GetPointerValue() const { return reinterpret_cast<T*>(reinterpret_cast<size_t>(ptr) & ~3); }
     T * SetPointerValue(T* inPtr)

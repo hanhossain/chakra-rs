@@ -361,16 +361,13 @@ void DeleteArray(typename AllocatorInfo<TAllocator, T>::AllocatorType * allocato
     dest->field = src->field; \
     src->field = 0;
 
-class Allocator
-{
+class Allocator {
 public:
-    Allocator(void (*outOfMemoryFunc)(), void (*recoverMemoryFunc)() = JsUtil::ExternalApi::RecoverUnusedMemory) : outOfMemoryFunc(outOfMemoryFunc), recoverMemoryFunc(recoverMemoryFunc) {}
-    void Move(Allocator *srcAllocator)
-    {
-        Assert(srcAllocator != nullptr);
-        AllocatorFieldMove(this, srcAllocator, outOfMemoryFunc);
-    }
-
+    Allocator(void (*outOfMemoryFunc)(), void (*recoverMemoryFunc)() = JsUtil::ExternalApi::RecoverUnusedMemory);
+    Allocator(const Allocator &other) = delete;
+    Allocator(Allocator &&other) noexcept;
+    Allocator &operator=(const Allocator &other) = delete;
+    Allocator &operator=(Allocator &&other) noexcept;
     void (*outOfMemoryFunc)();
     void (*recoverMemoryFunc)();
 };
