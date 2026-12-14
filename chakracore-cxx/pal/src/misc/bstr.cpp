@@ -18,7 +18,6 @@ Abstract:
 --*/
 
 #include <string>
-#include "pal/palinternal.h"
 
 // Redefining here to not have to pull in all of palrt.h in order to get intsafe
 #define S_OK (static_cast<int32_t>(0x00000000L))
@@ -28,13 +27,15 @@ Abstract:
 
 #include <cassert>
 #include "rt/intsafe.h"
+#include "pal_error.h"
+#include <cstring>
 
 #define WIN32_ALLOC_ALIGN (16 - 1)
 
 typedef char16_t OLECHAR;
 typedef char16_t *BSTR;
 
-inline int32_t CbSysStringSize(uint32_t cchSize, BOOL isByteLen, uint32_t *result)
+inline int32_t CbSysStringSize(uint32_t cchSize, bool isByteLen, uint32_t *result)
 {
     if (result == nullptr)
         return E_INVALIDARG;
@@ -85,7 +86,7 @@ extern "C" BSTR SysAllocStringLen(const OLECHAR *psz, uint32_t len)
     BSTR bstr;
     uint32_t cbTotal = 0;
 
-    if (FAILED(CbSysStringSize(len, FALSE, &cbTotal)))
+    if (FAILED(CbSysStringSize(len, false, &cbTotal)))
         return nullptr;
 
     bstr = static_cast<OLECHAR*>(malloc(cbTotal));

@@ -19,7 +19,6 @@
 #define _SAFECRT_IMPL
 #define _SECURE_SCANF
 
-#include "pal/palinternal.h"
 #include <string.h>
 #include <errno.h>
 #include <limits.h>

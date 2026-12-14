@@ -50,7 +50,6 @@ if(CC_TARGETS_AMD64)
   set(ARCH_SOURCES
     arch/i386/context2.S
     arch/i386/debugbreak.S
-    arch/i386/processor.cpp
     arch/i386/asmhelpers.S
     )
 elseif(PAL_CMAKE_PLATFORM_ARCH_ARM64)
@@ -63,7 +62,6 @@ endif()
 
 set(SOURCES
   cruntime/file.cpp
-  cruntime/filecrt.cpp
   cruntime/finite.cpp
         cruntime/printf.cpp
   cruntime/printfcpp.cpp

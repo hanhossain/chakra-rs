@@ -153,7 +153,6 @@ Using Debug channels at Run Time
 #ifndef _PAL_DBGMSG_H_
 #define _PAL_DBGMSG_H_
 
-#include "pal/palinternal.h"
 #include "pal/debug.h"
 #include "pal/thread.hpp"
 

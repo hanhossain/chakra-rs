@@ -27,8 +27,6 @@ Revision History:
 #ifndef _PAL_PROCESS_H_
 #define _PAL_PROCESS_H_
 
-#include "pal/palinternal.h"
-
 #ifdef __cplusplus
 extern "C"
 {

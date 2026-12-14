@@ -25,7 +25,6 @@ Abstract:
 #include <new>
 #include "pal/stackstring.hpp"
 
-#include "pal/palinternal.h"
 #include "pal/dbgmsg.h"
 #include "pal/filetime.h"
 #include "pal/utils.h"

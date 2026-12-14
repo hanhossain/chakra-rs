@@ -21,6 +21,7 @@ Abstract:
 #include <algorithm>
 #include "synchmanager.hpp"
 #include "pal/file.hpp"
+#include "pal/palinternal.h"
 
 #include <sys/types.h>
 #include <sys/time.h>

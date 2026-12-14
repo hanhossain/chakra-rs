@@ -23,7 +23,6 @@
 #define _SAFECRT_IMPL
 
 #define __STDC_LIMIT_MACROS
-#include "pal/palinternal.h"
 #include <string.h>
 #include <errno.h>
 #include <limits.h>

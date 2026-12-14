@@ -221,7 +221,4 @@ typedef enum _TimeConversionConstants
 #endif // __cplusplus
 
 #define StackOverflowMessage "Process is terminated due to StackOverflowException.\n"
-
-#define MAX_LONGPATH   1024  /* max. length of full pathname */
-
 #endif /* _PAL_INTERNAL_H_ */

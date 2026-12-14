@@ -38,6 +38,7 @@ Abstract:
 #include "threadsusp.hpp"
 #include <errno.h>
 #include <functional>
+#include <cstring>
 
 namespace CorUnix
 {

@@ -22,7 +22,7 @@ Abstract:
 #ifndef _UNICODE_DATA_H_
 #define _UNICODE_DATA_H_
 
-#include "pal/palinternal.h"
+#include <cstdint>
 
 #ifdef __cplusplus
 extern "C"
@@ -59,7 +59,7 @@ Return value:
   TRUE if the Unicode character was found.
 
 --*/
-BOOL GetUnicodeData(int32_t nUnicodeValue, UnicodeDataRec *pDataRec);
+bool GetUnicodeData(int32_t nUnicodeValue, UnicodeDataRec *pDataRec);
 
 #endif  /* !defined(__APPLE__) */
 

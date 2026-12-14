@@ -27,9 +27,9 @@ Revision History:
 #include <new>
 #include "pal/file.hpp"
 #include "pal/printfcpp.hpp"
-#include "pal/palinternal.h"
 #include "pal/dbgmsg.h"
 #include "pal/cruntime.h"
+#include "mbusafecrt.h"
 #include "chakra/Logger.h"
 
 #include <format>

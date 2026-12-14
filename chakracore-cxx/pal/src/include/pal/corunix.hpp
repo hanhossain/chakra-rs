@@ -22,8 +22,10 @@ Abstract:
 #ifndef _CORUNIX_H
 #define _CORUNIX_H
 
+#include "pal_mstypes.h"
+#include "pal.h"
+
 #include <string>
-#include "palinternal.h"
 
 namespace CorUnix
 {

@@ -22,7 +22,6 @@ Abstract:
 #include "pal/dbgmsg.h"
 SET_DEFAULT_DEBUG_CHANNEL(THREAD); // some headers have code with asserts, so do this first
 
-#include "pal/palinternal.h"
 #include "pal/context.h"
 #include "pal/debug.h"
 #include "pal/thread.hpp"
@@ -945,8 +944,7 @@ Function:
 
 See MSDN doc.
 --*/
-BOOL
-DBG_FlushInstructionCache(
+bool DBG_FlushInstructionCache(
                            const void * lpBaseAddress,
                            size_t dwSize)
 {
