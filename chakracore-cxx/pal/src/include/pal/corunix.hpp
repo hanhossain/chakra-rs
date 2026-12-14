@@ -119,6 +119,7 @@ namespace CorUnix
         otiFile,
         otiFileMapping,
         otiSocket,
+        // TODO (hanhossain): remove otiProcess since we don't support out of process handles
         otiProcess,
         otiThread,
         otiIOCompletionPort,

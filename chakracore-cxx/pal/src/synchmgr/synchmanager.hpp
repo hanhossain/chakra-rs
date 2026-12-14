@@ -832,23 +832,12 @@ namespace CorUnix
     private:
         void DiscardMonitoredProcesses(CPalThread * pthrCurrent);
 
-        PAL_ERROR ReadCmdFromProcessPipe(
-            int iPollTimeout,
-            SynchWorkerCmd * pswcWorkerCmd,            
-            SharedID * pshridMarshaledData,
-            uint32_t * pdwData);
-
         PAL_ERROR WakeUpLocalWorkerThread(
             SynchWorkerCmd swcWorkerCmd);
 
         void DiscardAllPendingAPCs(
             CPalThread * pthrCurrent,
             CPalThread * pthrTarget);
-
-        int ReadBytesFromProcessPipe(
-            int iTimeout,
-            uint8_t * pRecvBuf,
-            int32_t lBytes);
 
         bool CreateProcessPipe();
 
