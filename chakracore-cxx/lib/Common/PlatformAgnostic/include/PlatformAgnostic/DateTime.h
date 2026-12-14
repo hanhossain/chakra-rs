@@ -45,21 +45,6 @@ namespace DateTime
         int                 yday; // day in year (0 to 365)
         int                 wday; // week day (0 to 6)
         int                 time; // time of day (in milliseconds: 0 to 86399999)
-
-        void ToSystemTime(SYSTEMTIME *sys)
-        {
-            sys->wYear = static_cast<uint16_t>(year);
-            sys->wMonth = static_cast<uint16_t>(mon + 1);
-            sys->wDay =static_cast<uint16_t>(mday + 1);
-            int t = time;
-            sys->wMilliseconds = static_cast<uint16_t>(t % 1000);
-            t /= 1000;
-            sys->wSecond = static_cast<uint16_t>(t % 60);
-            t /= 60;
-            sys->wMinute = static_cast<uint16_t>(t % 60);
-            t /= 60;
-            sys->wHour = static_cast<uint16_t>(t);
-        }
     };
 
     class DaylightTimeHelper

@@ -5623,13 +5623,6 @@ namespace Js
         return RecyclerNew(this->GetRecycler(), JavascriptDate, value, dateType);
     }
 
-    JavascriptDate* JavascriptLibrary::CreateDate(SYSTEMTIME* pst)
-    {
-        AssertMsg(dateType, "Where's dateType?");
-        double value = DateImplementation::TimeFromSt(pst);
-        return CreateDate(value);
-    }
-
     JavascriptMap* JavascriptLibrary::CreateMap()
     {
         AssertMsg(mapType, "Where's mapType?");

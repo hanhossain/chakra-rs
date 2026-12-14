@@ -69,28 +69,6 @@ namespace Js
     };
 
     ///------------------------------------------------------------------------------
-    /// Get a time value from SYSTEMTIME structure.
-    ///
-    /// Returns number of milliseconds since Jan 1, 1970
-    ///------------------------------------------------------------------------------
-    double
-    DateUtilities::TimeFromSt(SYSTEMTIME *pst)
-    {
-        return TvFromDate(pst->wYear,pst->wMonth-1,pst->wDay-1, DayTimeFromSt(pst));
-    }
-
-    ///------------------------------------------------------------------------------
-    /// Get a time value from SYSTEMTIME structure within a day
-    ///
-    /// Returns number of milliseconds since 12:00 AM
-    ///------------------------------------------------------------------------------
-    double
-    DateUtilities::DayTimeFromSt(SYSTEMTIME *pst)
-    {
-        return (pst->wHour * 3600000.0) + (pst->wMinute * 60000.0) + (pst->wSecond * 1000.0) + pst->wMilliseconds;
-    }
-
-    ///------------------------------------------------------------------------------
     /// Get a time value from (year, mon, day, time) values.
     ///------------------------------------------------------------------------------
     double

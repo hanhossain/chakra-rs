@@ -830,7 +830,6 @@ namespace Js
         JavascriptBoolean* CreateBoolean(BOOL value);
         JavascriptDate* CreateDate();
         JavascriptDate* CreateDate(double value);
-        JavascriptDate* CreateDate(SYSTEMTIME* pst);
         JavascriptMap* CreateMap();
         JavascriptSet* CreateSet();
         JavascriptWeakMap* CreateWeakMap();

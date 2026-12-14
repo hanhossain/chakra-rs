@@ -5,8 +5,6 @@
 #pragma once
 #include "Common/DateUtilities.h"
 
-struct _SYSTEMTIME;
-
 using namespace PlatformAgnostic;
 
 namespace Js {

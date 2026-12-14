@@ -234,17 +234,6 @@ typedef struct _WIN32_FILE_ATTRIBUTE_DATA {
 
 typedef void * LPOVERLAPPED;  // diff from winbase.h
 
-typedef struct _SYSTEMTIME {
-    uint16_t wYear;
-    uint16_t wMonth;
-    uint16_t wDayOfWeek;
-    uint16_t wDay;
-    uint16_t wHour;
-    uint16_t wMinute;
-    uint16_t wSecond;
-    uint16_t wMilliseconds;
-} SYSTEMTIME, *LPSYSTEMTIME;
-
 #define FILE_TYPE_UNKNOWN         0x0000
 #define FILE_TYPE_DISK            0x0001
 #define FILE_TYPE_CHAR            0x0002
