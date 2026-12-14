@@ -219,6 +219,4 @@ typedef enum _TimeConversionConstants
 }
 
 #endif // __cplusplus
-
-#define StackOverflowMessage "Process is terminated due to StackOverflowException.\n"
 #endif /* _PAL_INTERNAL_H_ */
