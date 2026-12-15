@@ -13,7 +13,6 @@ HeapBucket::HeapBucket() :
 {
 #if defined(RECYCLER_SLOW_CHECK_ENABLED)
     heapBlockCount = 0;
-    newHeapBlockCount = 0;
 #endif
 
 #if defined(RECYCLER_SLOW_CHECK_ENABLED)
@@ -72,12 +71,12 @@ HeapBucketT<TBlockType>::~HeapBucketT()
     DeleteHeapBlockList(this->fullBlockList);
 
 #if defined(RECYCLER_SLOW_CHECK_ENABLED)
-    Assert(this->heapBlockCount + this->newHeapBlockCount == 0);
+    Assert(this->heapBlockCount + new_heap_block_count_.load() == 0);
 #endif
     RECYCLER_SLOW_CHECK(Assert(this->emptyHeapBlockCount == HeapBlockList::Count(this->emptyBlockList)));
     DeleteEmptyHeapBlockList(this->emptyBlockList);
 #if defined(RECYCLER_SLOW_CHECK_ENABLED)
-    Assert(this->heapBlockCount + this->newHeapBlockCount + this->emptyHeapBlockCount == 0);
+    Assert(this->heapBlockCount + new_heap_block_count_.load() + this->emptyHeapBlockCount == 0);
 #endif
 }
 };
@@ -559,7 +558,7 @@ HeapBucketT<TBlockType>::CreateHeapBlock(Recycler * recycler)
     // Add it to head of heap block list so we will keep track of the block
     this->heapInfo->AppendNewHeapBlock(heapBlock, this);
 #if defined(RECYCLER_SLOW_CHECK_ENABLED)
-    ::InterlockedIncrement(&this->newHeapBlockCount);
+    new_heap_block_count_.fetch_add(1);
 #endif
     return heapBlock;
 }
@@ -1029,7 +1028,7 @@ HeapBucketT<TBlockType>::MergeNewHeapBlock(TBlockType * heapBlock)
     heapBlock->SetNextBlock(this->heapBlockList);
     this->heapBlockList = heapBlock;
 #if defined(RECYCLER_SLOW_CHECK_ENABLED)
-    ::InterlockedDecrement(&this->newHeapBlockCount);
+    new_heap_block_count_.fetch_sub(1);
     this->heapBlockCount++;
 #endif
 }

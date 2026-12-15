@@ -34,7 +34,6 @@ constexpr unsigned int HybridFgJitBgQueueLengthThreshold = 32;
 NativeCodeGenerator::NativeCodeGenerator(Js::ScriptContext * scriptContext)
 :   JsUtil::WaitableJobManager(scriptContext->GetThreadContext()->GetJobProcessor()),
     scriptContext(scriptContext),
-    pendingCodeGenWorkItems(0),
     queuedFullJitWorkItemCount(0),
     foregroundAllocators(nullptr),
     backgroundAllocators(nullptr),
@@ -404,7 +403,7 @@ NativeCodeGenerator::GenerateFunction(Js::FunctionBody *fn, Js::ScriptFunction *
     workitem->SetEntryPointInfo(entryPointInfo);
 
     entryPointInfo->SetCodeGenPending(workitem);
-    InterlockedIncrement(&pendingCodeGenWorkItems);
+    pending_codegen_work_items_.fetch_add(1);
 
     if(!doPreJit)
     {
@@ -832,11 +831,6 @@ NativeCodeGenerator::CodeGen(PageAllocator * pageAllocator, CodeGenWorkItem* wor
     if (workItem->Type() == JsFunctionType)
     {
         InterlockedExchangeAdd(&scriptContext->bytecodeJITCount, workItem->GetByteCodeCount());
-        InterlockedIncrement(&scriptContext->funcJITCount);
-    }
-    else if(workItem->Type() == JsLoopBodyWorkItemType)
-    {
-        InterlockedIncrement(&scriptContext->loopJITCount);
     }
 #endif
 }
@@ -1552,7 +1546,7 @@ NativeCodeGenerator::JobProcessed(JsUtil::Job *const job, const bool succeeded)
             functionCodeGen->OnWorkItemProcessFail(this);
         }
 
-        InterlockedDecrement(&pendingCodeGenWorkItems);
+        pending_codegen_work_items_.fetch_sub(1);
         HeapDelete(functionCodeGen);
     }
     else if (workitemType == JsLoopBodyWorkItemType)
@@ -2544,6 +2538,7 @@ NativeCodeGenerator::EnterScriptStart()
         return;
     }
 
+    unsigned int pendingCodeGenWorkItems = pending_codegen_work_items_.load();
     if (pendingCodeGenWorkItems == 0 || pendingCodeGenWorkItems > BgJitPendingFuncCap)
     {
         // We have already finish code gen for this script context

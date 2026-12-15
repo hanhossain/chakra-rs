@@ -4,6 +4,8 @@
 //-------------------------------------------------------------------------------------------------------
 #pragma once
 
+#include <atomic>
+
 struct CodeGenWorkItem;
 struct JsFunctionCodeGen;
 struct JsLoopBodyCodeGen;
@@ -171,7 +173,7 @@ private:
 private:
     Js::ScriptContext * scriptContext;
     Js::FunctionBody::SetNativeEntryPointFuncType SetNativeEntryPoint;
-    uint pendingCodeGenWorkItems;
+    std::atomic<unsigned int> pending_codegen_work_items_{0};
     JsUtil::DoublyLinkedList<CodeGenWorkItem> workItems;
     JsUtil::DoublyLinkedList<QueuedFullJitWorkItem> queuedFullJitWorkItems;
     uint queuedFullJitWorkItemCount;

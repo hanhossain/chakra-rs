@@ -488,7 +488,6 @@ namespace Js
         m_isFuncRegistered(false),
         m_isFuncRegisteredToDiag(false),
         m_hasBailoutInstrInJittedCode(false),
-        m_depth(0),
         inlineDepth(0),
         m_pendingLoopHeaderRelease(false),
         hasCachedScopePropIds(false),
@@ -603,7 +602,6 @@ namespace Js
         m_isFuncRegistered(false),
         m_isFuncRegisteredToDiag(false),
         m_hasBailoutInstrInJittedCode(false),
-        m_depth(0),
         inlineDepth(0),
         m_pendingLoopHeaderRelease(false),
         hasCachedScopePropIds(false),
@@ -1170,7 +1168,7 @@ namespace Js
         this->LockDownCounters();
 #endif
         // Don't allow loop headers to be released while the function is executing
-        ::InterlockedIncrement(&this->m_depth);
+        depth_.fetch_add(1);
     }
 
 
@@ -1222,7 +1220,7 @@ namespace Js
 
         m_DEBUG_executionCount--;
 #endif
-        uint depth = ::InterlockedDecrement(&this->m_depth);
+        uint depth = depth_.fetch_sub(1) - 1;
 
         // If loop headers were determined to be no longer needed
         // during the execution of the function, we release them now

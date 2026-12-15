@@ -509,8 +509,6 @@ public:
 #endif
 #ifdef BGJIT_STATS
         uint interpretedCount;
-        uint funcJITCount;
-        uint loopJITCount;
         uint bytecodeJITCount;
         uint interpretedCallsHighPri;
         uint maxFuncInterpret;

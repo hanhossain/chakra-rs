@@ -26,18 +26,18 @@ namespace Js
 
     long SharedContents::AddRef()
     {
-        return InterlockedIncrement(&refCount);
+        return ref_count_.fetch_add(1) + 1;
     }
     long SharedContents::Release()
     {
-        long ret = InterlockedDecrement(&refCount);
+        long ret = ref_count_.fetch_sub(1) - 1;
         AssertOrFailFastMsg(ret >= 0, "Buffer already freed");
         return ret;
     }
 
     void SharedContents::Cleanup()
     {
-        Assert(refCount == 0);
+        Assert(ref_count_ == 0);
         buffer = nullptr;
         bufferLength = 0;
 #if DBG

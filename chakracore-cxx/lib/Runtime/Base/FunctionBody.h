@@ -14,6 +14,8 @@
 // Where should I include this file?
 #include "FunctionExecutionStateMachine.h"
 
+#include <atomic>
+
 struct CodeGenWorkItem;
 class SourceContextInfo;
 struct DeferredFunctionStub;
@@ -2175,7 +2177,7 @@ namespace Js
         WriteBarrierFieldTypeTraits<FunctionExecutionStateMachine>::Type executionState;
 
         // Indicates how many times the function has been entered (so increases by one on each recursive call, decreases by one when we're done)
-        WriteBarrierFieldTypeTraits<uint>::Type m_depth;
+        std::atomic<unsigned int> depth_{0};
 
         WriteBarrierFieldTypeTraits<uint32_t>::Type loopInterpreterLimit;
         WriteBarrierFieldTypeTraits<uint32_t>::Type debuggerScopeIndex;
@@ -2613,8 +2615,8 @@ namespace Js
         // Field accessors
         bool GetHasBailoutInstrInJittedCode() const { return this->m_hasBailoutInstrInJittedCode; }
         void SetHasBailoutInstrInJittedCode(bool hasBailout) { this->m_hasBailoutInstrInJittedCode = hasBailout; }
-        bool GetCanDefer() const { return this->functionInfo->CanBeDeferred() && this->m_depth == 0 && !this->m_hasActiveReference; }
-        bool GetCanReleaseLoopHeaders() const { return (this->m_depth == 0); }
+        bool GetCanDefer() const { return this->functionInfo->CanBeDeferred() && depth_.load() == 0 && !this->m_hasActiveReference; }
+        bool GetCanReleaseLoopHeaders() const { return (depth_.load() == 0); }
         void SetPendingLoopHeaderRelease(bool pendingLoopHeaderRelease) { this->m_pendingLoopHeaderRelease = pendingLoopHeaderRelease; }
 
         bool GetIsFromNativeCodeModule() const { return m_isFromNativeCodeModule; }

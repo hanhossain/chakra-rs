@@ -158,7 +158,7 @@ namespace Js
         createTime = time(nullptr);
 
 #ifdef BGJIT_STATS
-        interpretedCount = maxFuncInterpret = funcJITCount = bytecodeJITCount = interpretedCallsHighPri = jitCodeUsed = funcJitCodeUsed = loopJITCount = speculativeJitCount = 0;
+        interpretedCount = maxFuncInterpret = bytecodeJITCount = interpretedCallsHighPri = jitCodeUsed = funcJitCodeUsed = speculativeJitCount = 0;
 #endif
 
 #if DBG_DUMP

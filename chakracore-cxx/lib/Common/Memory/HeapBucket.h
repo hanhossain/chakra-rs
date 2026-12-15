@@ -6,6 +6,8 @@
 #pragma once
 #include "Memory/LargeHeapBlock.h"
 
+#include <atomic>
+
 namespace Memory
 {
 // a size bucket in the heap for small object
@@ -79,7 +81,7 @@ protected:
     uint sizeCat;
 #if defined(RECYCLER_SLOW_CHECK_ENABLED)
     uint32_t heapBlockCount;
-    uint32_t newHeapBlockCount;       // count of heap bock that is in the heap info and not in the heap bucket yet
+    std::atomic<uint32_t> new_heap_block_count_{0}; // count of heap bock that is in the heap info and not in the heap bucket yet
 #endif
 
 #if defined(RECYCLER_SLOW_CHECK_ENABLED)
