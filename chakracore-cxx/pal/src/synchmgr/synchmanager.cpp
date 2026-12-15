@@ -395,7 +395,7 @@ namespace CorUnix
         // Lock the mutex
         lock = std::unique_lock{ptnwdNativeWaitData->mutex};
 
-        while (FALSE == ptnwdNativeWaitData->iPred)
+        while (false == ptnwdNativeWaitData->iPred)
         {
             if (INFINITE == dwTimeout)
             {
@@ -442,7 +442,7 @@ namespace CorUnix
             // will be picked up by the 'second native wait' (see comments in
             // BlockThread).
 
-            ptnwdNativeWaitData->iPred = FALSE;
+            ptnwdNativeWaitData->iPred = false;
         }
 
         // Unlock the mutex
@@ -1337,7 +1337,7 @@ namespace CorUnix
         // to wait for worker thread to be done
         lock = std::unique_lock{ptnwdWorkerThreadNativeData->mutex};
 
-        while (FALSE == ptnwdWorkerThreadNativeData->iPred)
+        while (false == ptnwdWorkerThreadNativeData->iPred)
         {
             iRet = pthread_cond_timedwait(&ptnwdWorkerThreadNativeData->cond,
                                           ptnwdWorkerThreadNativeData->mutex.native_handle(),
@@ -1359,7 +1359,7 @@ namespace CorUnix
         }
         if (0 == iRet)
         {
-            ptnwdWorkerThreadNativeData->iPred = FALSE;
+            ptnwdWorkerThreadNativeData->iPred = false;
         }
         lock.unlock();
 
@@ -1502,7 +1502,7 @@ namespace CorUnix
         std::unique_lock lock{ptnwdNativeWaitData->mutex};
 
         // Set the predicate
-        ptnwdNativeWaitData->iPred = TRUE;
+        ptnwdNativeWaitData->iPred = true;
 
         // Signal the condition
         int iRet = pthread_cond_signal(&ptnwdNativeWaitData->cond);

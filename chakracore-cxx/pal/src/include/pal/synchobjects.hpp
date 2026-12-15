@@ -90,14 +90,14 @@ namespace CorUnix
     {
         std::mutex     mutex;
         pthread_cond_t      cond;  
-        int                 iPred;
+        bool                 iPred;
 
         uint32_t               dwObjectIndex;
         ThreadWakeupReason  twrWakeupReason;
         bool                fInitialized;
 
         _ThreadNativeWaitData() : 
-            iPred(0),
+            iPred(false),
             dwObjectIndex(0),
             twrWakeupReason(WaitSucceeded), 
             fInitialized(false)
