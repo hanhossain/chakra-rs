@@ -1013,34 +1013,6 @@ BitScanReverse64(
 
 /*++
 Function:
-InterlockedIncrement
-
-The InterlockedIncrement function increments (increases by one) the
-value of the specified variable and checks the resulting value. The
-function prevents more than one thread from using the same variable
-simultaneously.
-
-Parameters
-
-lpAddend
-[in/out] Pointer to the variable to increment.
-
-Return Values
-
-The return value is the resulting incremented value.
-
---*/
-EXTERN_C
-inline
-int32_t
-InterlockedIncrement(
-      int32_t volatile *lpAddend)
-{
-    return __sync_add_and_fetch(lpAddend, 1);
-}
-
-/*++
-Function:
 InterlockedDecrement
 
 The InterlockedDecrement function decrements (decreases by one) the

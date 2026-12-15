@@ -193,13 +193,6 @@ inline T InterlockedExchangeSubtract(
 }
 
 template <class T>
-inline T InterlockedIncrement(
-      T volatile *Addend)
-{
-    return __sync_add_and_fetch(Addend, T(1));
-}
-
-template <class T>
 inline T InterlockedDecrement(
       T volatile *Addend)
 {

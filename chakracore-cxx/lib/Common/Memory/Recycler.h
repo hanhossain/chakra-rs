@@ -495,16 +495,10 @@ struct RecyclerCollectionStats {
         RECYCLER_STATS_INC(r, f);                                                                                      \
     }
 #define RECYCLER_STATS_INC(r, f) ++r->collectionStats.f
-#define RECYCLER_STATS_INTERLOCKED_INC(r, f)                                                                           \
-    {                                                                                                                  \
-        InterlockedIncrement((int32_t *)&r->collectionStats.f);                                                        \
-    }
+#define RECYCLER_STATS_INTERLOCKED_INC(r, f) std::atomic_ref(r->collectionStats.f).fetch_add(1);
 #define RECYCLER_STATS_DEC(r, f) --r->collectionStats.f
 #define RECYCLER_STATS_ADD(r, f, v) r->collectionStats.f += (v)
-#define RECYCLER_STATS_INTERLOCKED_ADD(r, f, v)                                                                        \
-    {                                                                                                                  \
-        InterlockedAdd((int32_t *)&r->collectionStats.f, (int32_t)(v));                                                \
-    }
+#define RECYCLER_STATS_INTERLOCKED_ADD(r, f, v) std::atomic_ref(r->collectionStats.f).fetch_add(v);
 #define RECYCLER_STATS_SUB(r, f, v) r->collectionStats.f -= (v)
 #define RECYCLER_STATS_SET(r, f, v) r->collectionStats.f = v
 #else
