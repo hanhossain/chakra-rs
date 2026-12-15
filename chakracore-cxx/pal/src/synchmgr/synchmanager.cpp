@@ -366,104 +366,58 @@ namespace CorUnix
         return palErr;
     }
 
-    PAL_ERROR CPalSynchronizationManager::ThreadNativeWait(
-        ThreadNativeWaitData * ptnwdNativeWaitData,
-        uint32_t dwTimeout,
-        ThreadWakeupReason * ptwrWakeupReason,
-        uint32_t * pdwSignaledObject)
-    {
-        PAL_ERROR palErr = NO_ERROR;
-        int iWaitRet = 0;
-        struct timespec tsAbsTmo;
+    PAL_ERROR CPalSynchronizationManager::ThreadNativeWait(ThreadNativeWaitData *ptnwdNativeWaitData,
+                                                           uint32_t dwTimeout, ThreadWakeupReason *ptwrWakeupReason,
+                                                           uint32_t *pdwSignaledObject) {
+        std::optional<std::chrono::system_clock::time_point> timeout;
 
-        TRACE("ThreadNativeWait(ptnwdNativeWaitData=%p, dwTimeout=%u, ...)\n",
-              ptnwdNativeWaitData, dwTimeout);
-
-        std::unique_lock<std::mutex> lock;
-
-        if (dwTimeout != INFINITE)
-        {
+        if (dwTimeout != INFINITE) {
             // Calculate absolute timeout
-            palErr = GetAbsoluteTimeout(dwTimeout, &tsAbsTmo);
-            if (NO_ERROR != palErr)
-            {
-                ERROR("Failed to convert timeout to absolute timeout\n");
-                goto TNW_exit;
+            timeout = std::chrono::system_clock::now() + std::chrono::milliseconds(dwTimeout);
+        }
+
+        bool is_ready;
+
+        {
+            // Lock the mutex
+            std::unique_lock lock{ptnwdNativeWaitData->mutex};
+
+            if (!timeout) {
+                ptnwdNativeWaitData->cond.wait(lock, [&ptnwdNativeWaitData] { return ptnwdNativeWaitData->iPred; });
+                is_ready = true;
+            } else {
+                is_ready = ptnwdNativeWaitData->cond.wait_until(
+                    lock, *timeout, [&ptnwdNativeWaitData] { return ptnwdNativeWaitData->iPred; });
+            }
+
+            // Reset the predicate
+            if (is_ready) {
+                // We don't want to reset the predicate if pthread_cond_timedwait
+                // timed out racing with a pthread_cond_signal. When
+                // pthread_cond_timedwait times out, it needs to grab the mutex
+                // before returning. At timeout time, it may happen that the
+                // signaling thread just grabbed the mutex, but it hasn't called
+                // pthread_cond_signal yet. In this scenario pthread_cond_timedwait
+                // will have to wait for the signaling side to release the mutex.
+                // As result it will return with error timeout, but the predicate
+                // will be set. Since pthread_cond_timedwait timed out, the
+                // predicate value is intended for the next signal. In case of a
+                // object signaling racing with a wait timeout this predicate value
+                // will be picked up by the 'second native wait' (see comments in
+                // BlockThread).
+
+                ptnwdNativeWaitData->iPred = false;
             }
         }
 
-        // Lock the mutex
-        lock = std::unique_lock{ptnwdNativeWaitData->mutex};
-
-        while (false == ptnwdNativeWaitData->iPred)
-        {
-            if (INFINITE == dwTimeout)
-            {
-                iWaitRet = pthread_cond_wait(ptnwdNativeWaitData->cond.native_handle(),
-                                             ptnwdNativeWaitData->mutex.native_handle());
-            }
-            else
-            {
-                iWaitRet = pthread_cond_timedwait(ptnwdNativeWaitData->cond.native_handle(),
-                                                  ptnwdNativeWaitData->mutex.native_handle(),
-                                                  &tsAbsTmo);
-            }
-
-            if (ETIMEDOUT == iWaitRet)
-            {
-                _ASSERT_MSG(INFINITE != dwTimeout,
-                            "Got a ETIMEDOUT despite timeout was INFINITE\n");
-                break;
-            }
-            else if (0 != iWaitRet)
-            {
-                ERROR("pthread_cond_%swait returned %d [errno=%d (%s)]\n",
-                       (INFINITE == dwTimeout) ? "" : "timed",
-                       iWaitRet, errno, strerror(errno));
-                palErr = ERROR_INTERNAL_ERROR;
-                break;
-            }
-        }
-
-        // Reset the predicate
-        if (0 == iWaitRet)
-        {
-            // We don't want to reset the predicate if pthread_cond_timedwait
-            // timed out racing with a pthread_cond_signal. When
-            // pthread_cond_timedwait times out, it needs to grab the mutex
-            // before returning. At timeout time, it may happen that the
-            // signaling thread just grabbed the mutex, but it hasn't called
-            // pthread_cond_signal yet. In this scenario pthread_cond_timedwait
-            // will have to wait for the signaling side to release the mutex.
-            // As result it will return with error timeout, but the predicate
-            // will be set. Since pthread_cond_timedwait timed out, the
-            // predicate value is intended for the next signal. In case of a
-            // object signaling racing with a wait timeout this predicate value
-            // will be picked up by the 'second native wait' (see comments in
-            // BlockThread).
-
-            ptnwdNativeWaitData->iPred = false;
-        }
-
-        // Unlock the mutex
-        lock.unlock();
-
-        if (0 == iWaitRet)
-        {
-            *ptwrWakeupReason  = ptnwdNativeWaitData->twrWakeupReason;
+        if (is_ready) {
+            *ptwrWakeupReason = ptnwdNativeWaitData->twrWakeupReason;
             *pdwSignaledObject = ptnwdNativeWaitData->dwObjectIndex;
-        }
-        else if (ETIMEDOUT == iWaitRet)
-        {
+        } else {
             *ptwrWakeupReason = WaitTimeout;
         }
 
-    TNW_exit:
-
-        TRACE("ThreadNativeWait: returning %u [WakeupReason=%u]\n",
-              palErr, *ptwrWakeupReason);
-
-        return palErr;
+        return NO_ERROR;
     }
 
 
