@@ -28,6 +28,7 @@ Abstract:
 #include "volatile.h"
 
 #include <pthread.h>
+#include <mutex>
 
 #define SharedID SHMPTR
 #define SharedPoolId size_t
@@ -87,7 +88,7 @@ namespace CorUnix
 
     typedef struct _ThreadNativeWaitData 
     {
-        pthread_mutex_t     mutex;
+        std::mutex     mutex;
         pthread_cond_t      cond;  
         int                 iPred;
 

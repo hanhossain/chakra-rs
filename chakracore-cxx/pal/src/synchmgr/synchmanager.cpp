@@ -373,11 +373,13 @@ namespace CorUnix
         uint32_t * pdwSignaledObject)
     {
         PAL_ERROR palErr = NO_ERROR;
-        int iRet, iWaitRet = 0;
+        int iWaitRet = 0;
         struct timespec tsAbsTmo;
 
         TRACE("ThreadNativeWait(ptnwdNativeWaitData=%p, dwTimeout=%u, ...)\n",
               ptnwdNativeWaitData, dwTimeout);
+
+        std::unique_lock<std::mutex> lock;
 
         if (dwTimeout != INFINITE)
         {
@@ -391,26 +393,19 @@ namespace CorUnix
         }
 
         // Lock the mutex
-        iRet = pthread_mutex_lock(&ptnwdNativeWaitData->mutex);
-        if (0 != iRet)
-        {
-            ERROR("Internal Error: cannot lock mutex\n");
-            palErr = ERROR_INTERNAL_ERROR;
-            *ptwrWakeupReason = WaitFailed;
-            goto TNW_exit;
-        }
+        lock = std::unique_lock{ptnwdNativeWaitData->mutex};
 
         while (FALSE == ptnwdNativeWaitData->iPred)
         {
             if (INFINITE == dwTimeout)
             {
                 iWaitRet = pthread_cond_wait(&ptnwdNativeWaitData->cond,
-                                             &ptnwdNativeWaitData->mutex);
+                                             ptnwdNativeWaitData->mutex.native_handle());
             }
             else
             {
                 iWaitRet = pthread_cond_timedwait(&ptnwdNativeWaitData->cond,
-                                                  &ptnwdNativeWaitData->mutex,
+                                                  ptnwdNativeWaitData->mutex.native_handle(),
                                                   &tsAbsTmo);
             }
 
@@ -451,16 +446,7 @@ namespace CorUnix
         }
 
         // Unlock the mutex
-        iRet = pthread_mutex_unlock(&ptnwdNativeWaitData->mutex);
-        if (0 != iRet)
-        {
-            ERROR("Cannot unlock mutex [err=%d]\n", iRet);
-            palErr = ERROR_INTERNAL_ERROR;
-            goto TNW_exit;
-        }
-
-        _ASSERT_MSG(ETIMEDOUT != iRet || INFINITE != dwTimeout,
-                    "Got time out return code with INFINITE timeout\n");
+        lock.unlock();
 
         if (0 == iWaitRet)
         {
@@ -1302,6 +1288,8 @@ namespace CorUnix
         lInit = InterlockedCompareExchange(&s_lInitStatus,
             SynchMgrStatusShuttingDown, SynchMgrStatusRunning);
 
+        std::unique_lock<std::mutex> lock;
+
         if (static_cast<int32_t>(SynchMgrStatusRunning) != lInit)
         {
             chakra::Logger::error(std::format("Unexpected initialization status found "
@@ -1347,22 +1335,12 @@ namespace CorUnix
 
         // Using the worker thread's predicate/condition/mutex
         // to wait for worker thread to be done
-        iRet = pthread_mutex_lock(&ptnwdWorkerThreadNativeData->mutex);
-        if (0 != iRet)
-        {
-            // pthread calls might fail if the shutdown is called
-            // from a signal handler. In this case just don't wait
-            // for the worker thread
-            ERROR("Cannot lock mutex [err=%d]\n", iRet);
-            palErr = ERROR_INTERNAL_ERROR;
-            s_lInitStatus = SynchMgrStatusError;
-            goto PFS_exit;
-        }
+        lock = std::unique_lock{ptnwdWorkerThreadNativeData->mutex};
 
         while (FALSE == ptnwdWorkerThreadNativeData->iPred)
         {
             iRet = pthread_cond_timedwait(&ptnwdWorkerThreadNativeData->cond,
-                                          &ptnwdWorkerThreadNativeData->mutex,
+                                          ptnwdWorkerThreadNativeData->mutex.native_handle(),
                                           &tsAbsTmo);
             if (0 != iRet)
             {
@@ -1383,14 +1361,7 @@ namespace CorUnix
         {
             ptnwdWorkerThreadNativeData->iPred = FALSE;
         }
-        iRet = pthread_mutex_unlock(&ptnwdWorkerThreadNativeData->mutex);
-        if (0 != iRet)
-        {
-            ERROR("Cannot unlock mutex [err=%d]\n", iRet);
-            palErr = ERROR_INTERNAL_ERROR;
-            s_lInitStatus = SynchMgrStatusError;
-            goto PFS_exit;
-        }
+        lock.unlock();
 
     PFS_exit:
         if (NO_ERROR == palErr)
@@ -1526,41 +1497,24 @@ namespace CorUnix
         ThreadNativeWaitData * ptnwdNativeWaitData)
     {
         PAL_ERROR palErr = NO_ERROR;
-        int iRet;
 
         // Lock the mutex
-        iRet = pthread_mutex_lock(&ptnwdNativeWaitData->mutex);
-        if (0 != iRet)
-        {
-            ERROR("Cannot lock mutex [err=%d]\n", iRet);
-            palErr = ERROR_INTERNAL_ERROR;
-            goto WUT_exit;
-        }
+        std::unique_lock lock{ptnwdNativeWaitData->mutex};
 
         // Set the predicate
         ptnwdNativeWaitData->iPred = TRUE;
 
         // Signal the condition
-        iRet = pthread_cond_signal(&ptnwdNativeWaitData->cond);
+        int iRet = pthread_cond_signal(&ptnwdNativeWaitData->cond);
         if (0 != iRet)
         {
             ERROR("Failed to signal condition: pthread_cond_signal "
                   "returned %d [errno=%d (%s)]\n", iRet, errno,
                   strerror(errno));
             palErr = ERROR_INTERNAL_ERROR;
-            // Continue in order to unlock the mutex anyway
         }
 
-        // Unlock the mutex
-        iRet = pthread_mutex_unlock(&ptnwdNativeWaitData->mutex);
-        if (0 != iRet)
-        {
-            ERROR("Cannot unlock mutex [err=%d]\n", iRet);
-            palErr = ERROR_INTERNAL_ERROR;
-            goto WUT_exit;
-        }
-
-    WUT_exit:
+        // Unlock the mutex automatically
         return palErr;
     }
 
@@ -2436,7 +2390,6 @@ namespace CorUnix
         {
             fInitialized = false;
             pthread_cond_destroy(&cond);
-            pthread_mutex_destroy(&mutex);
         }
     }
 
@@ -2517,29 +2470,6 @@ namespace CorUnix
         m_tsThreadState = TS_STARTING;
 
         iEagains = 0;
-    Mutex_retry:
-        iRet = pthread_mutex_init(&m_tnwdNativeData.mutex, NULL);
-        if (0 != iRet)
-        {
-            ERROR("Failed creating thread synchronization mutex "
-                  "[error=%d (%s)]\n", iRet, strerror(iRet));
-            if (EAGAIN == iRet && MaxUnavailableResourceRetries >= ++iEagains)
-            {
-                poll(NULL, 0, std::min(100,10*iEagains));
-                goto Mutex_retry;
-            }
-            else if (ENOMEM == iRet)
-            {
-                palErr = ERROR_NOT_ENOUGH_MEMORY;
-            }
-            else
-            {
-                palErr = ERROR_INTERNAL_ERROR;
-            }
-            goto IPrC_exit;
-        }
-
-        iEagains = 0;
     Cond_retry:
         iRet = pthread_cond_init(&m_tnwdNativeData.cond, NULL);
         if (0 != iRet)
@@ -2559,7 +2489,6 @@ namespace CorUnix
             {
                 palErr = ERROR_INTERNAL_ERROR;
             }
-            pthread_mutex_destroy(&m_tnwdNativeData.mutex);
             goto IPrC_exit;
         }
 
