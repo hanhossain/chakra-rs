@@ -6,6 +6,8 @@
 #include "Interface/CommonDefines.h"
 #include "Memory/HeapInfoManager.h"
 
+#include <atomic>
+
 namespace Memory
 {
 class HeapBlockMap32
@@ -159,7 +161,7 @@ private:
 #endif
 
 #if DBG
-        ushort pageMarkCount[L2Count];
+        std::atomic<unsigned short> page_mark_count_[L2Count];
 #endif
     };
 

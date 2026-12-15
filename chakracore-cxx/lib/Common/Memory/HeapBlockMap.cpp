@@ -281,9 +281,8 @@ HeapBlockMap32::ResetMarks()
 #endif
 
 #if DBG
-        for (uint j = 0; j < L2Count; j++)
-        {
-            chunk->pageMarkCount[j] = 0;
+        for (auto &page_mark : chunk->page_mark_count_) {
+            page_mark.store(0);
         }
 #endif
     }
@@ -299,8 +298,7 @@ HeapBlockMap32::GetPageMarkCount(void * address) const
     Assert(l2map != nullptr);
 
     uint id2 = GetLevel2Id(address);
-
-    return l2map->pageMarkCount[id2];
+    return l2map->page_mark_count_[id2].load();
 }
 
 void
@@ -318,7 +316,7 @@ HeapBlockMap32::SetPageMarkCount(void * address, ushort markCount)
     // Not true right now, will be true...
     Assert(l2map->GetPageMarkBitVector(id2)->Count() == markCount);
 
-    l2map->pageMarkCount[id2] = markCount;
+    l2map->page_mark_count_[id2].store(markCount);
 }
 
 template void HeapBlockMap32::VerifyMarkCountForPages<SmallAllocationBlockAttributes::BitVectorCount>(void* address, uint pageCount);
@@ -339,7 +337,7 @@ HeapBlockMap32::VerifyMarkCountForPages(void * address, uint pageCount)
     for (uint i = id2; i < pageCount + id2; i++)
     {
         uint markCountForPage = l2map->GetPageMarkBitVector(i)->Count();
-        Assert(markCountForPage == l2map->pageMarkCount[i]);
+        Assert(markCountForPage == l2map->page_mark_count_[i].load());
     }
 }
 #endif
@@ -356,9 +354,8 @@ HeapBlockMap32::L2MapChunk::L2MapChunk()
 #endif
 
 #if DBG
-    for (uint i = 0; i < L2Count; i++)
-    {
-        Assert(pageMarkCount[i] == 0);
+    for (const auto &page_mark : page_mark_count_) {
+        Assert(page_mark.load() == 0);
     }
 #endif
 }

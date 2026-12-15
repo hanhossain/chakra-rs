@@ -39,7 +39,7 @@ HeapBlockMap32::MarkInternal(L2MapChunk * chunk, void * candidate)
     }
 
 #if DBG
-    InterlockedIncrement16((short *)&chunk->pageMarkCount[GetLevel2Id(candidate)]);
+    chunk->page_mark_count_[GetLevel2Id(candidate)].fetch_add(1);
 #endif
 
     return false;

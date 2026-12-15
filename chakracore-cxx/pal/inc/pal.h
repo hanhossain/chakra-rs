@@ -1039,15 +1039,6 @@ InterlockedIncrement(
     return __sync_add_and_fetch(lpAddend, 1);
 }
 
-EXTERN_C
-inline
-long
-InterlockedIncrement16(
-      short volatile *lpAddend)
-{
-    return __sync_add_and_fetch(lpAddend, 1);
-}
-
 /*++
 Function:
 InterlockedDecrement
