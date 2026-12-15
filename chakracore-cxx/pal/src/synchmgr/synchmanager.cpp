@@ -21,7 +21,6 @@ Abstract:
 #include <algorithm>
 #include "synchmanager.hpp"
 #include "pal/file.hpp"
-#include "pal/palinternal.h"
 
 #include <sys/types.h>
 #include <sys/time.h>
@@ -34,6 +33,7 @@ Abstract:
 #include <errno.h>
 #include <poll.h>
 #include <format>
+#include <thread>
 #include "chakra/Logger.h"
 
 namespace CorUnix
@@ -2135,11 +2135,8 @@ namespace CorUnix
     {
         TRACE("The Synchronixation Manager hijacked the current thread "
               "for process shutdown or thread termination\n");
-        while (true)
-        {
-            poll(NULL, 0, INFTIM);
-            sched_yield();
-        }
+        auto inf = std::numeric_limits<double>::infinity();
+        std::this_thread::sleep_for(std::chrono::duration<double>(inf));
         chakra::Logger::error("This code should never be executed\n");
     }
 

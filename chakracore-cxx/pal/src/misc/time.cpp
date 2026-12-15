@@ -22,7 +22,6 @@ Abstract:
 
 --*/
 
-#include "pal/palinternal.h"
 #include "pal/dbgmsg.h"
 #include "pal/misc.h"
 #include "chakra/Logger.h"
