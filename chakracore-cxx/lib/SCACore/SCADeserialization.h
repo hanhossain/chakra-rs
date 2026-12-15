@@ -6,8 +6,6 @@
 #pragma once
 namespace Js
 {
-    class SCAPropBag;
-
     //
     // DeserializationCloner helps clone a Var from a stream location.
     //
@@ -97,30 +95,6 @@ namespace Js
                 }
 
                 m_obj->SetProperty(propertyRecord->GetPropertyId(), value, PropertyOperation_None, NULL); //Note: no prototype check
-            }
-        }
-
-        void ReadObjectPropertiesIntoBag(SCAPropBag* m_propbag)
-        {
-            for (;;)
-            {
-                charcount_t len = 0;
-                // NOTE: we will not reuse buffer here since the propbag may retain the string.
-                const char16_t* name = TryReadString(&len, /*reuseBuffer*/ false);
-                if (!name)
-                {
-                    break;
-                }
-
-                Var value;
-                this->GetEngine()->Clone(m_reader->GetPosition(), &value);
-                if (!value)
-                {
-                    this->ThrowSCADataCorrupt();
-                }
-
-                int32_t hr = m_propbag->InternalAddNoCopy(name, len, value);
-                m_propbag->ThrowIfFailed(hr);
             }
         }
 

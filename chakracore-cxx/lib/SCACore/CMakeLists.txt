@@ -2,7 +2,6 @@ add_library (Chakra.SCACore OBJECT
     SCACore.cpp
     SCADeserialization.cpp
     SCAEngine.cpp
-    SCAPropBag.cpp
     SCASerialization.cpp
     StreamHelper.cpp
     StreamReader.cpp
