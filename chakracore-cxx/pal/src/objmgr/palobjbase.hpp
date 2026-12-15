@@ -25,6 +25,8 @@ Abstract:
 #include "pal/cs.hpp"
 #include "pal/thread.hpp"
 
+#include <atomic>
+
 namespace CorUnix
 {   
     class CSimpleDataLock : IDataLock
@@ -87,7 +89,7 @@ namespace CorUnix
     { 
     protected:
 
-        int32_t m_lRefCount;
+        std::atomic_int32_t ref_count_;
 
         void *m_pvImmutableData;
         void *m_pvLocalData;
@@ -123,7 +125,7 @@ namespace CorUnix
             CObjectType *pot
             )
             :
-            m_lRefCount(1),
+            ref_count_(1),
             m_pvImmutableData(NULL),
             m_pvLocalData(NULL),
             m_pot(pot),

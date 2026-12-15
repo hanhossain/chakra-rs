@@ -1218,7 +1218,7 @@ CPalThread::AddThreadReference(
     void
     )
 {
-    InterlockedIncrement(&m_lRefCount);
+    ref_count_.fetch_add(1);
 }
 
 void
@@ -1226,7 +1226,7 @@ CPalThread::ReleaseThreadReference(
     void
     )
 {
-    int32_t lRefCount = InterlockedDecrement(&m_lRefCount);
+    int32_t lRefCount = ref_count_.fetch_sub(1) - 1;
     _ASSERT_MSG(lRefCount >= 0, "Released a thread and ended with a negative refcount (%ld)\n", lRefCount);
     if (0 == lRefCount)
     {

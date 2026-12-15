@@ -84,9 +84,6 @@ namespace CorUnix
             BOOL m_fSelfsusp; // TRUE if thread is self suspending and while thread is self suspended
             BOOL m_fSuspendedForShutdown; // TRUE once the thread is suspended during PAL cleanup
             int m_nBlockingPipe; // blocking pipe used for a process that was created suspended
-#ifdef _DEBUG
-            Volatile<int32_t> m_lNumThreadsSuspendedByThisThread; // number of threads that this thread has suspended; used for suspension diagnostics
-#endif
 #if defined(__APPLE__)
             std::mutex m_nSpinlock; // thread's suspension spinlock, which is used to synchronize suspension and resumption attempts
 #else // defined(__APPLE__)
@@ -120,26 +117,7 @@ namespace CorUnix
             require synchronization.
 
             m_fSelfsusp is set to TRUE only by its own thread but may be later
-            accessed by other threads.
-
-            m_lNumThreadsSuspendedByThisThread is accessed by its owning
-            thread and therefore does not require synchronization. */
-
-#ifdef _DEBUG
-            void
-            IncrNumThreadsSuspendedByThisThread(
-                )
-            {
-                InterlockedIncrement(&m_lNumThreadsSuspendedByThisThread);
-            };
-
-            void
-            DecrNumThreadsSuspendedByThisThread(
-                )
-            {
-                InterlockedDecrement(&m_lNumThreadsSuspendedByThisThread);
-            };
-#endif
+            accessed by other threads.*/
 
             void
             AcquireSuspensionLocks(
@@ -254,9 +232,6 @@ namespace CorUnix
                 , m_fSelfsusp(FALSE)
                 , m_fSuspendedForShutdown(FALSE)
                 , m_nBlockingPipe(-1)
-#ifdef _DEBUG
-                , m_lNumThreadsSuspendedByThisThread(0)
-#endif // _DEBUG
 #if !defined(__APPLE__)
                 , m_fSuspmutexInitialized(FALSE)
 #endif
@@ -268,16 +243,6 @@ namespace CorUnix
             };
 
             virtual ~CThreadSuspensionInfo();
-
-#ifdef _DEBUG
-            int32_t
-            GetNumThreadsSuspendedByThisThread(
-                void
-                )
-            {
-                return m_lNumThreadsSuspendedByThisThread;
-            };
-#endif // _DEBUG
 
             void
             SetSuspendedForShutdown(

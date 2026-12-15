@@ -496,18 +496,22 @@ namespace CorUnix
     //              //
     //////////////////
 
+    int32_t CSynchData::AddRef() {
+        return ref_count_.fetch_add(1) + 1;
+    }
+
     /*++
     Method:
       CSynchData::Release
 
-    Decremnt the reference count of the target synchdata and retrurns 
+    Decremnt the reference count of the target synchdata and retrurns
     it to the appropriate cache if the reference count reaches zero.
     --*/
     int32_t CSynchData::Release(CPalThread * pthrCurrent)
     {
         VALIDATEOBJECT(this);
         
-        int32_t lCount = InterlockedDecrement(&m_lRefCount);
+        int32_t lCount = ref_count_.fetch_sub(1) - 1;
 
         _ASSERT_MSG(0 <= lCount,
                     "CSynchData %p with negative reference count [%d]\n", 
