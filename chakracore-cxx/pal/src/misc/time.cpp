@@ -105,35 +105,10 @@ GetTickCount(
     return retval;
 }
 
-BOOL
-QueryPerformanceCounter(
-     LARGE_INTEGER *lpPerformanceCount
-    )
-{
-    BOOL retval = TRUE;
-
-    do
-#if defined(__linux__)
-    {
-        struct timespec ts;
-        if (clock_gettime(CLOCK_MONOTONIC, &ts) != 0)
-        {
-            chakra::Logger::error(std::format("clock_gettime(CLOCK_MONOTONIC) failed; errno is {} ({})\n", errno, strerror(errno)));
-            retval = FALSE;
-            break;
-        }
-        lpPerformanceCount->QuadPart =
-            ts.tv_sec * static_cast<long>(tccSecondsToNanoSeconds) + ts.tv_nsec;
-    }
-#else
-    {
-        lpPerformanceCount->QuadPart = static_cast<long>(mach_absolute_time());
-    }
-#endif // defined(__linux__)
-    while (false);
-
-    LOGEXIT("QueryPerformanceCounter\n");
-    return retval;
+bool QueryPerformanceCounter(LARGE_INTEGER *lpPerformanceCount) {
+    const auto now = std::chrono::steady_clock::now().time_since_epoch();
+    lpPerformanceCount->QuadPart = std::chrono::duration_cast<std::chrono::nanoseconds>(now).count();
+    return true;
 }
 
 BOOL
