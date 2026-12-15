@@ -903,8 +903,7 @@ GetTickCount64();
 
 bool QueryPerformanceCounter(LARGE_INTEGER *lpPerformanceCount);
 
-BOOL
-QueryPerformanceFrequency(
+bool QueryPerformanceFrequency(
      LARGE_INTEGER *lpFrequency
     );
 

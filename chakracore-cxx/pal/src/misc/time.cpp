@@ -111,17 +111,13 @@ bool QueryPerformanceCounter(LARGE_INTEGER *lpPerformanceCount) {
     return true;
 }
 
-BOOL
-QueryPerformanceFrequency(
+bool QueryPerformanceFrequency(
      LARGE_INTEGER *lpFrequency
     )
 {
-    BOOL retval = TRUE;
-
-    lpFrequency->QuadPart = static_cast<long>(tccSecondsToNanoSeconds);
-
-    LOGEXIT("QueryPerformanceFrequency\n");
-    return retval;
+    constexpr long nanosecondsPerSecond = 1000000000;
+    lpFrequency->QuadPart = nanosecondsPerSecond;
+    return true;
 }
 
 /*++
