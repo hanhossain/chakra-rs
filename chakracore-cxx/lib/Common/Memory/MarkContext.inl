@@ -28,13 +28,6 @@ bool MarkContext::AddMarkedObject(void * objectAddress, size_t objectSize)
     return markStack.Push(markCandidate);
 }
 
-#ifdef RECYCLER_VISITED_HOST
-inline bool MarkContext::AddPreciselyTracedObject(IRecyclerVisitedObject* obj)
-{
-    return preciseStack.Push(obj);
-}
-#endif
-
 inline
 bool MarkContext::AddTrackedObject(FinalizableObject * obj)
 {
@@ -188,13 +181,6 @@ template <bool parallel, bool interior>
 inline
 void MarkContext::ProcessMark()
 {
-#ifdef RECYCLER_VISITED_HOST
-    // Flip between processing the generic mark stack (conservatively traced with ScanMemory) and
-    // the precise stack (precisely traced via IRecyclerVisitedObject::Trace). Each of those
-    // operations on an object has the potential to add new marked objects to either or both
-    // stacks so we must loop until they are both empty.
-    while (!markStack.IsEmpty() || !preciseStack.IsEmpty())
-#endif
     {
         // It is possible that when the stacks were split, only one of them had any chunks to process.
         // If that is the case, one of the stacks might not be initialized, so we must check !IsEmpty before popping.
@@ -238,19 +224,5 @@ void MarkContext::ProcessMark()
         }
 
         Assert(markStack.IsEmpty());
-
-#ifdef RECYCLER_VISITED_HOST
-        if (!preciseStack.IsEmpty())
-        {
-            MarkContextWrapper<parallel> markContextWrapper(this);
-            IRecyclerVisitedObject* tracedObject;
-            while (preciseStack.Pop(&tracedObject))
-            {
-                tracedObject->Trace(&markContextWrapper);
-            }
-        }
-
-        Assert(preciseStack.IsEmpty());
-#endif
     }
 }

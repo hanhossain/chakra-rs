@@ -10,9 +10,6 @@
 namespace Memory
 {
 template <class TBlockAttributes> class SmallFinalizableHeapBucketT;
-#ifdef RECYCLER_VISITED_HOST
-template <class TBlockAttributes> class SmallRecyclerVisitedHostHeapBlockT;
-#endif
 template <class TBlockAttributes> class SmallFinalizableWithBarrierHeapBlockT;
 
 template <class TBlockAttributes>
@@ -105,21 +102,12 @@ public:
 #endif
     void FinalizeAllObjects();
 
-#ifdef DUMP_FRAGMENTATION_STATS
-    ushort GetFinalizeCount() {
-        return finalizeCount;
-    }
-#endif
-
     virtual bool FindHeapObject(void* objectAddress, Recycler * recycler, FindHeapObjectFlags flags, RecyclerHeapObjectInfo& heapObject) override
     {
         return this->template FindHeapObjectImpl<SmallFinalizableHeapBlockT<TBlockAttributes>>(objectAddress, recycler, flags, heapObject);
     }
 protected:
     SmallFinalizableHeapBlockT(HeapBucketT<SmallFinalizableHeapBlockT>  * bucket, ushort objectSize, ushort objectCount);
-#ifdef RECYCLER_VISITED_HOST
-    SmallFinalizableHeapBlockT(HeapBucketT<SmallRecyclerVisitedHostHeapBlockT<TBlockAttributes>> * bucket, ushort objectSize, ushort objectCount, HeapBlockType blockType);
-#endif
     SmallFinalizableHeapBlockT(HeapBucketT<SmallFinalizableWithBarrierHeapBlockT<TBlockAttributes>> * bucket, ushort objectSize, ushort objectCount, HeapBlockType blockType);
 
 #if DBG
@@ -136,48 +124,6 @@ protected:
     friend void SmallHeapBlockT<TBlockAttributes>::Verify(bool pendingDispose);
 #endif
 };
-
-#ifdef RECYCLER_VISITED_HOST
-template <class TBlockAttributes>
-class SmallRecyclerVisitedHostHeapBlockT : public SmallFinalizableHeapBlockT<TBlockAttributes>
-{
-    typedef SmallFinalizableHeapBlockT<TBlockAttributes> Base;
-    friend class HeapBucketT<SmallRecyclerVisitedHostHeapBlockT>;
-public:
-    typedef TBlockAttributes HeapBlockAttributes;
-
-    static const ObjectInfoBits RequiredAttributes = RecyclerVisitedHostBit;
-
-    static SmallRecyclerVisitedHostHeapBlockT * New(HeapBucketT<SmallRecyclerVisitedHostHeapBlockT> * bucket);
-    static void Delete(SmallRecyclerVisitedHostHeapBlockT * block);
-
-    void SetAttributes(void * address, unsigned char attributes);
-
-    template <bool doSpecialMark>
-    void ProcessMarkedObject(void* candidate, MarkContext * markContext);
-
-    template <bool doSpecialMark, typename Fn>
-    bool UpdateAttributesOfMarkedObjects(MarkContext * markContext, void * objectAddress, size_t objectSize, unsigned char attributes, Fn fn);
-
-    static bool RescanObject(SmallRecyclerVisitedHostHeapBlockT<TBlockAttributes> * block, __in_ecount(localObjectSize) char * objectAddress, uint localObjectSize, uint objectIndex, Recycler * recycler);
-
-    SmallRecyclerVisitedHostHeapBlockT * GetNextBlock() const
-    {
-        HeapBlock* block = SmallHeapBlockT<TBlockAttributes>::GetNextBlock();
-        return block ? block->template AsRecyclerVisitedHostBlock<TBlockAttributes>() : nullptr;
-    }
-
-    virtual bool FindHeapObject(void* objectAddress, Recycler * recycler, FindHeapObjectFlags flags, RecyclerHeapObjectInfo& heapObject)
-    {
-        return this->template FindHeapObjectImpl<SmallRecyclerVisitedHostHeapBlockT<TBlockAttributes>>(objectAddress, recycler, flags, heapObject);
-    }
-protected:
-    SmallRecyclerVisitedHostHeapBlockT(HeapBucketT<SmallRecyclerVisitedHostHeapBlockT> * bucket, ushort objectSize, ushort objectCount)
-        : SmallFinalizableHeapBlockT<TBlockAttributes>(bucket, objectSize, objectCount, TBlockAttributes::IsSmallBlock ? Base::SmallRecyclerVisitedHostBlockType : Base::MediumRecyclerVisitedHostBlockType)
-    {
-    }
-};
-#endif
 
 template <class TBlockAttributes>
 class SmallFinalizableWithBarrierHeapBlockT : public SmallFinalizableHeapBlockT<TBlockAttributes>
@@ -211,11 +157,6 @@ protected:
 
 typedef SmallFinalizableHeapBlockT<SmallAllocationBlockAttributes>  SmallFinalizableHeapBlock;
 typedef SmallFinalizableHeapBlockT<MediumAllocationBlockAttributes>    MediumFinalizableHeapBlock;
-
-#ifdef RECYCLER_VISITED_HOST
-typedef SmallRecyclerVisitedHostHeapBlockT<SmallAllocationBlockAttributes> SmallRecyclerVisitedHostHeapBlock;
-typedef SmallRecyclerVisitedHostHeapBlockT<MediumAllocationBlockAttributes> MediumRecyclerVisitedHostHeapBlock;
-#endif
 
 typedef SmallFinalizableWithBarrierHeapBlockT<SmallAllocationBlockAttributes>   SmallFinalizableWithBarrierHeapBlock;
 typedef SmallFinalizableWithBarrierHeapBlockT<MediumAllocationBlockAttributes>     MediumFinalizableWithBarrierHeapBlock;

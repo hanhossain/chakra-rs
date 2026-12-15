@@ -174,7 +174,6 @@
 //----------------------------------------------------------------------------------------------------
 // #define OLD_ITRACKER                 // Switch to the old IE8 ITracker GUID
 // #define LOG_BYTECODE_AST_RATIO       // log the ratio between AST size and bytecode generated.
-// #define DUMP_FRAGMENTATION_STATS        // Display HeapBucket fragmentation stats after sweep
 
 // ----- Fretest or free build special build features (already enabled in debug builds) -----
 
@@ -197,11 +196,6 @@
 // #define PAGEALLOCATOR_PROTECT_FREEPAGE
 // #define ARENA_MEMORY_VERIFY
 // #define SEPARATE_ARENA
-
-#if defined(DUMP_FRAGMENTATION_STATS)
-#define ENABLE_MEM_STATS 1
-#define POLY_INLINE_CACHE_SIZE_STATS
-#endif
 
 //----------------------------------------------------------------------------------------------------
 // Disabled features

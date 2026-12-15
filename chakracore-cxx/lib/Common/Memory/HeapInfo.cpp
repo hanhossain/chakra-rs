@@ -343,16 +343,10 @@ HeapInfo::HeapInfo(AllocationPolicyManager * policyManager, Js::ConfigFlagsTable
     newNormalWithBarrierHeapBlockList(nullptr),
     newFinalizableWithBarrierHeapBlockList(nullptr),
     newFinalizableHeapBlockList(nullptr),
-#ifdef RECYCLER_VISITED_HOST
-    newRecyclerVisitedHostHeapBlockList(nullptr),
-#endif
     newMediumLeafHeapBlockList(nullptr),
     newMediumNormalHeapBlockList(nullptr),
     newMediumNormalWithBarrierHeapBlockList(nullptr),
     newMediumFinalizableWithBarrierHeapBlockList(nullptr),
-#ifdef RECYCLER_VISITED_HOST
-    newMediumRecyclerVisitedHostHeapBlockList(nullptr),
-#endif
     newMediumFinalizableHeapBlockList(nullptr),
 #ifdef RECYCLER_FINALIZE_CHECK
     liveFinalizableObjectCount(0),
@@ -394,10 +388,6 @@ HeapInfo::~HeapInfo()
 
     SmallFinalizableHeapBucket::FinalizeHeapBlockList(this->newFinalizableHeapBlockList);
     MediumFinalizableHeapBucket::FinalizeHeapBlockList(this->newMediumFinalizableHeapBlockList);
-#ifdef RECYCLER_VISITED_HOST
-    SmallRecyclerVisitedHostHeapBucket::FinalizeHeapBlockList(this->newRecyclerVisitedHostHeapBlockList);
-    MediumRecyclerVisitedHostHeapBucket::FinalizeHeapBlockList(this->newMediumRecyclerVisitedHostHeapBlockList);
-#endif
     SmallFinalizableWithBarrierHeapBucket::FinalizeHeapBlockList(this->newFinalizableWithBarrierHeapBlockList);
     MediumFinalizableWithBarrierHeapBucket::FinalizeHeapBlockList(this->newMediumFinalizableWithBarrierHeapBlockList);
 
@@ -428,12 +418,6 @@ HeapInfo::~HeapInfo()
     MediumFinalizableWithBarrierHeapBucket::DeleteHeapBlockList(this->newMediumFinalizableWithBarrierHeapBlockList, recycler);
     MediumFinalizableHeapBucket::DeleteHeapBlockList(this->newMediumFinalizableHeapBlockList, recycler);
 
-#ifdef RECYCLER_VISITED_HOST
-    SmallFinalizableHeapBucket::DeleteHeapBlockList(this->newRecyclerVisitedHostHeapBlockList, recycler);
-    MediumFinalizableHeapBucket::DeleteHeapBlockList(this->newMediumRecyclerVisitedHostHeapBlockList, recycler);
-#endif
-
-
     // We do this here, instead of in the Recycler destructor, because the above stuff may
     // generate additional tracking events, particularly ReportUnallocated.
     // Arguably we shouldn't report these things as ReportUnallocated...
@@ -448,13 +432,6 @@ HeapInfo::Initialize(Recycler * recycler
 )
 {
     this->recycler = recycler;
-#ifdef DUMP_FRAGMENTATION_STATS
-    if (recycler->GetRecyclerFlagsTable().DumpFragmentationStats)
-    {
-        Output::Print(u"[FRAG %d] Start", ::GetTickCount());
-    }
-#endif
-
     isPageHeapEnabled = false;
     PageHeapBlockTypeFilter blockTypeFilter = PageHeapBlockTypeFilter::PageHeapBlockTypeFilterAll;
     if (pageheapmode == PageHeapMode::PageHeapModeOff)
@@ -790,12 +767,7 @@ HeapInfo::Finalize(RecyclerSweep& recyclerSweep)
 
     recyclerSweep.MergePendingNewHeapBlockList<SmallFinalizableWithBarrierHeapBlock>();
     recyclerSweep.MergePendingNewMediumHeapBlockList<MediumFinalizableWithBarrierHeapBlock>();
-#ifdef RECYCLER_VISITED_HOST
-    recyclerSweep.MergePendingNewHeapBlockList<SmallRecyclerVisitedHostHeapBlock>();
-    recyclerSweep.MergePendingNewMediumHeapBlockList<MediumRecyclerVisitedHostHeapBlock>();
-#endif
-
-    RECYCLER_PROFILE_EXEC_BEGIN(recycler, Js::FinalizePhase);    
+    RECYCLER_PROFILE_EXEC_BEGIN(recycler, Js::FinalizePhase);
 
     largeObjectBucket.Finalize();
 
@@ -914,61 +886,6 @@ HeapInfo::Rescan(RescanFlags flags)
 
     return scannedPageCount;
 }
-
-
-#if ENABLE_MEM_STATS
-#include "BucketStatsReporter.h"
-void
-HeapInfo::GetBucketStats(BucketStatsReporter& report)
-{
-    // Pre aggregate pass on all the heap blocks that are not merged into bucket's lists yet
-    report.PreAggregateBucketStats(this->newNormalHeapBlockList);
-    report.PreAggregateBucketStats(this->newLeafHeapBlockList);
-    report.PreAggregateBucketStats(this->newFinalizableHeapBlockList);
-    report.PreAggregateBucketStats(this->newNormalWithBarrierHeapBlockList);
-    report.PreAggregateBucketStats(this->newFinalizableWithBarrierHeapBlockList);
-#ifdef RECYCLER_VISITED_HOST
-    report.PreAggregateBucketStats(this->newRecyclerVisitedHostHeapBlockList);
-#endif
-
-    report.PreAggregateBucketStats(this->newMediumNormalHeapBlockList);
-    report.PreAggregateBucketStats(this->newMediumLeafHeapBlockList);
-    report.PreAggregateBucketStats(this->newMediumFinalizableHeapBlockList);
-    report.PreAggregateBucketStats(this->newMediumNormalWithBarrierHeapBlockList);
-    report.PreAggregateBucketStats(this->newMediumFinalizableWithBarrierHeapBlockList);
-#ifdef RECYCLER_VISITED_HOST
-    report.PreAggregateBucketStats(this->newMediumRecyclerVisitedHostHeapBlockList);
-#endif
-
-    for (uint i = 0; i < HeapConstants::BucketCount; i++)
-    {
-        report.GetBucketStats<SmallAllocationBlockAttributes, NoBit>(heapBuckets[i]);
-        report.GetBucketStats<SmallAllocationBlockAttributes, LeafBit>(heapBuckets[i]);
-        report.GetBucketStats<SmallAllocationBlockAttributes, FinalizeBit>(heapBuckets[i]);
-        report.GetBucketStats<SmallAllocationBlockAttributes, WithBarrierBit>(heapBuckets[i]);
-        report.GetBucketStats<SmallAllocationBlockAttributes, FinalizableWithBarrierBit>(heapBuckets[i]);
-#ifdef RECYCLER_VISITED_HOST
-        report.GetBucketStats<SmallAllocationBlockAttributes, RecyclerVisitedHostBit>(heapBuckets[i]);
-#endif
-    }
-
-    for (uint i = 0; i < HeapConstants::MediumBucketCount; i++)
-    {
-        report.GetBucketStats<MediumAllocationBlockAttributes, NoBit>(mediumHeapBuckets[i]);
-        report.GetBucketStats<MediumAllocationBlockAttributes, LeafBit>(mediumHeapBuckets[i]);
-        report.GetBucketStats<MediumAllocationBlockAttributes, FinalizeBit>(mediumHeapBuckets[i]);
-        report.GetBucketStats<MediumAllocationBlockAttributes, WithBarrierBit>(mediumHeapBuckets[i]);
-        report.GetBucketStats<MediumAllocationBlockAttributes, FinalizableWithBarrierBit>(mediumHeapBuckets[i]);
-#ifdef RECYCLER_VISITED_HOST
-        report.GetBucketStats<MediumAllocationBlockAttributes, RecyclerVisitedHostBit>(mediumHeapBuckets[i]);
-#endif
-    }
-
-    report.GetBucketStats(largeObjectBucket);
-}
-
-#endif  // ENABLE_MEM_STATS
-
 
 void
 HeapInfo::SweepPartialReusePages(RecyclerSweep& recyclerSweep)
@@ -1176,9 +1093,6 @@ HeapInfo::EnumerateObjects(ObjectInfoBits infoBits, void (*CallBackFunction)(voi
     HeapBucket::EnumerateObjects(newNormalWithBarrierHeapBlockList, infoBits, CallBackFunction);
     HeapBucket::EnumerateObjects(newFinalizableWithBarrierHeapBlockList, infoBits, CallBackFunction);
 
-#ifdef RECYCLER_VISITED_HOST
-    HeapBucket::EnumerateObjects(newRecyclerVisitedHostHeapBlockList, infoBits, CallBackFunction);
-#endif
     HeapBucket::EnumerateObjects(newFinalizableHeapBlockList, infoBits, CallBackFunction);
 
     HeapBucket::EnumerateObjects(newMediumLeafHeapBlockList, infoBits, CallBackFunction);
@@ -1186,9 +1100,6 @@ HeapInfo::EnumerateObjects(ObjectInfoBits infoBits, void (*CallBackFunction)(voi
     HeapBucket::EnumerateObjects(newMediumNormalWithBarrierHeapBlockList, infoBits, CallBackFunction);
     HeapBucket::EnumerateObjects(newMediumFinalizableWithBarrierHeapBlockList, infoBits, CallBackFunction);
 
-#ifdef RECYCLER_VISITED_HOST
-    HeapBucket::EnumerateObjects(newMediumRecyclerVisitedHostHeapBlockList, infoBits, CallBackFunction);
-#endif
     HeapBucket::EnumerateObjects(newMediumFinalizableHeapBlockList, infoBits, CallBackFunction);
 }
 
@@ -1212,17 +1123,11 @@ HeapInfo::GetSmallHeapBlockCount(bool checkCount) const
     currentSmallHeapBlockCount += HeapBlockList::Count(this->newLeafHeapBlockList);
     currentSmallHeapBlockCount += HeapBlockList::Count(this->newNormalHeapBlockList);
     currentSmallHeapBlockCount += HeapBlockList::Count(this->newFinalizableHeapBlockList);
-#ifdef RECYCLER_VISITED_HOST
-    currentSmallHeapBlockCount += HeapBlockList::Count(this->newRecyclerVisitedHostHeapBlockList);
-#endif
     currentSmallHeapBlockCount += HeapBlockList::Count(this->newNormalWithBarrierHeapBlockList);
     currentSmallHeapBlockCount += HeapBlockList::Count(this->newFinalizableWithBarrierHeapBlockList);
 
     currentSmallHeapBlockCount += HeapBlockList::Count(this->newMediumLeafHeapBlockList);
     currentSmallHeapBlockCount += HeapBlockList::Count(this->newMediumNormalHeapBlockList);
-#ifdef RECYCLER_VISITED_HOST
-    currentSmallHeapBlockCount += HeapBlockList::Count(this->newMediumRecyclerVisitedHostHeapBlockList);
-#endif
     currentSmallHeapBlockCount += HeapBlockList::Count(this->newMediumFinalizableHeapBlockList);
     currentSmallHeapBlockCount += HeapBlockList::Count(this->newMediumNormalWithBarrierHeapBlockList);
     currentSmallHeapBlockCount += HeapBlockList::Count(this->newMediumFinalizableWithBarrierHeapBlockList);
@@ -1240,10 +1145,6 @@ HeapInfo::GetSmallHeapBlockCount(bool checkCount) const
         this->heapBlockCount[HeapBlock::HeapBlockType::SmallNormalBlockType]
         + this->heapBlockCount[HeapBlock::HeapBlockType::SmallLeafBlockType]
         + this->heapBlockCount[HeapBlock::HeapBlockType::SmallFinalizableBlockType]
-#ifdef RECYCLER_VISITED_HOST
-        + this->heapBlockCount[HeapBlock::HeapBlockType::SmallRecyclerVisitedHostBlockType]
-        + this->heapBlockCount[HeapBlock::HeapBlockType::MediumRecyclerVisitedHostBlockType]
-#endif
         + this->heapBlockCount[HeapBlock::HeapBlockType::MediumNormalBlockType]
         + this->heapBlockCount[HeapBlock::HeapBlockType::MediumLeafBlockType]
         + this->heapBlockCount[HeapBlock::HeapBlockType::MediumFinalizableBlockType];
@@ -1299,11 +1200,6 @@ HeapInfo::Check()
     currentSmallHeapBlockCount += Check(true, false, this->newNormalWithBarrierHeapBlockList);
     currentSmallHeapBlockCount += Check(true, false, this->newFinalizableWithBarrierHeapBlockList);
     currentSmallHeapBlockCount += Check(true, false, this->newFinalizableHeapBlockList);
-#ifdef RECYCLER_VISITED_HOST
-    currentSmallHeapBlockCount += Check(true, false, this->newRecyclerVisitedHostHeapBlockList);
-    currentSmallHeapBlockCount += Check(true, false, this->newMediumRecyclerVisitedHostHeapBlockList);
-#endif
-
     currentSmallHeapBlockCount += Check(true, false, this->newMediumLeafHeapBlockList);
     currentSmallHeapBlockCount += Check(true, false, this->newMediumNormalHeapBlockList);
     currentSmallHeapBlockCount += Check(true, false, this->newMediumNormalWithBarrierHeapBlockList);
@@ -1314,10 +1210,6 @@ HeapInfo::Check()
         this->heapBlockCount[HeapBlock::HeapBlockType::SmallNormalBlockType]
         + this->heapBlockCount[HeapBlock::HeapBlockType::SmallLeafBlockType]
         + this->heapBlockCount[HeapBlock::HeapBlockType::SmallFinalizableBlockType]
-#ifdef RECYCLER_VISITED_HOST
-        + this->heapBlockCount[HeapBlock::HeapBlockType::SmallRecyclerVisitedHostBlockType]
-        + this->heapBlockCount[HeapBlock::HeapBlockType::MediumRecyclerVisitedHostBlockType]
-#endif
         + this->heapBlockCount[HeapBlock::HeapBlockType::MediumNormalBlockType]
         + this->heapBlockCount[HeapBlock::HeapBlockType::MediumLeafBlockType]
         + this->heapBlockCount[HeapBlock::HeapBlockType::MediumFinalizableBlockType];
@@ -1352,10 +1244,6 @@ HeapInfo::Check(bool expectFull, bool expectPending, TBlockType * list, TBlockTy
 template size_t HeapInfo::Check<SmallNormalHeapBlock>(bool expectFull, bool expectPending, SmallNormalHeapBlock * list, SmallNormalHeapBlock * tail);
 template size_t HeapInfo::Check<SmallLeafHeapBlock>(bool expectFull, bool expectPending, SmallLeafHeapBlock * list, SmallLeafHeapBlock * tail);
 template size_t HeapInfo::Check<SmallFinalizableHeapBlock>(bool expectFull, bool expectPending, SmallFinalizableHeapBlock * list, SmallFinalizableHeapBlock * tail);
-#ifdef RECYCLER_VISITED_HOST
-template size_t HeapInfo::Check<SmallRecyclerVisitedHostHeapBlock>(bool expectFull, bool expectPending, SmallRecyclerVisitedHostHeapBlock * list, SmallRecyclerVisitedHostHeapBlock * tail);
-template size_t HeapInfo::Check<MediumRecyclerVisitedHostHeapBlock>(bool expectFull, bool expectPending, MediumRecyclerVisitedHostHeapBlock * list, MediumRecyclerVisitedHostHeapBlock * tail);
-#endif
 template size_t HeapInfo::Check<LargeHeapBlock>(bool expectFull, bool expectPending, LargeHeapBlock * list, LargeHeapBlock * tail);
 template size_t HeapInfo::Check<SmallNormalWithBarrierHeapBlock>(bool expectFull, bool expectPending, SmallNormalWithBarrierHeapBlock * list, SmallNormalWithBarrierHeapBlock * tail);
 template size_t HeapInfo::Check<SmallFinalizableWithBarrierHeapBlock>(bool expectFull, bool expectPending, SmallFinalizableWithBarrierHeapBlock * list, SmallFinalizableWithBarrierHeapBlock * tail);
@@ -1412,12 +1300,6 @@ HeapInfo::Verify()
     {
         heapBlock->Verify();
     });
-#ifdef RECYCLER_VISITED_HOST
-    HeapBlockList::ForEach(newRecyclerVisitedHostHeapBlockList, [](SmallFinalizableHeapBlock * heapBlock)
-    {
-        heapBlock->Verify();
-    });
-#endif
     HeapBlockList::ForEach(newFinalizableHeapBlockList, [](SmallFinalizableHeapBlock * heapBlock)
     {
         heapBlock->Verify();
@@ -1439,12 +1321,6 @@ HeapInfo::Verify()
     {
         heapBlock->Verify();
     });
-#ifdef RECYCLER_VISITED_HOST
-    HeapBlockList::ForEach(newMediumRecyclerVisitedHostHeapBlockList, [](MediumFinalizableHeapBlock * heapBlock)
-    {
-        heapBlock->Verify();
-    });
-#endif
     HeapBlockList::ForEach(newMediumFinalizableHeapBlockList, [](MediumFinalizableHeapBlock * heapBlock)
     {
         heapBlock->Verify();
@@ -1484,12 +1360,6 @@ HeapInfo::VerifyMark()
     {
         heapBlock->VerifyMark();
     });
-#ifdef RECYCLER_VISITED_HOST
-    HeapBlockList::ForEach(newRecyclerVisitedHostHeapBlockList, [](SmallFinalizableHeapBlock * heapBlock)
-    {
-        heapBlock->VerifyMark();
-    });
-#endif
     HeapBlockList::ForEach(newFinalizableHeapBlockList, [](SmallFinalizableHeapBlock * heapBlock)
     {
         heapBlock->VerifyMark();
@@ -1511,12 +1381,6 @@ HeapInfo::VerifyMark()
     {
         heapBlock->VerifyMark();
     });
-#ifdef RECYCLER_VISITED_HOST
-    HeapBlockList::ForEach(newMediumRecyclerVisitedHostHeapBlockList, [](MediumFinalizableHeapBlock * heapBlock)
-    {
-        heapBlock->VerifyMark();
-    });
-#endif
     HeapBlockList::ForEach(newMediumFinalizableHeapBlockList, [](MediumFinalizableHeapBlock * heapBlock)
     {
         heapBlock->VerifyMark();

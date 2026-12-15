@@ -19,9 +19,6 @@ public:
     static_assert(!BaseT::IsLeafBucket);
     friend class ::ScriptMemoryDumper;
 
-#if ENABLE_MEM_STATS
-    void AggregateBucketStats();
-#endif
 protected:
     template <class TBlockAttributes>
     friend class HeapBucketGroup;

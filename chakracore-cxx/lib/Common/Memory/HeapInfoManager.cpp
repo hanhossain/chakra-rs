@@ -322,29 +322,6 @@ HeapInfoManager::DisablePageReuse()
 #endif
 }
 
-#ifdef ENABLE_MEM_STATS
-#include "BucketStatsReporter.h"
-namespace Memory
-{
-// REVIEW: this is in the wrong place
-void
-HeapInfoManager::ReportMemStats(Recycler * recycler)
-{
-    ::Memory::BucketStatsReporter report(recycler);
-    if (!report.IsEnabled())
-    {
-        return;
-    }
-    ForEachHeapInfo([&](HeapInfo& heapInfo)
-    {
-        heapInfo.GetBucketStats(report);
-    });
-    report.Report();
-}
-}
-
-#endif
-
 bool
 HeapInfoManager::IsPageHeapEnabled()
 {

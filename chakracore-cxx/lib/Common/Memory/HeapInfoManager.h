@@ -66,9 +66,6 @@ public:
 #ifdef RECYCLER_SLOW_CHECK_ENABLED
     void Check();
 #endif
-#if ENABLE_MEM_STATS
-    void ReportMemStats(Recycler * recycler);
-#endif
 #ifdef RECYCLER_MEMORY_VERIFY
     void Verify();
 #endif
@@ -154,10 +151,6 @@ private:
     friend class SmallLeafHeapBlockT;
     template <typename TBlockAttributes>
     friend class SmallFinalizableHeapBlockT;
-#ifdef RECYCLER_VISITED_HOST
-    template <typename TBlockAttributes>
-    friend class SmallRecyclerVisitedHostHeapBlockT;
-#endif
     friend class LargeHeapBlock;
     friend class HeapInfo;
     friend class RecyclerSweepManager;

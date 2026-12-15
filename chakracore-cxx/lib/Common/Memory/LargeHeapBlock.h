@@ -109,11 +109,6 @@ public:
     template <bool doSpecialMark>
     void Mark(void* objectAddress, MarkContext * markContext);
 
-#ifdef RECYCLER_VISITED_HOST
-    template <bool doSpecialMark, typename Fn>
-    bool UpdateAttributesOfMarkedObjects(MarkContext * markContext, void * objectAddress, size_t objectSize, unsigned char attributes, Fn fn);
-#endif
-
     virtual byte* GetRealAddressFromInterior(void* interiorAddress) override;
     bool TestObjectMarkedBit(void* objectAddress) override;
     void SetObjectMarkedBit(void* objectAddress) override;
@@ -168,10 +163,6 @@ public:
     static uint GetMaxLargeObjectCount(size_t pageCount, size_t firstAllocationSize);
 
     void EnumerateObjects(ObjectInfoBits infoBits, void (*CallBackFunction)(void * address, size_t size));
-
-#if ENABLE_MEM_STATS
-    void AggregateBlockStats(HeapBucketStats& stats);
-#endif
 
 #ifdef RECYCLER_SLOW_CHECK_ENABLED
     void Check(bool expectFull, bool expectPending);

@@ -992,21 +992,3 @@ LargeHeapBucket::VerifyMark()
     });
 }
 #endif
-
-#if ENABLE_MEM_STATS
-void
-LargeHeapBucket::AggregateBucketStats()
-{
-    HeapBucket::AggregateBucketStats();  // call super
-
-    auto blockStatsAggregator = [this](LargeHeapBlock* largeHeapBlock) {
-        largeHeapBlock->AggregateBlockStats(this->memStats);
-    };
-
-    HeapBlockList::ForEach(largeBlockList, blockStatsAggregator);
-    HeapBlockList::ForEach(fullLargeBlockList, blockStatsAggregator);
-    HeapBlockList::ForEach(pendingDisposeLargeBlockList, blockStatsAggregator);
-    HeapBlockList::ForEach(pendingSweepLargeBlockList, blockStatsAggregator);
-    HeapBlockList::ForEach(partialSweptLargeBlockList, blockStatsAggregator);
-}
-#endif

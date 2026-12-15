@@ -78,10 +78,6 @@ public:
 #endif
 #endif
 
-#if ENABLE_MEM_STATS
-    void AggregateBucketStats();
-#endif
-
 private:
     char * SnailAlloc(Recycler * recycler, size_t sizeCat, size_t size, ObjectInfoBits attributes, bool nothrow);
     char * TryAlloc(Recycler * recycler, size_t sizeCat, ObjectInfoBits attributes);

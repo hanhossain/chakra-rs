@@ -50,35 +50,23 @@ RecyclerSweep::BeginSweep(Recycler * recycler, RecyclerSweepManager * recyclerSw
     withBarrierData.pendingMergeNewHeapBlockList = heapInfo->newNormalWithBarrierHeapBlockList;
     finalizableWithBarrierData.pendingMergeNewHeapBlockList = heapInfo->newFinalizableWithBarrierHeapBlockList;
     finalizableData.pendingMergeNewHeapBlockList = heapInfo->newFinalizableHeapBlockList;
-#ifdef RECYCLER_VISITED_HOST
-    recyclerVisitedHostData.pendingMergeNewHeapBlockList = heapInfo->newRecyclerVisitedHostHeapBlockList;
-#endif
 
     mediumLeafData.pendingMergeNewHeapBlockList = heapInfo->newMediumLeafHeapBlockList;
     mediumNormalData.pendingMergeNewHeapBlockList = heapInfo->newMediumNormalHeapBlockList;
     mediumWithBarrierData.pendingMergeNewHeapBlockList = heapInfo->newMediumNormalWithBarrierHeapBlockList;
     mediumFinalizableWithBarrierData.pendingMergeNewHeapBlockList = heapInfo->newMediumFinalizableWithBarrierHeapBlockList;
     mediumFinalizableData.pendingMergeNewHeapBlockList = heapInfo->newMediumFinalizableHeapBlockList;
-#ifdef RECYCLER_VISITED_HOST
-    mediumRecyclerVisitedHostData.pendingMergeNewHeapBlockList = heapInfo->newMediumRecyclerVisitedHostHeapBlockList;
-#endif
 
 
     heapInfo->newLeafHeapBlockList = nullptr;
     heapInfo->newNormalHeapBlockList = nullptr;
     heapInfo->newFinalizableHeapBlockList = nullptr;
-#ifdef RECYCLER_VISITED_HOST
-    heapInfo->newRecyclerVisitedHostHeapBlockList = nullptr;
-#endif
     heapInfo->newNormalWithBarrierHeapBlockList = nullptr;
     heapInfo->newFinalizableWithBarrierHeapBlockList = nullptr;
 
     heapInfo->newMediumLeafHeapBlockList = nullptr;
     heapInfo->newMediumNormalHeapBlockList = nullptr;
     heapInfo->newMediumFinalizableHeapBlockList = nullptr;
-#ifdef RECYCLER_VISITED_HOST
-    heapInfo->newMediumRecyclerVisitedHostHeapBlockList = nullptr;
-#endif
     heapInfo->newMediumNormalWithBarrierHeapBlockList = nullptr;
     heapInfo->newMediumFinalizableWithBarrierHeapBlockList = nullptr;
 
@@ -158,9 +146,6 @@ RecyclerSweep::MergePendingNewHeapBlockList()
 template void RecyclerSweep::MergePendingNewHeapBlockList<SmallLeafHeapBlock>();
 template void RecyclerSweep::MergePendingNewHeapBlockList<SmallNormalHeapBlock>();
 template void RecyclerSweep::MergePendingNewHeapBlockList<SmallFinalizableHeapBlock>();
-#ifdef RECYCLER_VISITED_HOST
-template void RecyclerSweep::MergePendingNewHeapBlockList<SmallRecyclerVisitedHostHeapBlock>();
-#endif
 template void RecyclerSweep::MergePendingNewHeapBlockList<SmallNormalWithBarrierHeapBlock>();
 template void RecyclerSweep::MergePendingNewHeapBlockList<SmallFinalizableWithBarrierHeapBlock>();
 
@@ -181,9 +166,6 @@ RecyclerSweep::MergePendingNewMediumHeapBlockList()
 template void RecyclerSweep::MergePendingNewMediumHeapBlockList<MediumLeafHeapBlock>();
 template void RecyclerSweep::MergePendingNewMediumHeapBlockList<MediumNormalHeapBlock>();
 template void RecyclerSweep::MergePendingNewMediumHeapBlockList<MediumFinalizableHeapBlock>();
-#ifdef RECYCLER_VISITED_HOST
-template void RecyclerSweep::MergePendingNewMediumHeapBlockList<MediumRecyclerVisitedHostHeapBlock>();
-#endif
 template void RecyclerSweep::MergePendingNewMediumHeapBlockList<MediumNormalWithBarrierHeapBlock>();
 template void RecyclerSweep::MergePendingNewMediumHeapBlockList<MediumFinalizableWithBarrierHeapBlock>();
 
@@ -235,10 +217,6 @@ RecyclerSweep::GetPendingMergeNewHeapBlockCount(HeapInfo const * heapInfo)
     return HeapBlockList::Count(leafData.pendingMergeNewHeapBlockList)
         + HeapBlockList::Count(normalData.pendingMergeNewHeapBlockList)
         + HeapBlockList::Count(finalizableData.pendingMergeNewHeapBlockList)
-#ifdef RECYCLER_VISITED_HOST
-        + HeapBlockList::Count(recyclerVisitedHostData.pendingMergeNewHeapBlockList)
-        + HeapBlockList::Count(mediumRecyclerVisitedHostData.pendingMergeNewHeapBlockList)
-#endif
         + HeapBlockList::Count(withBarrierData.pendingMergeNewHeapBlockList)
         + HeapBlockList::Count(finalizableWithBarrierData.pendingMergeNewHeapBlockList)
         + HeapBlockList::Count(mediumLeafData.pendingMergeNewHeapBlockList)

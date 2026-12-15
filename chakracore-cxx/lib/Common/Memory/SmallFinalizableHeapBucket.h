@@ -22,9 +22,6 @@ public:
     void FinalizeAllObjects();
     static void FinalizeHeapBlockList(THeapBlockType * list);
 
-#if ENABLE_MEM_STATS
-    void AggregateBucketStats();
-#endif
 protected:
     void EnumerateObjects(ObjectInfoBits infoBits, void (*CallBackFunction)(void * address, size_t size));
 
@@ -62,12 +59,6 @@ template <class TBlockAttributes>
 class SmallFinalizableHeapBucketT : public SmallFinalizableHeapBucketBaseT<SmallFinalizableHeapBlockT<TBlockAttributes> >
 {
 };
-#ifdef RECYCLER_VISITED_HOST
-template <class TBlockAttributes> 
-class SmallRecyclerVisitedHostHeapBucketT : public SmallFinalizableHeapBucketBaseT<SmallRecyclerVisitedHostHeapBlockT<TBlockAttributes> >
-{
-};
-#endif
 template <class TBlockAttributes>
 class SmallFinalizableWithBarrierHeapBucketT : public SmallFinalizableHeapBucketBaseT<SmallFinalizableWithBarrierHeapBlockT<TBlockAttributes> >
 {
@@ -75,10 +66,6 @@ class SmallFinalizableWithBarrierHeapBucketT : public SmallFinalizableHeapBucket
 
 typedef SmallFinalizableHeapBucketT<MediumAllocationBlockAttributes> MediumFinalizableHeapBucket;
 typedef SmallFinalizableHeapBucketT<SmallAllocationBlockAttributes> SmallFinalizableHeapBucket;
-#ifdef RECYCLER_VISITED_HOST
-typedef SmallRecyclerVisitedHostHeapBucketT<MediumAllocationBlockAttributes> MediumRecyclerVisitedHostHeapBucket;
-typedef SmallRecyclerVisitedHostHeapBucketT<SmallAllocationBlockAttributes> SmallRecyclerVisitedHostHeapBucket;
-#endif
 typedef SmallFinalizableWithBarrierHeapBucketT<MediumAllocationBlockAttributes> MediumFinalizableWithBarrierHeapBucket;
 typedef SmallFinalizableWithBarrierHeapBucketT<SmallAllocationBlockAttributes> SmallFinalizableWithBarrierHeapBucket;
 
@@ -90,39 +77,9 @@ class SmallHeapBlockType
 public:
    
     static_assert((attributes & FinalizeBit) != 0);
-#ifdef RECYCLER_VISITED_HOST
-    // attributes with RecyclerVisitedHostBit must use SmallRecyclerVisitedHostHeap{Bucket|Block}T
-    static_assert((attributes & RecyclerVisitedHostBit) == 0);
-#endif
     typedef SmallFinalizableHeapBlockT<TBlockAttributes> BlockType;
     typedef SmallFinalizableHeapBucketT<TBlockAttributes> BucketType;
 };
-
-#ifdef RECYCLER_VISITED_HOST
-template <>
-class SmallHeapBlockType<(ObjectInfoBits)(RecyclerVisitedHostBit), SmallAllocationBlockAttributes>
-{
-public:
-    typedef SmallRecyclerVisitedHostHeapBlock BlockType;
-    typedef SmallRecyclerVisitedHostHeapBucket BucketType;
-};
-
-template <>
-class SmallHeapBlockType<(ObjectInfoBits)(RecyclerVisitedHostTracedFinalizableBlockTypeBits), SmallAllocationBlockAttributes>
-{
-public:
-    typedef SmallRecyclerVisitedHostHeapBlock BlockType;
-    typedef SmallRecyclerVisitedHostHeapBucket BucketType;
-};
-
-template <>
-class SmallHeapBlockType<(ObjectInfoBits)(RecyclerVisitedHostFinalizableBlockTypeBits), SmallAllocationBlockAttributes>
-{
-public:
-    typedef SmallRecyclerVisitedHostHeapBlock BlockType;
-    typedef SmallRecyclerVisitedHostHeapBucket BucketType;
-};
-#endif
 
 template <>
 class SmallHeapBlockType<LeafBit, SmallAllocationBlockAttributes>
@@ -171,32 +128,6 @@ public:
     typedef MediumFinalizableHeapBlock BlockType;
     typedef MediumFinalizableHeapBucket BucketType;
 };
-
-#ifdef RECYCLER_VISITED_HOST
-template <>
-class SmallHeapBlockType<(ObjectInfoBits)(RecyclerVisitedHostBit), MediumAllocationBlockAttributes>
-{
-public:
-    typedef MediumRecyclerVisitedHostHeapBlock BlockType;
-    typedef MediumRecyclerVisitedHostHeapBucket BucketType;
-};
-
-template <>
-class SmallHeapBlockType<(ObjectInfoBits)(RecyclerVisitedHostTracedFinalizableBlockTypeBits), MediumAllocationBlockAttributes>
-{
-public:
-    typedef MediumRecyclerVisitedHostHeapBlock BlockType;
-    typedef MediumRecyclerVisitedHostHeapBucket BucketType;
-};
-
-template <>
-class SmallHeapBlockType<(ObjectInfoBits)(RecyclerVisitedHostFinalizableBlockTypeBits), MediumAllocationBlockAttributes>
-{
-public:
-    typedef MediumRecyclerVisitedHostHeapBlock BlockType;
-    typedef MediumRecyclerVisitedHostHeapBucket BucketType;
-};
-#endif
 
 template <>
 class SmallHeapBlockType<LeafBit, MediumAllocationBlockAttributes>
@@ -287,41 +218,6 @@ class HeapBucketGroup
         }
     };
 
-#ifdef RECYCLER_VISITED_HOST
-    template <>
-    class BucketGetter<(ObjectInfoBits)(RecyclerVisitedHostBit)>
-    {
-    public:
-        typedef typename SmallHeapBlockType<(ObjectInfoBits)(RecyclerVisitedHostBit), TBlockAttributes>::BucketType BucketType;
-        static BucketType& GetBucket(HeapBucketGroup<TBlockAttributes> * HeapBucketGroup)
-        {
-            return HeapBucketGroup->recyclerVisitedHostHeapBucket;
-        }
-    };
-
-    template <>
-    class BucketGetter<(ObjectInfoBits)(RecyclerVisitedHostTracedFinalizableBlockTypeBits)>
-    {
-    public:
-        typedef typename SmallHeapBlockType<(ObjectInfoBits)(RecyclerVisitedHostTracedFinalizableBlockTypeBits), TBlockAttributes>::BucketType BucketType;
-        static BucketType& GetBucket(HeapBucketGroup<TBlockAttributes> * HeapBucketGroup)
-        {
-            return HeapBucketGroup->recyclerVisitedHostHeapBucket;
-        }
-    };
-
-    template <>
-    class BucketGetter<(ObjectInfoBits)(RecyclerVisitedHostFinalizableBlockTypeBits)>
-    {
-    public:
-        typedef typename SmallHeapBlockType<(ObjectInfoBits)(RecyclerVisitedHostFinalizableBlockTypeBits), TBlockAttributes>::BucketType BucketType;
-        static BucketType& GetBucket(HeapBucketGroup<TBlockAttributes> * HeapBucketGroup)
-        {
-            return HeapBucketGroup->recyclerVisitedHostHeapBucket;
-        }
-    };
-#endif
-
     template <>
     class BucketGetter<WithBarrierBit>
     {
@@ -404,9 +300,6 @@ private:
     SmallNormalHeapBucketT<TBlockAttributes>       heapBucket;
     SmallLeafHeapBucketT<TBlockAttributes>         leafHeapBucket;
     SmallFinalizableHeapBucketT<TBlockAttributes>  finalizableHeapBucket;
-#ifdef RECYCLER_VISITED_HOST
-    SmallRecyclerVisitedHostHeapBucketT<TBlockAttributes>  recyclerVisitedHostHeapBucket;
-#endif
     SmallNormalWithBarrierHeapBucketT<TBlockAttributes> smallNormalWithBarrierHeapBucket;
     SmallFinalizableWithBarrierHeapBucketT<TBlockAttributes> smallFinalizableWithBarrierHeapBucket;
 };

@@ -11,22 +11,6 @@ SmallNormalHeapBucketBase<TBlockType>::SmallNormalHeapBucketBase()
 {
 }
 
-#if ENABLE_MEM_STATS
-template <typename TBlockType>
-void
-SmallNormalHeapBucketBase<TBlockType>::AggregateBucketStats()
-{
-    BaseT::AggregateBucketStats();
-
-    HeapBlockList::ForEach(partialHeapBlockList, [this](TBlockType* heapBlock) {
-        heapBlock->AggregateBlockStats(this->memStats);
-    });
-    HeapBlockList::ForEach(partialSweptHeapBlockList, [this](TBlockType* heapBlock) {
-        heapBlock->AggregateBlockStats(this->memStats);
-    });
-}
-#endif
-
 template <typename TBlockType>
 void
 SmallNormalHeapBucketBase<TBlockType>::ScanInitialImplicitRoots(Recycler * recycler)
@@ -566,11 +550,6 @@ namespace Memory
 
     template class SmallNormalHeapBucketBase<SmallFinalizableHeapBlock>;
     template class SmallNormalHeapBucketBase<MediumFinalizableHeapBlock>;
-
-#ifdef RECYCLER_VISITED_HOST
-    template class SmallNormalHeapBucketBase<SmallRecyclerVisitedHostHeapBlock>;
-    template class SmallNormalHeapBucketBase<MediumRecyclerVisitedHostHeapBlock>;
-#endif
 
     template class SmallNormalHeapBucketBase<SmallFinalizableWithBarrierHeapBlock>;
     template class SmallNormalHeapBucketBase<MediumFinalizableWithBarrierHeapBlock>;

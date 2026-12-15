@@ -5,7 +5,6 @@
 
 #pragma once
 
-#include "HeapBucketStats.h"
 #include "Memory/IdleDecommitPageAllocator.h"
 #include "Memory/FreeObject.h"
 #include "Memory/HeapConstants.h"
@@ -28,17 +27,6 @@ class HeapInfo;
 template <typename TBlockType> class HeapBucketT;
 class  RecyclerSweep;
 class MarkContext;
-
-#if ENABLE_MEM_STATS
-
-#ifdef DUMP_FRAGMENTATION_STATS
-#define DUMP_FRAGMENTATION_STATS_ONLY(x) x
-#define DUMP_FRAGMENTATION_STATS_IS(x) x
-#else
-#define DUMP_FRAGMENTATION_STATS_ONLY(x)
-#define DUMP_FRAGMENTATION_STATS_IS(x) false
-#endif
-#endif  // ENABLE_MEM_STATS
 
 #if defined(RECYCLER_MEMORY_VERIFY) || defined(MEMSPECT_TRACKING)
 #define RECYCLER_TRACK_NATIVE_ALLOCATED_OBJECTS
@@ -79,10 +67,6 @@ enum ObjectInfoBits : unsigned short
 
     WithBarrierBit              = 0x0100,
 
-#ifdef RECYCLER_VISITED_HOST
-    RecyclerVisitedHostBit      = 0x0200,
-#endif
-
     // Mask for above bits
     InternalObjectInfoBitMask   = 0x03FF,
 
@@ -120,32 +104,7 @@ enum ObjectInfoBits : unsigned short
     // Pending dispose objects should have LeafBit set and no others
     PendingDisposeObjectBits    = PendingDisposeBit | LeafBit,
 
-#ifdef RECYCLER_VISITED_HOST
-    // Bits for use with recycler visited host heap block.
-    // Recycler visited host heap block will both mark and finalize based on IRecyclerVisitedHost v-table, as specified
-    // by TrackBit and FinalizeBit. These objects are expected to be allocated by chakra, but implemented by
-    // the host, including construction of the IRecyclerVisitedHost v-table.
-    //
-    // RecyclerVisitedHostBit is implicit in the heap block type and thus isn't part of the StoredObjectInfoBitMask.
-    // LeafBit is also set for any object that is not precisely traced.
-    RecyclerVisitedHostTracedBits = RecyclerVisitedHostBit | TrackBit | NewTrackBit,
-    RecyclerVisitedHostFinalizableBits = RecyclerVisitedHostBit | LeafBit | FinalizeBit | NewFinalizeBit,
-    RecyclerVisitedHostTracedFinalizableBits = RecyclerVisitedHostTracedBits | FinalizeBit,
-
-    // These set of bits describe the four possible types of blocktype bits for recycler visited host heap blocks.
-    // These are the four combinations of the above bits, AND'd with GetBlockTypeBitMask.
-    // In the end, these are treated the same in terms of which heap block/bucket type they end up using and
-    // but are defined here for ease of use.
-    RecyclerVisitedHostFinalizableBlockTypeBits = RecyclerVisitedHostBit | LeafBit | FinalizeBit,
-    RecyclerVisitedHostTracedFinalizableBlockTypeBits = RecyclerVisitedHostBit | FinalizeBit,
-#endif
-
-    GetBlockTypeBitMask = FinalizeBit | LeafBit 
-    | WithBarrierBit
-#ifdef RECYCLER_VISITED_HOST
-    | RecyclerVisitedHostBit
-#endif
-    ,
+    GetBlockTypeBitMask = FinalizeBit | LeafBit | WithBarrierBit,
 
     CollectionBitMask           = LeafBit | FinalizeBit | TrackBit | NewTrackBit,  // Bits relevant to collection
 
@@ -204,15 +163,7 @@ template <class TBlockAttributes> class SmallFinalizableWithBarrierHeapBlockT;
     template class TemplateType<Memory::MediumNormalWithBarrierHeapBlock>; \
     template class TemplateType<Memory::MediumFinalizableWithBarrierHeapBlock>; \
 
-#ifdef RECYCLER_VISITED_HOST
-template <class TBlockAttributes> class SmallRecyclerVisitedHostHeapBlockT;
-#define INSTANTIATE_RECYCLER_VISITED_BLOCKTYPES(TemplateType) \
-    template class TemplateType<Memory::SmallRecyclerVisitedHostHeapBlock>; \
-    template class TemplateType<Memory::MediumRecyclerVisitedHostHeapBlock>; \
-
-#else
 #define INSTANTIATE_RECYCLER_VISITED_BLOCKTYPES(TemplateType)
-#endif
 
 #define EXPLICIT_INSTANTIATE_WITH_SMALL_HEAP_BLOCK_TYPE(TemplateType) \
     template class TemplateType<Memory::SmallNormalHeapBlock>;        \
@@ -236,30 +187,16 @@ public:
         SmallFinalizableBlockType,
         SmallNormalBlockWithBarrierType,
         SmallFinalizableBlockWithBarrierType,
-#ifdef RECYCLER_VISITED_HOST
-        SmallRecyclerVisitedHostBlockType,
-#endif
         MediumNormalBlockType,
         MediumLeafBlockType,
         MediumFinalizableBlockType,
         MediumNormalBlockWithBarrierType,
         MediumFinalizableBlockWithBarrierType,
-#ifdef RECYCLER_VISITED_HOST
-        MediumRecyclerVisitedHostBlockType,
-#endif
         LargeBlockType,
 
-#ifdef RECYCLER_VISITED_HOST
-        SmallAllocBlockTypeCount = 7, // Actual number of types for blocks containing small allocations
-#else
         SmallAllocBlockTypeCount = 6,
-#endif
 
-#ifdef RECYCLER_VISITED_HOST
-        MediumAllocBlockTypeCount = 6, // Actual number of types for blocks containing medium allocations
-#else
         MediumAllocBlockTypeCount = 5,
-#endif
 
         SmallBlockTypeCount = SmallAllocBlockTypeCount + MediumAllocBlockTypeCount,      // Distinct block types independent of allocation size using SmallHeapBlockT
         LargeBlockTypeCount = 1, // There is only one LargeBlockType
@@ -270,15 +207,8 @@ public:
     bool IsLeafBlock() const { return this->GetHeapBlockType() == SmallLeafBlockType || this->GetHeapBlockType() == MediumLeafBlockType; }
     bool IsFinalizableBlock() const 
     {
-        return this->GetHeapBlockType() == SmallFinalizableBlockType || this->GetHeapBlockType() == MediumFinalizableBlockType
-#ifdef RECYCLER_VISITED_HOST
-            || IsRecyclerVisitedHostBlock()
-#endif
-            ;
+        return this->GetHeapBlockType() == SmallFinalizableBlockType || this->GetHeapBlockType() == MediumFinalizableBlockType;
     }
-#ifdef RECYCLER_VISITED_HOST
-    bool IsRecyclerVisitedHostBlock() const { return this->GetHeapBlockType() == SmallRecyclerVisitedHostBlockType || this->GetHeapBlockType() == MediumRecyclerVisitedHostBlockType; }
-#endif
 
     bool IsAnyNormalBlock() const { return IsNormalBlock() || IsNormalWriteBarrierBlock(); }
     bool IsAnyFinalizableBlock() const { return IsFinalizableBlock() || IsFinalizableWriteBarrierBlock(); }
@@ -297,11 +227,6 @@ public:
 
     template <typename TBlockAttributes>
     SmallFinalizableHeapBlockT<TBlockAttributes> * AsFinalizableBlock();
-
-#ifdef RECYCLER_VISITED_HOST
-    template <typename TBlockAttributes>
-    SmallRecyclerVisitedHostHeapBlockT<TBlockAttributes> * AsRecyclerVisitedHostBlock();
-#endif
 
     template <typename TBlockAttributes>
     SmallNormalWithBarrierHeapBlockT<TBlockAttributes> * AsNormalWriteBarrierBlock();
@@ -559,10 +484,6 @@ public:
 #endif
 #ifdef RECYCLER_STRESS
     void InduceFalsePositive(Recycler * recycler);
-#endif
-
-#if ENABLE_MEM_STATS
-    void AggregateBlockStats(HeapBucketStats& stats, bool isAllocatorBlock = false, FreeObject* freeObjectList = nullptr, bool isBumpAllocated = false);
 #endif
 
     /*

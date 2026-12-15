@@ -76,19 +76,6 @@ SmallFinalizableHeapBucketBaseT<TBlockType>::ResetMarks(ResetMarkFlags flags)
     }
 }
 
-#if ENABLE_MEM_STATS
-template <class TBlockType>
-void
-SmallFinalizableHeapBucketBaseT<TBlockType>::AggregateBucketStats()
-{
-    BaseT::AggregateBucketStats();
-
-    HeapBlockList::ForEach(pendingDisposeList, [this](TBlockType* heapBlock) {
-        heapBlock->AggregateBlockStats(this->memStats);
-    });
-}
-#endif
-
 template<class TBlockType>
 void
 SmallFinalizableHeapBucketBaseT<TBlockType>::Sweep(RecyclerSweep& recyclerSweep)
@@ -235,10 +222,6 @@ SmallFinalizableHeapBucketBaseT<TBlockType>::VerifyMark()
 namespace Memory
 {
     template class SmallFinalizableHeapBucketBaseT<SmallFinalizableHeapBlock>;
-#ifdef RECYCLER_VISITED_HOST
-    template class SmallFinalizableHeapBucketBaseT<SmallRecyclerVisitedHostHeapBlock>;
-    template class SmallFinalizableHeapBucketBaseT<MediumRecyclerVisitedHostHeapBlock>;
-#endif
     template class SmallFinalizableHeapBucketBaseT<SmallFinalizableWithBarrierHeapBlock>;
 
     template class SmallFinalizableHeapBucketBaseT<MediumFinalizableHeapBlock>;

@@ -618,20 +618,12 @@ HeapBlockMap32::RescanPage(void * dirtyPage, bool* anyObjectsMarkedOnPage, Recyc
         case HeapBlock::HeapBlockType::SmallFinalizableBlockType:
         case HeapBlock::HeapBlockType::SmallFinalizableBlockWithBarrierType:
             return RescanHeapBlock<SmallFinalizableHeapBlock>(dirtyPage, blockType, chunk, id2, anyObjectsMarkedOnPage, recycler);
-#ifdef RECYCLER_VISITED_HOST
-        case HeapBlock::HeapBlockType::SmallRecyclerVisitedHostBlockType:
-            return RescanHeapBlock<SmallRecyclerVisitedHostHeapBlock>(dirtyPage, blockType, chunk, id2, anyObjectsMarkedOnPage, recycler);
-#endif
         case HeapBlock::HeapBlockType::MediumNormalBlockType:
         case HeapBlock::HeapBlockType::MediumNormalBlockWithBarrierType:
             return RescanHeapBlock<MediumNormalHeapBlock>(dirtyPage, blockType, chunk, id2, anyObjectsMarkedOnPage, recycler);
         case HeapBlock::HeapBlockType::MediumFinalizableBlockType:
         case HeapBlock::HeapBlockType::MediumFinalizableBlockWithBarrierType:
             return RescanHeapBlock<MediumFinalizableHeapBlock>(dirtyPage, blockType, chunk, id2, anyObjectsMarkedOnPage, recycler);
-#ifdef RECYCLER_VISITED_HOST
-        case HeapBlock::HeapBlockType::MediumRecyclerVisitedHostBlockType:
-            return RescanHeapBlock<MediumRecyclerVisitedHostHeapBlock>(dirtyPage, blockType, chunk, id2, anyObjectsMarkedOnPage, recycler);
-#endif
         default:
             // Shouldn't be here -- leaf blocks aren't rescanned, and large blocks are handled separately
             Assert(false);
@@ -702,24 +694,6 @@ HeapBlockMap32::GetHeapBlockForRescan(HeapBlockMap32::L2MapChunk* chunk, uint id
 {
     return static_cast<MediumFinalizableHeapBlock*>(chunk->map[id2]);
 }
-
-#ifdef RECYCLER_VISITED_HOST
-template <>
-SmallRecyclerVisitedHostHeapBlock*
-HeapBlockMap32::GetHeapBlockForRescan(HeapBlockMap32::L2MapChunk* chunk, uint id2) const
-{
-    return (SmallRecyclerVisitedHostHeapBlock*) chunk->map[id2];
-}
-#endif
-
-#ifdef RECYCLER_VISITED_HOST
-template <>
-MediumRecyclerVisitedHostHeapBlock*
-HeapBlockMap32::GetHeapBlockForRescan(HeapBlockMap32::L2MapChunk* chunk, uint id2) const
-{
-    return (MediumRecyclerVisitedHostHeapBlock*)chunk->map[id2];
-}
-#endif
 
 uint
 HeapBlockMap32::Rescan(Recycler * recycler, bool resetWriteWatch)
@@ -832,15 +806,6 @@ HeapBlockMap32::OOMRescan(Recycler * recycler)
                                     return;
                                 }
                                 break;
-#ifdef RECYCLER_VISITED_HOST
-                            case HeapBlock::HeapBlockType::SmallRecyclerVisitedHostBlockType:
-                                if (!RescanHeapBlockOnOOM<SmallRecyclerVisitedHostHeapBlock>((SmallRecyclerVisitedHostHeapBlock*) heapBlock, pageAddress, blockType, chunk->blockInfo[id2].bucketIndex, chunk, recycler))
-                                {
-                                    return;
-                                }
-                                break;
-#endif
-
                             case HeapBlock::HeapBlockType::MediumNormalBlockType:
                             case HeapBlock::HeapBlockType::MediumNormalBlockWithBarrierType:
                                 if (!RescanHeapBlockOnOOM<MediumNormalHeapBlock>(static_cast<MediumNormalHeapBlock*>(heapBlock), pageAddress, blockType, chunk->blockInfo[id2].bucketIndex, chunk, recycler))
@@ -856,15 +821,6 @@ HeapBlockMap32::OOMRescan(Recycler * recycler)
                                     return;
                                 }
                                 break;
-#ifdef RECYCLER_VISITED_HOST
-                            case HeapBlock::HeapBlockType::MediumRecyclerVisitedHostBlockType:
-                                if (!RescanHeapBlockOnOOM<MediumRecyclerVisitedHostHeapBlock>((MediumRecyclerVisitedHostHeapBlock*) heapBlock, pageAddress, blockType, chunk->blockInfo[id2].bucketIndex, chunk, recycler))
-                                {
-                                    return;
-                                }
-                                break;
-#endif
-
                             default:
                                 // Shouldn't be here -- leaf blocks aren't rescanned, and large blocks are handled separately
                                 Assert(false);

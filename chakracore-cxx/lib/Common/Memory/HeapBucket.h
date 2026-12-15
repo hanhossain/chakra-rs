@@ -97,26 +97,6 @@ public:
         return isPageHeapEnabled && ((attributes & ClientTrackableObjectBits) == 0);
     }
 
-#if ENABLE_MEM_STATS
-protected:
-    HeapBucketStats memStats;  // mem stats per bucket
-public:
-    const HeapBucketStats& GetMemStats() const { return memStats; }
-
-    template <typename TBlockType>
-    void PreAggregateBucketStats(TBlockType* heapBlock)
-    {
-        Assert(heapBlock->heapBucket == this);
-        memStats.PreAggregate();
-        heapBlock->AggregateBlockStats(memStats);
-    }
-
-    void AggregateBucketStats()
-    {
-        memStats.BeginAggregate();  // Begin aggregate, clear if needed
-    }
-#endif
-
     Recycler * GetRecycler() const;
     bool AllocationsStartedDuringConcurrentSweep() const;
     template <typename TBlockType>
@@ -127,11 +107,6 @@ public:
 
     template <typename TBlockAttributes>
     friend class SmallFinalizableHeapBlockT;
-
-#ifdef RECYCLER_VISITED_HOST
-    template <typename TBlockAttributes>
-    friend class SmallRecyclerVisitedHostHeapBlockT;
-#endif
 
     friend class LargeHeapBlock;
     template <typename TBlockAttributes>
@@ -164,10 +139,6 @@ public:
     void ResetMarks(ResetMarkFlags flags);
     void ScanNewImplicitRoots(Recycler * recycler);
 
-#if ENABLE_MEM_STATS
-    void AggregateBucketStats();
-#endif
-
     uint Rescan(Recycler * recycler, RescanFlags flags);
     void MergeNewHeapBlock(TBlockType * heapBlock);
     void PrepareSweep();
@@ -187,11 +158,7 @@ public:
 protected:
     static bool const IsLeafBucket = TBlockType::RequiredAttributes == LeafBit;
     // Not all objects in the recycler visited host heap block are finalizable, but we still require finalizable semantics
-    static bool const IsFinalizableBucket = TBlockType::RequiredAttributes == FinalizeBit
-#ifdef RECYCLER_VISITED_HOST
-        || ((TBlockType::RequiredAttributes & RecyclerVisitedHostBit) == (RecyclerVisitedHostBit))
-#endif
-    ;
+    static bool const IsFinalizableBucket = TBlockType::RequiredAttributes == FinalizeBit;
     static bool const IsNormalBucket = TBlockType::RequiredAttributes == NoBit;
     static bool const IsWriteBarrierBucket = TBlockType::RequiredAttributes == WithBarrierBit;
     static bool const IsFinalizableWriteBarrierBucket = TBlockType::RequiredAttributes == FinalizableWithBarrierBit;

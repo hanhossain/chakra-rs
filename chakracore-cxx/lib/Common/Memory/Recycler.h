@@ -258,22 +258,6 @@ private:
     static_cast<T *>(static_cast<FinalizableObject *>(                                                                 \
         AllocatorNewPlusBase(Recycler, recycler, AllocZeroTrackedLeafInlined, size, T, __VA_ARGS__)))
 
-#ifdef RECYCLER_VISITED_HOST
-// We need to track these allocations. The RecyclerVisitedHost* object allocation APIs don't provide us with the type of
-// the objects being allocated. Use the DummyVTableObject type used elsewhere to track the allocations.
-#define RecyclerAllocVisitedHostTracedAndFinalized(recycler, size)                                                     \
-    (TRACK_ALLOC_INFO(recycler, DummyVTableObject, Recycler, size, (size_t)-1))                                        \
-        ->AllocVisitedHost<RecyclerVisitedHostTracedFinalizableBits>(size)
-#define RecyclerAllocVisitedHostFinalized(recycler, size)                                                              \
-    (TRACK_ALLOC_INFO(recycler, DummyVTableObject, Recycler, size, (size_t)-1))                                        \
-        ->AllocVisitedHost<RecyclerVisitedHostFinalizableBits>(size)
-#define RecyclerAllocVisitedHostTraced(recycler, size)                                                                 \
-    (TRACK_ALLOC_INFO(recycler, DummyVTableObject, Recycler, size, (size_t)-1))                                        \
-        ->AllocVisitedHost<RecyclerVisitedHostTracedBits>(size)
-#define RecyclerAllocLeaf(recycler, size)                                                                              \
-    (TRACK_ALLOC_INFO(recycler, DummyVTableObject, Recycler, size, (size_t)-1))->AllocVisitedHost<LeafBit>(size)
-#endif
-
 #define RecyclerNewLeafTrace RecyclerNewLeaf
 #define RecyclerNewLeafZTrace RecyclerNewLeafZ
 #define RecyclerNewPlusLeafTrace RecyclerNewPlusLeaf
@@ -1437,10 +1421,6 @@ private:
     }
 
     bool AddMark(void *candidate, size_t byteCount) throw();
-#ifdef RECYCLER_VISITED_HOST
-    bool AddPreciselyTracedMark(IRecyclerVisitedObject *candidate) throw();
-#endif
-
     // Sweep
     bool Sweep(size_t rescanRootBytes = static_cast<size_t>(-1), bool concurrent = false,
                bool adjustPartialHeuristics = false);
@@ -1567,10 +1547,6 @@ private:
     friend class SmallLeafHeapBlockT;
     template <class TBlockAttributes>
     friend class SmallFinalizableHeapBlockT;
-#ifdef RECYCLER_VISITED_HOST
-    template <class TBlockAttributes>
-    friend class SmallRecyclerVisitedHostHeapBlockT;
-#endif
     friend class LargeHeapBlock;
     friend class HeapInfo;
     friend class HeapInfoManager;
