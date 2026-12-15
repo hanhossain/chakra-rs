@@ -92,12 +92,6 @@ namespace CorUnix
         HANDLE *phThread
         );
 
-    BOOL
-    GetThreadTimesInternal(
-         HANDLE hThread,
-         LPFILETIME lpKernelTime,
-         LPFILETIME lpUserTime);
-
 #ifdef FEATURE_PAL_SXS
 #if defined(__APPLE__)
     // Structure used to record all Mach exception handlers registered on a given thread at a specific point

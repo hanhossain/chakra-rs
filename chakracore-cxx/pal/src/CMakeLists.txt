@@ -83,7 +83,6 @@ set(SOURCES
   exception/seh.cpp
   exception/signal.cpp
     file/pal_file.cpp
-  file/filetime.cpp
     handlemgr/handleapi.cpp
   handlemgr/handlemgr.cpp
   init/pal.cpp

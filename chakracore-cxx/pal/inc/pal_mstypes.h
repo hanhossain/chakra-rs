@@ -120,11 +120,6 @@ typedef struct _GUID {
 #define GUID_DEFINED
 #endif // !GUID_DEFINED
 
-typedef struct _FILETIME {
-    uint32_t dwLowDateTime;
-    uint32_t dwHighDateTime;
-} FILETIME, *PFILETIME, *LPFILETIME;
-
 /* Code Page Default Values */
 #define CP_ACP          0   /* default to ANSI code page */
 #define CP_OEMCP        1   /* default to OEM code page */

@@ -2767,19 +2767,7 @@ namespace CorUnix
         PAL_ERROR palErr = NO_ERROR;
         int iRet;
 
-#if defined(__linux__)
-        // Not every platform implements a (working) clock_gettime
         iRet = clock_gettime(CLOCK_REALTIME, ptsAbsTmo);
-#else
-        // Not every platform implements a (working) gettimeofday
-        struct timeval tv;
-        iRet = gettimeofday(&tv, NULL);
-        if (0 == iRet)
-        {
-            ptsAbsTmo->tv_sec  = tv.tv_sec;
-            ptsAbsTmo->tv_nsec = tv.tv_usec * tccMicroSecondsToNanoSeconds;
-        }
-#endif // defined(__linux__)
 
         if (0 == iRet)
         {

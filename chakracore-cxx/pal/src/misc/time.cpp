@@ -151,43 +151,6 @@ QueryPerformanceFrequency(
 
 /*++
 Function:
-  QueryThreadCycleTime
-
-Puts the execution time (in nanoseconds) for the thread pointed to by ThreadHandle, into the unsigned long
-pointed to by CycleTime. ThreadHandle must refer to the current thread. Returns TRUE on success, FALSE on
-failure.
---*/
-
-BOOL
-QueryThreadCycleTime(
-     HANDLE ThreadHandle,
-     unsigned long * CycleTime
-    )
-{
-
-    ULONG64 calcTime;
-    FILETIME kernelTime, userTime;
-    BOOL retval = TRUE;
-
-    if(!GetThreadTimesInternal(ThreadHandle, &kernelTime, &userTime))
-    {
-        chakra::Logger::error("Could not get cycle time for current thread");
-        retval = FALSE;
-        goto EXIT;
-    }
-
-    calcTime = (static_cast<ULONG64>(kernelTime.dwHighDateTime) << 32);
-    calcTime += static_cast<ULONG64>(kernelTime.dwLowDateTime);
-    calcTime += (static_cast<ULONG64>(userTime.dwHighDateTime) << 32);
-    calcTime += static_cast<ULONG64>(userTime.dwLowDateTime);
-    *CycleTime = calcTime;
-
-EXIT:
-    return retval;
-}
-
-/*++
-Function:
   GetTickCount64
 
 Returns a 64-bit tick count with a millisecond resolution. It tries its best

@@ -3800,20 +3800,6 @@ BOOL Recycler::FinishConcurrentCollectWrapped(CollectionFlags flags) {
     return collected;
 }
 
-/**
- *  Compute ft1 - ft2, return result as a unsigned long
- */
-unsigned long DiffFileTimes(LPFILETIME ft1, LPFILETIME ft2) {
-    ULARGE_INTEGER ul1;
-    ULARGE_INTEGER ul2;
-    ul1.HighPart = ft1->dwHighDateTime;
-    ul1.LowPart = ft1->dwLowDateTime;
-    ul2.HighPart = ft2->dwHighDateTime;
-    ul2.LowPart = ft2->dwLowDateTime;
-    unsigned long result = ul1.QuadPart - ul2.QuadPart;
-    return result;
-}
-
 BOOL Recycler::WaitForConcurrentThread(uint32_t waitTime, RecyclerWaitReason caller) {
     Assert(this->IsConcurrentState() || this->collectionState == CollectionStateParallelMark);
 

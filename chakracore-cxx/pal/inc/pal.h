@@ -206,34 +206,6 @@ extern errno_t _ui64tow_s(unsigned long long inValue, char16_t* outBuffer, size_
 #define MOVEFILE_REPLACE_EXISTING      0x00000001
 #define MOVEFILE_COPY_ALLOWED          0x00000002
 
-typedef struct _WIN32_FIND_DATAW {
-    uint32_t dwFileAttributes;
-    FILETIME ftCreationTime;
-    FILETIME ftLastAccessTime;
-    FILETIME ftLastWriteTime;
-    uint32_t nFileSizeHigh;
-    uint32_t nFileSizeLow;
-    uint32_t dwReserved0;
-    uint32_t dwReserved1;
-    char16_t cFileName[ MAX_PATH_FNAME ];
-    char16_t cAlternateFileName[ 14 ];
-} WIN32_FIND_DATAW, *LPWIN32_FIND_DATAW;
-
-typedef enum _GET_FILEEX_INFO_LEVELS {
-  GetFileExInfoStandard
-} GET_FILEEX_INFO_LEVELS;
-
-typedef struct _WIN32_FILE_ATTRIBUTE_DATA {
-    uint32_t      dwFileAttributes;
-    FILETIME   ftCreationTime;
-    FILETIME   ftLastAccessTime;
-    FILETIME   ftLastWriteTime;
-    uint32_t      nFileSizeHigh;
-    uint32_t      nFileSizeLow;
-} *LPWIN32_FILE_ATTRIBUTE_DATA;
-
-typedef void * LPOVERLAPPED;  // diff from winbase.h
-
 #define FILE_TYPE_UNKNOWN         0x0000
 #define FILE_TYPE_DISK            0x0001
 #define FILE_TYPE_CHAR            0x0002
@@ -938,11 +910,6 @@ BOOL
 QueryPerformanceFrequency(
      LARGE_INTEGER *lpFrequency
     );
-
-BOOL
-QueryThreadCycleTime(
-     HANDLE ThreadHandle,
-     unsigned long * CycleTime);
 
 #ifndef FEATURE_PAL_SXS
 
