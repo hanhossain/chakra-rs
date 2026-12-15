@@ -399,12 +399,12 @@ namespace CorUnix
         {
             if (INFINITE == dwTimeout)
             {
-                iWaitRet = pthread_cond_wait(&ptnwdNativeWaitData->cond,
+                iWaitRet = pthread_cond_wait(ptnwdNativeWaitData->cond.native_handle(),
                                              ptnwdNativeWaitData->mutex.native_handle());
             }
             else
             {
-                iWaitRet = pthread_cond_timedwait(&ptnwdNativeWaitData->cond,
+                iWaitRet = pthread_cond_timedwait(ptnwdNativeWaitData->cond.native_handle(),
                                                   ptnwdNativeWaitData->mutex.native_handle(),
                                                   &tsAbsTmo);
             }
@@ -1339,7 +1339,7 @@ namespace CorUnix
 
         while (false == ptnwdWorkerThreadNativeData->iPred)
         {
-            iRet = pthread_cond_timedwait(&ptnwdWorkerThreadNativeData->cond,
+            iRet = pthread_cond_timedwait(ptnwdWorkerThreadNativeData->cond.native_handle(),
                                           ptnwdWorkerThreadNativeData->mutex.native_handle(),
                                           &tsAbsTmo);
             if (0 != iRet)
@@ -1505,7 +1505,7 @@ namespace CorUnix
         ptnwdNativeWaitData->iPred = true;
 
         // Signal the condition
-        int iRet = pthread_cond_signal(&ptnwdNativeWaitData->cond);
+        int iRet = pthread_cond_signal(ptnwdNativeWaitData->cond.native_handle());
         if (0 != iRet)
         {
             ERROR("Failed to signal condition: pthread_cond_signal "
@@ -2380,16 +2380,15 @@ namespace CorUnix
 
     /////////////////////////////
     //                         //
-    //  _ThreadNativeWaitData  //
+    //  ThreadNativeWaitData  //
     //                         //
     /////////////////////////////
 
-    _ThreadNativeWaitData::~_ThreadNativeWaitData()
+    ThreadNativeWaitData::~ThreadNativeWaitData()
     {
         if (fInitialized)
         {
             fInitialized = false;
-            pthread_cond_destroy(&cond);
         }
     }
 
@@ -2446,10 +2445,6 @@ namespace CorUnix
     {
         PAL_ERROR palErr = NO_ERROR;
         uint32_t * pdwWaitState = NULL;
-        int iRet;
-        const int MaxUnavailableResourceRetries = 10;
-        int iEagains;
-
         m_shridWaitAwakened = RawSharedObjectAlloc(sizeof(uint32_t),
                                                    DefaultSharedPool);
         if (NULLSharedID == m_shridWaitAwakened)
@@ -2468,32 +2463,6 @@ namespace CorUnix
 
         VolatileStore<uint32_t>(pdwWaitState, TWS_ACTIVE);
         m_tsThreadState = TS_STARTING;
-
-        iEagains = 0;
-    Cond_retry:
-        iRet = pthread_cond_init(&m_tnwdNativeData.cond, NULL);
-        if (0 != iRet)
-        {
-            ERROR("Failed creating thread synchronization condition "
-                  "[error=%d (%s)]\n", iRet, strerror(iRet));
-            if (EAGAIN == iRet && MaxUnavailableResourceRetries >= ++iEagains)
-            {
-                poll(NULL, 0, std::min(100,10*iEagains));
-                goto Cond_retry;
-            }
-            else if (ENOMEM == iRet)
-            {
-                palErr = ERROR_NOT_ENOUGH_MEMORY;
-            }
-            else
-            {
-                palErr = ERROR_INTERNAL_ERROR;
-            }
-            goto IPrC_exit;
-        }
-
-        m_tnwdNativeData.fInitialized = true;
-
     IPrC_exit:
         if (NO_ERROR != palErr)
         {
