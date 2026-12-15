@@ -1425,26 +1425,16 @@ namespace CorUnix
     PAL_ERROR CPalSynchronizationManager::SignalThreadCondition(
         ThreadNativeWaitData * ptnwdNativeWaitData)
     {
-        PAL_ERROR palErr = NO_ERROR;
-
-        // Lock the mutex
-        std::unique_lock lock{ptnwdNativeWaitData->mutex};
-
-        // Set the predicate
-        ptnwdNativeWaitData->iPred = true;
-
-        // Signal the condition
-        int iRet = pthread_cond_signal(ptnwdNativeWaitData->cond.native_handle());
-        if (0 != iRet)
         {
-            ERROR("Failed to signal condition: pthread_cond_signal "
-                  "returned %d [errno=%d (%s)]\n", iRet, errno,
-                  strerror(errno));
-            palErr = ERROR_INTERNAL_ERROR;
+            // set the predicate under the mutex
+            std::unique_lock lock{ptnwdNativeWaitData->mutex};
+            ptnwdNativeWaitData->iPred = true;
         }
 
-        // Unlock the mutex automatically
-        return palErr;
+        // Signal the condition outside the mutex to prevent spurious wakeup
+        ptnwdNativeWaitData->cond.notify_one();
+
+        return NO_ERROR;
     }
 
 
