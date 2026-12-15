@@ -1231,18 +1231,15 @@ namespace CorUnix
     --*/
     PAL_ERROR CPalSynchronizationManager::PrepareForShutdown()
     {
+        auto span = chakra::Span::create("CPalSynchronizationManager::PrepareForShutdown");
         PAL_ERROR palErr = NO_ERROR;
         int32_t lInit;
         CPalSynchronizationManager * pSynchManager = GetInstance();
         CPalThread * pthrCurrent = InternalGetCurrentThread();
-        int iRet;
         ThreadNativeWaitData * ptnwdWorkerThreadNativeData;
-        struct timespec tsAbsTmo = { 0, 0 };
 
         lInit = InterlockedCompareExchange(&s_lInitStatus,
             SynchMgrStatusShuttingDown, SynchMgrStatusRunning);
-
-        std::unique_lock<std::mutex> lock;
 
         if (static_cast<int32_t>(SynchMgrStatusRunning) != lInit)
         {
@@ -1279,43 +1276,21 @@ namespace CorUnix
         ptnwdWorkerThreadNativeData =
             &pSynchManager->m_pthrWorker->synchronizationInfo.m_tnwdNativeData;
 
-        palErr = GetAbsoluteTimeout(WorkerThreadTerminationTimeout, &tsAbsTmo);
-        if (NO_ERROR != palErr)
         {
-            ERROR("Failed to convert timeout to absolute timeout\n");
-            s_lInitStatus = SynchMgrStatusError;
-            goto PFS_exit;
-        }
+            const auto absolute_timeout =
+                std::chrono::system_clock::now() + std::chrono::milliseconds{WorkerThreadTerminationTimeout};
 
-        // Using the worker thread's predicate/condition/mutex
-        // to wait for worker thread to be done
-        lock = std::unique_lock{ptnwdWorkerThreadNativeData->mutex};
-
-        while (false == ptnwdWorkerThreadNativeData->iPred)
-        {
-            iRet = pthread_cond_timedwait(ptnwdWorkerThreadNativeData->cond.native_handle(),
-                                          ptnwdWorkerThreadNativeData->mutex.native_handle(),
-                                          &tsAbsTmo);
-            if (0 != iRet)
-            {
-                if (ETIMEDOUT == iRet)
-                {
-                    WARN("Timed out waiting for worker thread to exit "
-                         "(tmo=%u ms)\n", WorkerThreadTerminationTimeout);
-                }
-                else
-                {
-                    ERROR("pthread_cond_timedwait returned %d [errno=%d (%s)]\n",
-                          iRet, errno, strerror(errno));
-                }
-                break;
+            // Using the worker thread's predicate/condition/mutex
+            // to wait for worker thread to be done
+            std::unique_lock lock{ptnwdWorkerThreadNativeData->mutex};
+            const auto is_ready = ptnwdWorkerThreadNativeData->cond.wait_until(
+                lock, absolute_timeout, [&ptnwdWorkerThreadNativeData] { return ptnwdWorkerThreadNativeData->iPred; });
+            if (is_ready) {
+                ptnwdWorkerThreadNativeData->iPred = false;
+            } else {
+                chakra::Logger::warn("Timed out waiting for worker thread to exit");
             }
         }
-        if (0 == iRet)
-        {
-            ptnwdWorkerThreadNativeData->iPred = false;
-        }
-        lock.unlock();
 
     PFS_exit:
         if (NO_ERROR == palErr)
