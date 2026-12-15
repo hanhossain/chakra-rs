@@ -866,11 +866,6 @@ namespace CorUnix
         //
         // Utility static methods, no lock required
         //
-        static bool HasProcessExited(
-            uint32_t dwPid,
-            uint32_t * pdwExitCode,
-            bool * pfIsActualExitCode);
-
         static bool InterlockedAwaken(
             uint32_t *pWaitState,
             bool fAlertOnly);
