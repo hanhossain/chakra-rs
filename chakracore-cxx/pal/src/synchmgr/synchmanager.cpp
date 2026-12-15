@@ -2570,38 +2570,4 @@ namespace CorUnix
         }
         return false;
     }
-
-    /*++
-    Method:
-      CPalSynchronizationManager::GetAbsoluteTimeout
-
-    Converts a relative timeout to an absolute one, reelatively to the
-    current time.
-    --*/
-    PAL_ERROR CPalSynchronizationManager::GetAbsoluteTimeout(uint32_t dwTimeout,
-                                                 struct timespec * ptsAbsTmo)
-    {
-        PAL_ERROR palErr = NO_ERROR;
-        int iRet;
-
-        iRet = clock_gettime(CLOCK_REALTIME, ptsAbsTmo);
-
-        if (0 == iRet)
-        {
-            ptsAbsTmo->tv_sec  += dwTimeout / tccSecondsToMillieSeconds;
-            ptsAbsTmo->tv_nsec += (dwTimeout % tccSecondsToMillieSeconds) * tccMillieSecondsToNanoSeconds;
-            while (ptsAbsTmo->tv_nsec >= tccSecondsToNanoSeconds)
-            {
-                ptsAbsTmo->tv_sec  += 1;
-                ptsAbsTmo->tv_nsec -= tccSecondsToNanoSeconds;
-            }
-        }
-        else
-        {
-            palErr = ERROR_INTERNAL_ERROR;
-        }
-
-        return palErr;
-    }
-
 }

@@ -869,11 +869,6 @@ namespace CorUnix
         static bool InterlockedAwaken(
             uint32_t *pWaitState,
             bool fAlertOnly);
-
-        static PAL_ERROR GetAbsoluteTimeout(
-            uint32_t dwTimeout,
-            struct timespec * ptsAbsTmo);
-
     };
 }
 
