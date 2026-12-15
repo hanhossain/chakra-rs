@@ -124,32 +124,6 @@ See MSDN
 --*/
 int PAL_iswlower( char16_t c );
 
-#if defined(__APPLE__)
-/*--
-Function:
-  PAL_iswblank
-
-Returns TRUE if c is a Win32 "blank" character.
---*/
-int PAL_iswblank(char16_t c);
-
-/*--
-Function:
-  PAL_iswcntrl
-
-Returns TRUE if c is a control character.
---*/
-int PAL_iswcntrl(char16_t c);
-
-/*--
-Function:
-  PAL_iswcntrl
-
-Returns TRUE if c is a control character.
---*/
-int PAL_iswpunct(char16_t c);
-#endif  // defined(__APPLE__)
-
 #ifdef __cplusplus
 }
 #endif // __cplusplus
