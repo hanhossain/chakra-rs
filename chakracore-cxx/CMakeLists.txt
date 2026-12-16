@@ -89,7 +89,7 @@ else ()
     message(FATAL_ERROR "Only AMD64, ARM, and ARM64 are supported")
 endif ()
 
-add_compile_definitions(TARGET_64)
+add_compile_definitions(TARGET_64 INT32VAR=1)
 
 if (CAN_BUILD_WABT)
     add_compile_definitions(CAN_BUILD_WABT)

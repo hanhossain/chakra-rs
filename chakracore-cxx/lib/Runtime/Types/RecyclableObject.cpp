@@ -245,6 +245,12 @@ Var RecyclableObject::DefaultEntryPoint(RecyclableObject *function, CallInfo cal
                                     /* TODO-ERROR: args.Info.Count > 0? args[0] : nullptr); */);
 }
 
+PropertyId RecyclableObject::GetPropertyId(PropertyIndex index) { return Constants::NoProperty; }
+
+PropertyId RecyclableObject::GetPropertyId(BigPropertyIndex index) { return Constants::NoProperty; }
+
+PropertyIndex RecyclableObject::GetPropertyIndex(PropertyId propertyId) { return Constants::NoSlot; }
+
 PropertyQueryFlags RecyclableObject::HasPropertyQuery(PropertyId propertyId, _Inout_opt_ PropertyValueInfo *info) {
     return PropertyQueryFlags::Property_NotFound;
 }

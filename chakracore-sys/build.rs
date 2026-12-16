@@ -47,7 +47,8 @@ fn main() {
         .define("PROFILE_EXEC", None)
         .define("TARGET_64", None)
         .define("UNICODE", None)
-        .define("BIT64", Some("1"));
+        .define("BIT64", Some("1"))
+        .define("INT32VAR", Some("1"));
 
     if target_arch == "x86_64" {
         cxx_bridge.define("ENABLE_NATIVE_CODEGEN", Some("1"));

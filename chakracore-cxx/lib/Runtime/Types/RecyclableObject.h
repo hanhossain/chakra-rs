@@ -10,6 +10,7 @@
 #include "Library/DescriptorFlags.h"
 #include "Types/EnumeratorFlags.h"
 #include "Library/JavascriptHint.h"
+#include "Library/TagConstants.h"
 
 #include <cstdint>
 
@@ -143,11 +144,9 @@ public:
     BOOL GetItem(Var originalInstance, uint32_t index, Var *value, ScriptContext *requestContext);
     BOOL GetItemReference(Var originalInstance, uint32_t index, Var *value, ScriptContext *requestContext);
 
-    virtual PropertyId GetPropertyId(PropertyIndex index) { return Constants::NoProperty; }
-
-    virtual PropertyId GetPropertyId(BigPropertyIndex index) { return Constants::NoProperty; }
-
-    virtual PropertyIndex GetPropertyIndex(PropertyId propertyId) { return Constants::NoSlot; }
+    virtual PropertyId GetPropertyId(PropertyIndex index);
+    virtual PropertyId GetPropertyId(BigPropertyIndex index);
+    virtual PropertyIndex GetPropertyIndex(PropertyId propertyId);
 
     virtual int GetPropertyCount() { return 0; }
 
