@@ -30,1334 +30,1292 @@ class BackgroundParser;
 class BGParseManager;
 struct IActiveScriptDirect;
 
-namespace Js
-{
-    class ScriptContext;
-    class ScriptEditQuery;
-    class StringProfiler;
-    class DebugContext;
-    struct HaltCallback;
-    struct DebuggerOptionsCallback;
-    class ModuleRecordBase;
-    class SimpleDataCacheWrapper;
-}
+namespace Js {
+class ScriptContext;
+class ScriptEditQuery;
+class StringProfiler;
+class DebugContext;
+struct HaltCallback;
+struct DebuggerOptionsCallback;
+class ModuleRecordBase;
+class SimpleDataCacheWrapper;
+} // namespace Js
 
 // Created for every source buffer passed by host.
 // This structure has all the details.
-class SRCINFO
-{
+class SRCINFO {
     // We currently don't free SRCINFO object so we don't want to add extra variables here.
     // In future, when we do make it freeable and will be able to allocate more than one per Module,
     // we can move variables m_isGlobalFunc and m_isEval from FunctionBody.cpp here.
 public:
     typename WriteBarrierFieldTypeTraits<SourceContextInfo *>::Type sourceContextInfo;
-    typename WriteBarrierFieldTypeTraits<uint32_t>::Type dlnHost;             // Line number passed to ParseScriptText
-    typename WriteBarrierFieldTypeTraits<uint32_t>::Type ulColumnHost;        // Column number on the line where the parse script text started
-    typename WriteBarrierFieldTypeTraits<uint32_t>::Type lnMinHost;           // Line offset of first host-supplied line
-    typename WriteBarrierFieldTypeTraits<uint32_t>::Type ichMinHost;          // Range of host supplied characters
+    typename WriteBarrierFieldTypeTraits<uint32_t>::Type dlnHost; // Line number passed to ParseScriptText
+    typename WriteBarrierFieldTypeTraits<uint32_t>::Type
+        ulColumnHost; // Column number on the line where the parse script text started
+    typename WriteBarrierFieldTypeTraits<uint32_t>::Type lnMinHost; // Line offset of first host-supplied line
+    typename WriteBarrierFieldTypeTraits<uint32_t>::Type ichMinHost; // Range of host supplied characters
     typename WriteBarrierFieldTypeTraits<uint32_t>::Type ichLimHost;
-    typename WriteBarrierFieldTypeTraits<uint32_t>::Type ulCharOffset;        // Char offset of the source text relative to the document. (Populated using IActiveScriptContext)
+    typename WriteBarrierFieldTypeTraits<uint32_t>::Type
+        ulCharOffset; // Char offset of the source text relative to the document. (Populated using IActiveScriptContext)
     typename WriteBarrierFieldTypeTraits<Js::ModuleID>::Type moduleID;
     typename WriteBarrierFieldTypeTraits<uint32_t>::Type grfsi;
 
-    static SRCINFO* Copy(Recycler* recycler, const SRCINFO* srcInfo)
-    {
-        SRCINFO* copySrcInfo = RecyclerNew(recycler, SRCINFO, *srcInfo);
+    static SRCINFO *Copy(Recycler *recycler, const SRCINFO *srcInfo) {
+        SRCINFO *copySrcInfo = RecyclerNew(recycler, SRCINFO, *srcInfo);
         return copySrcInfo;
     }
 
-    SRCINFO()
-    {
-    }
-    SRCINFO(const SRCINFO& other)
-        :sourceContextInfo(other.sourceContextInfo),
-        dlnHost(other.dlnHost),
-        ulColumnHost(other.ulColumnHost),
-        lnMinHost(other.lnMinHost),
-        ichMinHost(other.ichMinHost),
-        ichLimHost(other.ichLimHost),
-        ulCharOffset(other.ulCharOffset),
-        moduleID(other.moduleID),
-        grfsi(other.grfsi)
-    {
-    }
-    SRCINFO(
-        SourceContextInfo*sourceContextInfo,
-        uint32_t dlnHost,
-        uint32_t ulColumnHost,
-        uint32_t lnMinHost,
-        uint32_t ichMinHost,
-        uint32_t ichLimHost,
-        uint32_t ulCharOffset,
-        Js::ModuleID moduleID,
-        uint32_t grfsi
-    ):sourceContextInfo(sourceContextInfo),
-        dlnHost(dlnHost),
-        ulColumnHost(ulColumnHost),
-        lnMinHost(lnMinHost),
-        ichMinHost(ichMinHost),
-        ichLimHost(ichLimHost),
-        ulCharOffset(ulCharOffset),
-        moduleID(moduleID),
-        grfsi(grfsi)
-    {
+    SRCINFO() {}
+
+    SRCINFO(const SRCINFO &other)
+        : sourceContextInfo(other.sourceContextInfo), dlnHost(other.dlnHost), ulColumnHost(other.ulColumnHost),
+          lnMinHost(other.lnMinHost), ichMinHost(other.ichMinHost), ichLimHost(other.ichLimHost),
+          ulCharOffset(other.ulCharOffset), moduleID(other.moduleID), grfsi(other.grfsi) {}
+
+    SRCINFO(SourceContextInfo *sourceContextInfo, uint32_t dlnHost, uint32_t ulColumnHost, uint32_t lnMinHost,
+            uint32_t ichMinHost, uint32_t ichLimHost, uint32_t ulCharOffset, Js::ModuleID moduleID, uint32_t grfsi)
+        : sourceContextInfo(sourceContextInfo), dlnHost(dlnHost), ulColumnHost(ulColumnHost), lnMinHost(lnMinHost),
+          ichMinHost(ichMinHost), ichLimHost(ichLimHost), ulCharOffset(ulCharOffset), moduleID(moduleID), grfsi(grfsi) {
     }
 };
 
-struct CustomExternalObjectOperations
-{
+struct CustomExternalObjectOperations {
     size_t offsetOfOperationsUsage;
     uint32_t operationFlagEquals;
     uint32_t operationFlagStrictEquals;
 };
 
-enum ExternalJitData
-{
-    ExternalJitData_CustomExternalObjectOperations
+enum ExternalJitData { ExternalJitData_CustomExternalObjectOperations };
+
+enum LoadScriptFlag {
+    LoadScriptFlag_None = 0x0,
+    LoadScriptFlag_Expression = 0x1, // the script returns a value.
+    LoadScriptFlag_disableDeferredParse = 0x2, // do not defer-parse the code.
+    LoadScriptFlag_isByteCodeBufferForLibrary = 0x4, // for bytecode buffer
+    LoadScriptFlag_disableAsmJs = 0x8, // disable parse as asmjs. The code is not conform to asmjs requirement.
+    LoadScriptFlag_Module = 0x10, // input script is module code.
+    LoadScriptFlag_isFunction = 0x20, // input script is in a function scope, not global code.
+    LoadScriptFlag_Utf8Source = 0x40, // input buffer is utf8 encoded.
+    LoadScriptFlag_LibraryCode = 0x80, // for debugger, indicating 'not my code'
+    LoadScriptFlag_ExternalArrayBuffer = 0x100, // for ExternalArrayBuffer
+    LoadScriptFlag_CreateParserState = 0x200, // create the parser state cache while parsing.
+    LoadScriptFlag_StrictMode = 0x400 // parse using strict mode semantics
 };
 
-enum LoadScriptFlag
-{
-    LoadScriptFlag_None         = 0x0,
-    LoadScriptFlag_Expression   = 0x1,                  // the script returns a value.
-    LoadScriptFlag_disableDeferredParse = 0x2,          // do not defer-parse the code.
-    LoadScriptFlag_isByteCodeBufferForLibrary = 0x4,    // for bytecode buffer
-    LoadScriptFlag_disableAsmJs = 0x8,                  // disable parse as asmjs. The code is not conform to asmjs requirement.
-    LoadScriptFlag_Module = 0x10,                       // input script is module code.
-    LoadScriptFlag_isFunction = 0x20,                   // input script is in a function scope, not global code.
-    LoadScriptFlag_Utf8Source = 0x40,                   // input buffer is utf8 encoded.
-    LoadScriptFlag_LibraryCode = 0x80,                  // for debugger, indicating 'not my code'
-    LoadScriptFlag_ExternalArrayBuffer = 0x100,         // for ExternalArrayBuffer
-    LoadScriptFlag_CreateParserState = 0x200,           // create the parser state cache while parsing.
-    LoadScriptFlag_StrictMode = 0x400                   // parse using strict mode semantics
-};
-
-enum class ScriptContextPrivilegeLevel
-{
-    Low,
-    Medium,
-    High
-};
+enum class ScriptContextPrivilegeLevel { Low, Medium, High };
 
 #ifdef INLINE_CACHE_STATS
 // Used to store inline cache stats
 
-struct InlineCacheData
-{
+struct InlineCacheData {
     uint hits;
     uint misses;
     uint collisions;
     bool isGetCache;
     Js::PropertyId propertyId;
 
-    InlineCacheData() : hits(0), misses(0), collisions(0), isGetCache(false), propertyId(Js::PropertyIds::_none) { }
+    InlineCacheData() : hits(0), misses(0), collisions(0), isGetCache(false), propertyId(Js::PropertyIds::_none) {}
 };
 
 #endif
 
-class HostScriptContext
-{
+class HostScriptContext {
 public:
-    HostScriptContext(Js::ScriptContext* inScriptContext) { this->scriptContext = inScriptContext; }
+    HostScriptContext(Js::ScriptContext *inScriptContext) { this->scriptContext = inScriptContext; }
+
     virtual void Delete() = 0;
-    virtual int32_t GetPreviousHostScriptContext(__deref_out HostScriptContext** ppUnkCaller) = 0;
+    virtual int32_t GetPreviousHostScriptContext(__deref_out HostScriptContext **ppUnkCaller) = 0;
     virtual int32_t PushHostScriptContext() = 0;
     virtual void PopHostScriptContext() = 0;
 
     virtual int32_t SetCaller(IUnknown *punkNew, IUnknown **ppunkPrev) = 0;
-    virtual int32_t GetDispatchExCaller(__deref_out void** dispatchExCaller) = 0;
-    virtual void ReleaseDispatchExCaller(void* dispatchExCaler) = 0;
-    virtual Js::ModuleRoot * GetModuleRoot(int moduleID) = 0;
-    virtual int32_t CheckCrossDomainScriptContext(Js::ScriptContext* scriptContext) = 0;
+    virtual int32_t GetDispatchExCaller(__deref_out void **dispatchExCaller) = 0;
+    virtual void ReleaseDispatchExCaller(void *dispatchExCaler) = 0;
+    virtual Js::ModuleRoot *GetModuleRoot(int moduleID) = 0;
+    virtual int32_t CheckCrossDomainScriptContext(Js::ScriptContext *scriptContext) = 0;
 
-    virtual int32_t GetHostContextUrl(unsigned long hostSourceContext, BSTR& pUrl) = 0;
+    virtual int32_t GetHostContextUrl(unsigned long hostSourceContext, BSTR &pUrl) = 0;
     virtual BOOL HasCaller() = 0;
     virtual void CleanDynamicCodeCache() = 0;
-    virtual int32_t VerifyDOMSecurity(Js::ScriptContext* targetContext, Js::Var obj) = 0;
+    virtual int32_t VerifyDOMSecurity(Js::ScriptContext *targetContext, Js::Var obj) = 0;
 
     virtual int32_t CheckEvalRestriction() = 0;
-    virtual int32_t HostExceptionFromHRESULT(int32_t hr, Js::Var* outError) = 0;
+    virtual int32_t HostExceptionFromHRESULT(int32_t hr, Js::Var *outError) = 0;
 
     virtual int32_t GetExternalJitData(ExternalJitData id, void *data) = 0;
     virtual int32_t SetDispatchInvoke(Js::JavascriptMethod dispatchInvoke) = 0;
     virtual int32_t EnqueuePromiseTask(Js::Var varTask) = 0;
 
-    virtual int32_t FetchImportedModule(Js::ModuleRecordBase* referencingModule, LPCOLESTR specifier, Js::ModuleRecordBase** dependentModuleRecord) = 0;
-    virtual int32_t FetchImportedModuleFromScript(unsigned long dwReferencingSourceContext, LPCOLESTR specifier, Js::ModuleRecordBase** dependentModuleRecord) = 0;
-    virtual int32_t NotifyHostAboutModuleReady(Js::ModuleRecordBase* referencingModule, Js::Var exceptionVar) = 0;
-    virtual int32_t InitializeImportMeta(Js::ModuleRecordBase* referencingModule, Js::Var importMetaObject) = 0;
-    virtual bool ReportModuleCompletion(Js::ModuleRecordBase* module, Js::Var exception) = 0;
+    virtual int32_t FetchImportedModule(Js::ModuleRecordBase *referencingModule, LPCOLESTR specifier,
+                                        Js::ModuleRecordBase **dependentModuleRecord) = 0;
+    virtual int32_t FetchImportedModuleFromScript(unsigned long dwReferencingSourceContext, LPCOLESTR specifier,
+                                                  Js::ModuleRecordBase **dependentModuleRecord) = 0;
+    virtual int32_t NotifyHostAboutModuleReady(Js::ModuleRecordBase *referencingModule, Js::Var exceptionVar) = 0;
+    virtual int32_t InitializeImportMeta(Js::ModuleRecordBase *referencingModule, Js::Var importMetaObject) = 0;
+    virtual bool ReportModuleCompletion(Js::ModuleRecordBase *module, Js::Var exception) = 0;
 
     virtual int32_t ThrowIfFailed(int32_t hr) = 0;
 
-    Js::ScriptContext* GetScriptContext() { return scriptContext; }
+    Js::ScriptContext *GetScriptContext() { return scriptContext; }
 
-    virtual bool SetCrossSiteForFunctionType(Js::JavascriptFunction * function) = 0;
+    virtual bool SetCrossSiteForFunctionType(Js::JavascriptFunction *function) = 0;
 #if DBG_DUMP || defined(PROFILE_EXEC)
-    virtual void EnsureParentInfo(Js::ScriptContext* scriptContext = NULL) = 0;
+    virtual void EnsureParentInfo(Js::ScriptContext *scriptContext = NULL) = 0;
 #endif
 #if DBG
     virtual bool IsHostCrossSiteThunk(Js::JavascriptMethod address) = 0;
 #endif
 private:
-    Js::ScriptContext* scriptContext;
+    Js::ScriptContext *scriptContext;
 };
 
-class HostStream
-{
+class HostStream {
 public:
-    virtual byte * ExtendBuffer(byte *oldBuffer, size_t newSize, size_t *allocatedSize) = 0;
-    virtual bool WriteHostObject(void* data) = 0;
+    virtual byte *ExtendBuffer(byte *oldBuffer, size_t newSize, size_t *allocatedSize) = 0;
+    virtual bool WriteHostObject(void *data) = 0;
 };
 
-class HostReadStream
-{
+class HostReadStream {
 public:
     virtual Js::Var ReadHostObject() = 0;
 };
 
-namespace Js
-{
+namespace Js {
 
 #pragma pack(push, 1)
-    struct StackFrameInfo
-    {
-        StackFrameInfo() { }
-        StackFrameInfo(unsigned long _scriptContextID
-            , uint32_t _sourceLocationLineNumber
-            , uint32_t _sourceLocationColumnNumber
-            , uint32_t _methodIDOrNameIndex
-            , uint8_t _isFrameIndex)
-            : scriptContextID(_scriptContextID)
-            , sourceLocationLineNumber(_sourceLocationLineNumber)
-            , sourceLocationColumnNumber(_sourceLocationColumnNumber)
-            , methodIDOrNameIndex(_methodIDOrNameIndex)
-            , isFrameIndex(_isFrameIndex)
-        { }
 
-        unsigned long scriptContextID;
-        uint32_t sourceLocationLineNumber;
-        uint32_t sourceLocationColumnNumber;
-        uint32_t methodIDOrNameIndex;
-        uint8_t  isFrameIndex;
-    };
+struct StackFrameInfo {
+    StackFrameInfo() {}
+
+    StackFrameInfo(unsigned long _scriptContextID, uint32_t _sourceLocationLineNumber,
+                   uint32_t _sourceLocationColumnNumber, uint32_t _methodIDOrNameIndex, uint8_t _isFrameIndex)
+        : scriptContextID(_scriptContextID), sourceLocationLineNumber(_sourceLocationLineNumber),
+          sourceLocationColumnNumber(_sourceLocationColumnNumber), methodIDOrNameIndex(_methodIDOrNameIndex),
+          isFrameIndex(_isFrameIndex) {}
+
+    unsigned long scriptContextID;
+    uint32_t sourceLocationLineNumber;
+    uint32_t sourceLocationColumnNumber;
+    uint32_t methodIDOrNameIndex;
+    uint8_t isFrameIndex;
+};
+
 #pragma pack(pop)
 
-    class ScriptConfiguration
-    {
-    public:
-        ScriptConfiguration(const ThreadConfiguration * const threadConfig, const bool isOptimizedForManyInstances) :
-            NoNative(Configuration::Global.flags.NoNative),
-            NoDynamicThunks(false),
-            isOptimizedForManyInstances(isOptimizedForManyInstances),
-            threadConfig(threadConfig)
-        {
-        }
+class ScriptConfiguration {
+public:
+    ScriptConfiguration(const ThreadConfiguration *const threadConfig, const bool isOptimizedForManyInstances)
+        : NoNative(Configuration::Global.flags.NoNative), NoDynamicThunks(false),
+          isOptimizedForManyInstances(isOptimizedForManyInstances), threadConfig(threadConfig) {}
 
-#define FORWARD_THREAD_CONFIG(flag) inline bool flag() const { return threadConfig->flag(); }
+#define FORWARD_THREAD_CONFIG(flag)                                                                                    \
+    inline bool flag() const { return threadConfig->flag(); }
 #define FLAG(threadFlag, globalFlag) FORWARD_THREAD_CONFIG(threadFlag)
 #define FLAG_RELEASE(threadFlag, globalFlag) FORWARD_THREAD_CONFIG(threadFlag)
 #include "Base/ThreadConfigFlagsList.h"
+
 #undef FLAG_RELEASE
 #undef FLAG
 #undef FORWARD_THREAD_CONFIG
 
-        void ForceNoDynamicThunks() { this->NoDynamicThunks = true; }
-        bool IsNoDynamicThunks() const { return this->NoDynamicThunks; }
+    void ForceNoDynamicThunks() { this->NoDynamicThunks = true; }
 
-        void ForceNoNative() { this->NoNative = true; }
-        void ForceNative() { this->NoNative = false; }
-        bool IsNoNative() const { return this->NoNative; }
+    bool IsNoDynamicThunks() const { return this->NoDynamicThunks; }
 
-        void SetCanOptimizeGlobalLookupFlag(BOOL f){ this->fCanOptimizeGlobalLookup = f;}
-        BOOL CanOptimizeGlobalLookup() const { return this->fCanOptimizeGlobalLookup;}
-        bool IsOptimizedForManyInstances() const { return isOptimizedForManyInstances; }
-        void CopyFrom(ScriptConfiguration& other)
-        {
-            this->NoNative = other.NoNative;
-            this->fCanOptimizeGlobalLookup = other.fCanOptimizeGlobalLookup;
-        }
+    void ForceNoNative() { this->NoNative = true; }
 
-    private:
-        // Per script configurations
-        bool NoNative;
-        bool NoDynamicThunks;
-        BOOL fCanOptimizeGlobalLookup;
-        const bool isOptimizedForManyInstances;
-        const ThreadConfiguration * const threadConfig;
-    };
+    void ForceNative() { this->NoNative = false; }
 
-    struct ScriptEntryExitRecord
-    {
-        bool hasCaller : 1;
-        bool hasReentered : 1;
+    bool IsNoNative() const { return this->NoNative; }
+
+    void SetCanOptimizeGlobalLookupFlag(BOOL f) { this->fCanOptimizeGlobalLookup = f; }
+
+    BOOL CanOptimizeGlobalLookup() const { return this->fCanOptimizeGlobalLookup; }
+
+    bool IsOptimizedForManyInstances() const { return isOptimizedForManyInstances; }
+
+    void CopyFrom(ScriptConfiguration &other) {
+        this->NoNative = other.NoNative;
+        this->fCanOptimizeGlobalLookup = other.fCanOptimizeGlobalLookup;
+    }
+
+private:
+    // Per script configurations
+    bool NoNative;
+    bool NoDynamicThunks;
+    BOOL fCanOptimizeGlobalLookup;
+    const bool isOptimizedForManyInstances;
+    const ThreadConfiguration *const threadConfig;
+};
+
+struct ScriptEntryExitRecord {
+    bool hasCaller : 1;
+    bool hasReentered : 1;
 #if DBG_DUMP
-        bool isCallRoot : 1;
+    bool isCallRoot : 1;
 #endif
 #if DBG || defined(PROFILE_EXEC)
-        bool leaveForHost : 1;
+    bool leaveForHost : 1;
 #endif
 #if DBG
-        bool leaveForAsyncHostOperation : 1;
+    bool leaveForAsyncHostOperation : 1;
 #endif
 #ifdef CHECK_STACKWALK_EXCEPTION
-        bool ignoreStackWalkException: 1;
+    bool ignoreStackWalkException : 1;
 #endif
-        Js::ImplicitCallFlags savedImplicitCallFlags;
+    Js::ImplicitCallFlags savedImplicitCallFlags;
 
-        void * returnAddrOfScriptEntryFunction;
-        void * addrOfReturnAddrOfScriptEntryFunction;
-        void * frameIdOfScriptExitFunction; // the frameAddres in x86, the return address in amd64/arm_soc
-        ScriptContext * scriptContext;
-        struct ScriptEntryExitRecord * next;
+    void *returnAddrOfScriptEntryFunction;
+    void *addrOfReturnAddrOfScriptEntryFunction;
+    void *frameIdOfScriptExitFunction; // the frameAddres in x86, the return address in amd64/arm_soc
+    ScriptContext *scriptContext;
+    struct ScriptEntryExitRecord *next;
 
 #ifdef EXCEPTION_CHECK
-        ExceptionType handledExceptionType;
+    ExceptionType handledExceptionType;
 #endif
-    };
+};
 
 #if ENABLE_NATIVE_CODEGEN
-    /*
-    * This class caches jitted func address ranges.
-    * This is to facilitate WER scenarios to use this cache for checking native addresses.
-    */
-    class JITPageAddrToFuncRangeCache
-    {
-    public:
-        typedef JsUtil::BaseDictionary<void *, uint, HeapAllocator> RangeMap;
-        typedef JsUtil::BaseDictionary<void *, RangeMap*, HeapAllocator, PrimeSizePolicy> JITPageAddrToFuncRangeMap;
-        typedef JsUtil::BaseDictionary<void *, uint, HeapAllocator, PrimeSizePolicy> LargeJITFuncAddrToSizeMap;
+/*
+ * This class caches jitted func address ranges.
+ * This is to facilitate WER scenarios to use this cache for checking native addresses.
+ */
+class JITPageAddrToFuncRangeCache {
+public:
+    typedef JsUtil::BaseDictionary<void *, uint, HeapAllocator> RangeMap;
+    typedef JsUtil::BaseDictionary<void *, RangeMap *, HeapAllocator, PrimeSizePolicy> JITPageAddrToFuncRangeMap;
+    typedef JsUtil::BaseDictionary<void *, uint, HeapAllocator, PrimeSizePolicy> LargeJITFuncAddrToSizeMap;
 
-    private:
-        JITPageAddrToFuncRangeMap * jitPageAddrToFuncRangeMap;
-        LargeJITFuncAddrToSizeMap * largeJitFuncToSizeMap;
+private:
+    JITPageAddrToFuncRangeMap *jitPageAddrToFuncRangeMap;
+    LargeJITFuncAddrToSizeMap *largeJitFuncToSizeMap;
 
-        static std::recursive_mutex cs;
+    static std::recursive_mutex cs;
 
-    public:
-        JITPageAddrToFuncRangeCache() :jitPageAddrToFuncRangeMap(nullptr), largeJitFuncToSizeMap(nullptr) {}
-        ~JITPageAddrToFuncRangeCache()
-        {
-            ClearCache();
-        }
-        void ClearCache();
-        void AddFuncRange(void * address, uint bytes);
-        void RemoveFuncRange(void * address);
-        void * GetPageAddr(void * address);
-        bool IsNativeAddr(void * address);
-        static std::recursive_mutex& GetMutex() { return cs; }
-    };
+public:
+    JITPageAddrToFuncRangeCache() : jitPageAddrToFuncRangeMap(nullptr), largeJitFuncToSizeMap(nullptr) {}
+
+    ~JITPageAddrToFuncRangeCache() { ClearCache(); }
+
+    void ClearCache();
+    void AddFuncRange(void *address, uint bytes);
+    void RemoveFuncRange(void *address);
+    void *GetPageAddr(void *address);
+    bool IsNativeAddr(void *address);
+
+    static std::recursive_mutex &GetMutex() { return cs; }
+};
 #endif
 
-    class ScriptContext : public ScriptContextBase, public ScriptContextInfo
-    {
-        friend class LowererMD;
-        friend class RemoteScriptContext;
-        friend class GlobalObject; // InitializeCache
-        friend class SourceTextModuleRecord; // for module bytecode gen.
+class ScriptContext : public ScriptContextBase, public ScriptContextInfo {
+    friend class LowererMD;
+    friend class RemoteScriptContext;
+    friend class GlobalObject; // InitializeCache
+    friend class SourceTextModuleRecord; // for module bytecode gen.
 
 #if ENABLE_NATIVE_CODEGEN
-    public:
-        static uint32_t GetThreadContextOffset() { return offsetof(ScriptContext, threadContext); }
-        static uint32_t GetOptimizationOverridesOffset() { return offsetof(ScriptContext, optimizationOverrides); }
-        static uint32_t GetRecyclerOffset() { return offsetof(ScriptContext, recycler); }
-        static uint32_t GetNumberAllocatorOffset() { return offsetof(ScriptContext, numberAllocator); }
+public:
+    static uint32_t GetThreadContextOffset() { return offsetof(ScriptContext, threadContext); }
 
-        JITPageAddrToFuncRangeCache * GetJitFuncRangeCache();
-    private:
-        JITPageAddrToFuncRangeCache * jitFuncRangeCache;
+    static uint32_t GetOptimizationOverridesOffset() { return offsetof(ScriptContext, optimizationOverrides); }
+
+    static uint32_t GetRecyclerOffset() { return offsetof(ScriptContext, recycler); }
+
+    static uint32_t GetNumberAllocatorOffset() { return offsetof(ScriptContext, numberAllocator); }
+
+    JITPageAddrToFuncRangeCache *GetJitFuncRangeCache();
+
+private:
+    JITPageAddrToFuncRangeCache *jitFuncRangeCache;
 #endif
-    public:
-        ScriptContext *next;
-        ScriptContext *prev;
-        bool IsRegistered() { return next != nullptr || prev != nullptr || threadContext->GetScriptContextList() == this; }
+public:
+    ScriptContext *next;
+    ScriptContext *prev;
 
-        ScriptContextOptimizationOverrideInfo optimizationOverrides;
+    bool IsRegistered() { return next != nullptr || prev != nullptr || threadContext->GetScriptContextList() == this; }
 
-        Js::JavascriptMethod CurrentThunk;
-        Js::JavascriptMethod CurrentCrossSiteThunk;
-        Js::JavascriptMethod DeferredParsingThunk;
-        Js::JavascriptMethod DeferredDeserializationThunk;
-        Js::JavascriptMethod DispatchDefaultInvoke;
-        Js::JavascriptMethod DispatchProfileInvoke;
+    ScriptContextOptimizationOverrideInfo optimizationOverrides;
 
-        const ScriptContextBase* GetScriptContextBase() const { return static_cast<const ScriptContextBase*>(this); }
+    Js::JavascriptMethod CurrentThunk;
+    Js::JavascriptMethod CurrentCrossSiteThunk;
+    Js::JavascriptMethod DeferredParsingThunk;
+    Js::JavascriptMethod DeferredDeserializationThunk;
+    Js::JavascriptMethod DispatchDefaultInvoke;
+    Js::JavascriptMethod DispatchProfileInvoke;
 
-        void RedeferFunctionBodies(ActiveFunctionSet *pActive, uint inactiveThreshold);
-        bool DoUndeferGlobalFunctions() const;
+    const ScriptContextBase *GetScriptContextBase() const { return static_cast<const ScriptContextBase *>(this); }
 
-        bool IsUndeclBlockVar(Var var) const { return this->javascriptLibrary->IsUndeclBlockVar(var); }
+    void RedeferFunctionBodies(ActiveFunctionSet *pActive, uint inactiveThreshold);
+    bool DoUndeferGlobalFunctions() const;
 
-        void TrackPid(const PropertyRecord* propertyRecord);
-        void TrackPid(PropertyId propertyId);
+    bool IsUndeclBlockVar(Var var) const { return this->javascriptLibrary->IsUndeclBlockVar(var); }
 
-        bool IsTrackedPropertyId(Js::PropertyId propertyId);
-        void InvalidateHostObjects()
-        {
-            AssertMsg(!isClosed, "Host Object invalidation should occur before the engine is fully closed. Figure our how isClosed got set beforehand.");
-            isInvalidatedForHostObjects = true;
+    void TrackPid(const PropertyRecord *propertyRecord);
+    void TrackPid(PropertyId propertyId);
+
+    bool IsTrackedPropertyId(Js::PropertyId propertyId);
+
+    void InvalidateHostObjects() {
+        AssertMsg(!isClosed,
+                  "Host Object invalidation should occur before the engine is fully closed. Figure our how isClosed "
+                  "got set beforehand.");
+        isInvalidatedForHostObjects = true;
+    }
+
+    bool IsInvalidatedForHostObjects() { return isInvalidatedForHostObjects; }
+
+    void SetPrivilegeLevel(ScriptContextPrivilegeLevel level) { this->scriptContextPrivilegeLevel = level; }
+
+    ScriptContextPrivilegeLevel GetPrivilegeLevel() { return this->scriptContextPrivilegeLevel; }
+
+    void SetIsDiagnosticsScriptContext(bool);
+
+    bool IsDiagnosticsScriptContext() const { return this->isDiagnosticsScriptContext; }
+
+    bool IsRunningScript() const { return this->threadContext->GetScriptEntryExit() != nullptr; }
+
+    typedef JsUtil::List<RecyclerWeakReference<Utf8SourceInfo> *, Recycler, false, Js::WeakRefFreeListedRemovePolicy>
+        CalleeSourceList;
+    RecyclerRootPtr<CalleeSourceList> calleeUtf8SourceInfoList;
+    void AddCalleeSourceInfoToList(Utf8SourceInfo *sourceInfo);
+
+    bool HaveCalleeSources() { return calleeUtf8SourceInfoList && !calleeUtf8SourceInfoList->Empty(); }
+
+    template <class TMapFunction>
+    void MapCalleeSources(TMapFunction map) {
+        if (this->HaveCalleeSources()) {
+            calleeUtf8SourceInfoList->Map([&](uint i, RecyclerWeakReference<Js::Utf8SourceInfo> *sourceInfoWeakRef) {
+                if (calleeUtf8SourceInfoList->IsItemValid(i)) {
+                    Js::Utf8SourceInfo *sourceInfo = sourceInfoWeakRef->Get();
+                    map(sourceInfo);
+                }
+            });
         }
-        bool IsInvalidatedForHostObjects()
-        {
-            return isInvalidatedForHostObjects;
+        if (calleeUtf8SourceInfoList) {
+            calleeUtf8SourceInfoList.Unroot(this->GetRecycler());
         }
+    }
 
-        void SetPrivilegeLevel(ScriptContextPrivilegeLevel level) { this->scriptContextPrivilegeLevel = level; }
-        ScriptContextPrivilegeLevel GetPrivilegeLevel() { return this->scriptContextPrivilegeLevel; }
-        void SetIsDiagnosticsScriptContext(bool);
-        bool IsDiagnosticsScriptContext() const { return this->isDiagnosticsScriptContext; }
+    bool IsExceptionWrapperForBuiltInsEnabled();
+    static bool IsExceptionWrapperForBuiltInsEnabled(ScriptContext *scriptContext);
+    static bool IsExceptionWrapperForHelpersEnabled(ScriptContext *scriptContext);
 
-        bool IsRunningScript() const { return this->threadContext->GetScriptEntryExit() != nullptr; }
+    bool IsEnumerateNonUserFunctionsOnly() const { return m_enumerateNonUserFunctionsOnly; }
 
-        typedef JsUtil::List<RecyclerWeakReference<Utf8SourceInfo>*, Recycler, false, Js::WeakRefFreeListedRemovePolicy> CalleeSourceList;
-        RecyclerRootPtr<CalleeSourceList> calleeUtf8SourceInfoList;
-        void AddCalleeSourceInfoToList(Utf8SourceInfo* sourceInfo);
-        bool HaveCalleeSources() { return calleeUtf8SourceInfoList && !calleeUtf8SourceInfoList->Empty(); }
+    bool IsTraceDomCall() const { return false; }
 
-        template<class TMapFunction>
-        void MapCalleeSources(TMapFunction map)
-        {
-            if (this->HaveCalleeSources())
-            {
-                calleeUtf8SourceInfoList->Map([&](uint i, RecyclerWeakReference<Js::Utf8SourceInfo>* sourceInfoWeakRef)
-                {
-                    if (calleeUtf8SourceInfoList->IsItemValid(i))
-                    {
-                        Js::Utf8SourceInfo* sourceInfo = sourceInfoWeakRef->Get();
-                        map(sourceInfo);
-                    }
-                });
-            }
-            if (calleeUtf8SourceInfoList)
-            {
-                calleeUtf8SourceInfoList.Unroot(this->GetRecycler());
-            }
-        }
+    InlineCache *GetValueOfInlineCache() const { return valueOfInlineCache; }
 
-        bool IsExceptionWrapperForBuiltInsEnabled();
-        static bool IsExceptionWrapperForBuiltInsEnabled(ScriptContext* scriptContext);
-        static bool IsExceptionWrapperForHelpersEnabled(ScriptContext* scriptContext);
-        bool IsEnumerateNonUserFunctionsOnly() const { return m_enumerateNonUserFunctionsOnly; }
-        bool IsTraceDomCall() const { return false; }
+    InlineCache *GetToStringInlineCache() const { return toStringInlineCache; }
 
-        InlineCache * GetValueOfInlineCache() const { return valueOfInlineCache;}
-        InlineCache * GetToStringInlineCache() const { return toStringInlineCache; }
+    NoSpecialPropertyScriptRegistry *GetNoSpecialPropertyRegistry() { return &this->noSpecialPropertyRegistry; }
 
-        NoSpecialPropertyScriptRegistry* GetNoSpecialPropertyRegistry() { return &this->noSpecialPropertyRegistry; }
-        OnlyWritablePropertyScriptRegistry* GetOnlyWritablePropertyRegistry() { return &this->onlyWritablePropertyRegistry; }
-    private:
+    OnlyWritablePropertyScriptRegistry *GetOnlyWritablePropertyRegistry() {
+        return &this->onlyWritablePropertyRegistry;
+    }
 
-        JavascriptFunction* GenerateRootFunction(ParseNodeProg * parseTree, uint sourceIndex, Parser* parser, uint32_t grfscr, CompileScriptException * pse, const char16_t *rootDisplayName);
+private:
+    JavascriptFunction *GenerateRootFunction(ParseNodeProg *parseTree, uint sourceIndex, Parser *parser,
+                                             uint32_t grfscr, CompileScriptException *pse,
+                                             const char16_t *rootDisplayName);
 
-        typedef void (*EventHandler)(ScriptContext *);
-        NoSpecialPropertyScriptRegistry noSpecialPropertyRegistry;
-        OnlyWritablePropertyScriptRegistry onlyWritablePropertyRegistry;
+    typedef void (*EventHandler)(ScriptContext *);
+    NoSpecialPropertyScriptRegistry noSpecialPropertyRegistry;
+    OnlyWritablePropertyScriptRegistry onlyWritablePropertyRegistry;
 
-        ArenaAllocator generalAllocator;
+    ArenaAllocator generalAllocator;
 
-        ArenaAllocator dynamicProfileInfoAllocator;
-        InlineCacheAllocator inlineCacheAllocator;
-        CacheAllocator isInstInlineCacheAllocator;
-        CacheAllocator enumeratorCacheAllocator;
+    ArenaAllocator dynamicProfileInfoAllocator;
+    InlineCacheAllocator inlineCacheAllocator;
+    CacheAllocator isInstInlineCacheAllocator;
+    CacheAllocator enumeratorCacheAllocator;
 
-        ArenaAllocator* interpreterArena;
+    ArenaAllocator *interpreterArena;
 
-        bool startupComplete; // Indicates if the heuristic startup phase for this script context is complete
-        bool isInvalidatedForHostObjects;  // Indicates that we've invalidate all objects in the host so stop calling them.
-        bool m_enumerateNonUserFunctionsOnly; // Indicates that recycler enumeration callback will consider only non-user functions (which are built-ins, external, winrt etc).
+    bool startupComplete; // Indicates if the heuristic startup phase for this script context is complete
+    bool isInvalidatedForHostObjects; // Indicates that we've invalidate all objects in the host so stop calling them.
+    bool m_enumerateNonUserFunctionsOnly; // Indicates that recycler enumeration callback will consider only non-user
+                                          // functions (which are built-ins, external, winrt etc).
 
-        ThreadContext* threadContext;
-        TypeId  directHostTypeId;
+    ThreadContext *threadContext;
+    TypeId directHostTypeId;
 
-        InlineCache * valueOfInlineCache;
-        InlineCache * toStringInlineCache;
+    InlineCache *valueOfInlineCache;
+    InlineCache *toStringInlineCache;
 
-        std::unordered_set<PropertyId> int_const_props_on_global_object_;
-        std::unordered_set<PropertyId> int_const_props_on_global_user_object_;
+    std::unordered_set<PropertyId> int_const_props_on_global_object_;
+    std::unordered_set<PropertyId> int_const_props_on_global_user_object_;
 
-        void * firstInterpreterFrameReturnAddress;
+    void *firstInterpreterFrameReturnAddress;
 #ifdef SEPARATE_ARENA
-        ArenaAllocator sourceCodeAllocator;
-        ArenaAllocator regexAllocator;
+    ArenaAllocator sourceCodeAllocator;
+    ArenaAllocator regexAllocator;
 #endif
 #ifdef NEED_MISC_ALLOCATOR
-        ArenaAllocator miscAllocator;
+    ArenaAllocator miscAllocator;
 #endif
 
 #if DBG
-        using BindRefSet = std::unordered_set<void *, std::hash<void *>, std::equal_to<void *>, Memory::StdArenaAllocator<void *>>;
-        BindRefSet bind_ref_;
-        int m_iProfileSession;
+    using BindRefSet =
+        std::unordered_set<void *, std::hash<void *>, std::equal_to<void *>, Memory::StdArenaAllocator<void *>>;
+    BindRefSet bind_ref_;
+    int m_iProfileSession;
 #endif
 
 #ifdef PROFILE_EXEC
-        ScriptContextProfiler * profiler;
-        bool isProfilerCreated;
-        bool disableProfiler;
-        bool ensureParentInfo;
+    ScriptContextProfiler *profiler;
+    bool isProfilerCreated;
+    bool disableProfiler;
+    bool ensureParentInfo;
 
-        Profiler * CreateProfiler();
+    Profiler *CreateProfiler();
 #endif
 
 public:
 #if DBG_DUMP
-        uint byteCodeDataSize;
-        uint byteCodeAuxiliaryDataSize;
-        uint byteCodeAuxiliaryContextDataSize;
-        uint32_t forinCache;
-        uint32_t forinNoCache;
+    uint byteCodeDataSize;
+    uint byteCodeAuxiliaryDataSize;
+    uint byteCodeAuxiliaryContextDataSize;
+    uint32_t forinCache;
+    uint32_t forinNoCache;
 #endif
 #ifdef BGJIT_STATS
-        uint interpretedCount;
-        uint bytecodeJITCount;
-        uint interpretedCallsHighPri;
-        uint maxFuncInterpret;
-        uint jitCodeUsed;
-        uint funcJitCodeUsed;
-        uint speculativeJitCount;
+    uint interpretedCount;
+    uint bytecodeJITCount;
+    uint interpretedCallsHighPri;
+    uint maxFuncInterpret;
+    uint jitCodeUsed;
+    uint funcJitCodeUsed;
+    uint speculativeJitCount;
 #endif
 #if DBG
-        // Count how many Out of Memory and Stack overflow exceptions happened during the execution
-        uint oomExceptionCount = 0;
-        uint soExceptionCount = 0;
+    // Count how many Out of Memory and Stack overflow exceptions happened during the execution
+    uint oomExceptionCount = 0;
+    uint soExceptionCount = 0;
 #endif
 
 #ifdef REJIT_STATS
-        // Used to store bailout stats
-        typedef JsUtil::BaseDictionary<uint, uint, ArenaAllocator> BailoutStatsMap;
+    // Used to store bailout stats
+    typedef JsUtil::BaseDictionary<uint, uint, ArenaAllocator> BailoutStatsMap;
 
-        struct RejitStats
-        {
-            uint *m_rejitReasonCounts;
-            BailoutStatsMap* m_bailoutReasonCounts;
+    struct RejitStats {
+        uint *m_rejitReasonCounts;
+        BailoutStatsMap *m_bailoutReasonCounts;
 
-            uint  m_totalRejits;
-            uint  m_totalBailouts;
+        uint m_totalRejits;
+        uint m_totalBailouts;
 
-            RejitStats(ScriptContext *scriptContext) : m_totalRejits(0), m_totalBailouts(0)
-            {
-                m_rejitReasonCounts = AnewArrayZ(scriptContext->GeneralAllocator(), uint, NumRejitReasons);
-                m_bailoutReasonCounts = Anew(scriptContext->GeneralAllocator(), BailoutStatsMap, scriptContext->GeneralAllocator());
-            }
-        };
+        RejitStats(ScriptContext *scriptContext) : m_totalRejits(0), m_totalBailouts(0) {
+            m_rejitReasonCounts = AnewArrayZ(scriptContext->GeneralAllocator(), uint, NumRejitReasons);
+            m_bailoutReasonCounts =
+                Anew(scriptContext->GeneralAllocator(), BailoutStatsMap, scriptContext->GeneralAllocator());
+        }
+    };
 
-        void LogRejit(Js::FunctionBody *body, RejitReason reason);
-        void LogBailout(Js::FunctionBody *body, uint kind);
+    void LogRejit(Js::FunctionBody *body, RejitReason reason);
+    void LogBailout(Js::FunctionBody *body, uint kind);
 
-        // Used to centrally collect stats for all function bodies.
-        typedef JsUtil::WeaklyReferencedKeyDictionary<const Js::FunctionBody, RejitStats*> RejitStatsMap;
-        RejitStatsMap* rejitStatsMap;
+    // Used to centrally collect stats for all function bodies.
+    typedef JsUtil::WeaklyReferencedKeyDictionary<const Js::FunctionBody, RejitStats *> RejitStatsMap;
+    RejitStatsMap *rejitStatsMap;
 
-        BailoutStatsMap *bailoutReasonCounts;
-        BailoutStatsMap *bailoutReasonCountsCap;
-        uint *rejitReasonCounts;
-        uint *rejitReasonCountsCap;
-        void ClearBailoutReasonCountsMap();
-        void ClearRejitReasonCountsArray();
+    BailoutStatsMap *bailoutReasonCounts;
+    BailoutStatsMap *bailoutReasonCountsCap;
+    uint *rejitReasonCounts;
+    uint *rejitReasonCountsCap;
+    void ClearBailoutReasonCountsMap();
+    void ClearRejitReasonCountsArray();
 #endif
 #ifdef INLINE_CACHE_STATS
-        // This is a strongly referenced dictionary, since we want to know hit rates for dead caches.
-        typedef JsUtil::BaseDictionary<const Js::PolymorphicInlineCache*, InlineCacheData*, Recycler> CacheDataMap;
-        CacheDataMap *cacheDataMap;
-        void LogCacheUsage(Js::PolymorphicInlineCache *cache, bool isGet, Js::PropertyId propertyId, bool hit, bool collision);
+    // This is a strongly referenced dictionary, since we want to know hit rates for dead caches.
+    typedef JsUtil::BaseDictionary<const Js::PolymorphicInlineCache *, InlineCacheData *, Recycler> CacheDataMap;
+    CacheDataMap *cacheDataMap;
+    void LogCacheUsage(Js::PolymorphicInlineCache *cache, bool isGet, Js::PropertyId propertyId, bool hit,
+                       bool collision);
 #endif
 
 #ifdef FIELD_ACCESS_STATS
-        typedef SList<FieldAccessStatsPtr, Recycler> FieldAccessStatsList;
+    typedef SList<FieldAccessStatsPtr, Recycler> FieldAccessStatsList;
 
-        struct FieldAccessStatsEntry
-        {
-            typename WriteBarrierFieldTypeTraits<RecyclerWeakReference<FunctionBody>*>::Type functionBodyWeakRef;
-            typename WriteBarrierFieldTypeTraits<FieldAccessStatsList>::Type stats;
+    struct FieldAccessStatsEntry {
+        typename WriteBarrierFieldTypeTraits<RecyclerWeakReference<FunctionBody> *>::Type functionBodyWeakRef;
+        typename WriteBarrierFieldTypeTraits<FieldAccessStatsList>::Type stats;
 
-            FieldAccessStatsEntry(RecyclerWeakReference<FunctionBody>* functionBodyWeakRef, Recycler* recycler)
-                : functionBodyWeakRef(functionBodyWeakRef), stats(recycler) {}
-        };
+        FieldAccessStatsEntry(RecyclerWeakReference<FunctionBody> *functionBodyWeakRef, Recycler *recycler)
+            : functionBodyWeakRef(functionBodyWeakRef), stats(recycler) {}
+    };
 
-        typedef JsUtil::BaseDictionary<uint, FieldAccessStatsEntry*, Recycler> FieldAccessStatsByFunctionNumberMap;
+    typedef JsUtil::BaseDictionary<uint, FieldAccessStatsEntry *, Recycler> FieldAccessStatsByFunctionNumberMap;
 
-        FieldAccessStatsByFunctionNumberMap* fieldAccessStatsByFunctionNumber;
+    FieldAccessStatsByFunctionNumberMap *fieldAccessStatsByFunctionNumber;
 
 #endif
 
 #ifdef MISSING_PROPERTY_STATS
-        int missingPropertyMisses;
-        int missingPropertyHits;
-        int missingPropertyCacheAttempts;
+    int missingPropertyMisses;
+    int missingPropertyHits;
+    int missingPropertyCacheAttempts;
 
-        void RecordMissingPropertyMiss();
-        void RecordMissingPropertyHit();
-        void RecordMissingPropertyCacheAttempt();
+    void RecordMissingPropertyMiss();
+    void RecordMissingPropertyHit();
+    void RecordMissingPropertyCacheAttempt();
 #endif
 
-        bool IsIntConstPropertyOnGlobalObject(Js::PropertyId propId);
-        void TrackIntConstPropertyOnGlobalObject(Js::PropertyId propId);
-        bool IsIntConstPropertyOnGlobalUserObject(Js::PropertyId propertyId);
-        void TrackIntConstPropertyOnGlobalUserObject(Js::PropertyId propertyId);
+    bool IsIntConstPropertyOnGlobalObject(Js::PropertyId propId);
+    void TrackIntConstPropertyOnGlobalObject(Js::PropertyId propId);
+    bool IsIntConstPropertyOnGlobalUserObject(Js::PropertyId propertyId);
+    void TrackIntConstPropertyOnGlobalUserObject(Js::PropertyId propertyId);
 
 private:
-        //
-        // Regex globals
-        //
+    //
+    // Regex globals
+    //
 #if ENABLE_REGEX_CONFIG_OPTIONS
-        UnifiedRegex::DebugWriter* regexDebugWriter;
-        UnifiedRegex::RegexStatsDatabase* regexStatsDatabase;
+    UnifiedRegex::DebugWriter *regexDebugWriter;
+    UnifiedRegex::RegexStatsDatabase *regexStatsDatabase;
 #endif
-        UnifiedRegex::TrigramAlphabet* trigramAlphabet;
-        UnifiedRegex::RegexStacks *regexStacks;
+    UnifiedRegex::TrigramAlphabet *trigramAlphabet;
+    UnifiedRegex::RegexStacks *regexStacks;
 
-        JsUtil::Stack<Var>* operationStack;
-        Recycler* recycler;
-        RecyclerJavascriptNumberAllocator numberAllocator;
+    JsUtil::Stack<Var> *operationStack;
+    Recycler *recycler;
+    RecyclerJavascriptNumberAllocator numberAllocator;
 
-        ScriptConfiguration config;
-        CharClassifier *charClassifier;
+    ScriptConfiguration config;
+    CharClassifier *charClassifier;
 
-        // DisableJIT-TODO: Switch this to Dynamic thunk ifdef instead
+    // DisableJIT-TODO: Switch this to Dynamic thunk ifdef instead
 #if ENABLE_NATIVE_CODEGEN
 #if DYNAMIC_INTERPRETER_THUNK
-        InterpreterThunkEmitter* interpreterThunkEmitter;
+    InterpreterThunkEmitter *interpreterThunkEmitter;
 #endif
-        BackgroundParser *backgroundParser;
+    BackgroundParser *backgroundParser;
 #ifdef ASMJS_PLAT
-        InterpreterThunkEmitter* asmJsInterpreterThunkEmitter;
-        typedef JsUtil::BaseDictionary<void*, SList<AsmJsScriptFunction *>*, ArenaAllocator> AsmFunctionMap;
-        AsmFunctionMap* asmJsEnvironmentMap;
-        ArenaAllocator* debugTransitionAlloc;
+    InterpreterThunkEmitter *asmJsInterpreterThunkEmitter;
+    typedef JsUtil::BaseDictionary<void *, SList<AsmJsScriptFunction *> *, ArenaAllocator> AsmFunctionMap;
+    AsmFunctionMap *asmJsEnvironmentMap;
+    ArenaAllocator *debugTransitionAlloc;
 #endif
-        NativeCodeGenerator* nativeCodeGen;
+    NativeCodeGenerator *nativeCodeGen;
 #endif
 
-        DateTime::DaylightTimeHelper daylightTimeHelper;
-        DateTime::Utility dateTimeUtility;
+    DateTime::DaylightTimeHelper daylightTimeHelper;
+    DateTime::Utility dateTimeUtility;
 
 public:
-        inline const char16_t *GetStandardName(size_t *nameLength, DateTime::YMD *ymd = NULL)
-        {
-            return dateTimeUtility.GetStandardName(nameLength, ymd);
-        }
+    inline const char16_t *GetStandardName(size_t *nameLength, DateTime::YMD *ymd = NULL) {
+        return dateTimeUtility.GetStandardName(nameLength, ymd);
+    }
 
-        inline const char16_t *GetDaylightName(size_t *nameLength, DateTime::YMD *ymd = NULL)
-        {
-            return dateTimeUtility.GetDaylightName(nameLength, ymd);
-        }
+    inline const char16_t *GetDaylightName(size_t *nameLength, DateTime::YMD *ymd = NULL) {
+        return dateTimeUtility.GetDaylightName(nameLength, ymd);
+    }
 
 private:
-        HostScriptContext * hostScriptContext;
-        HaltCallback* scriptEngineHaltCallback;
-        EventHandler scriptStartEventHandler;
-        EventHandler scriptEndEventHandler;
+    HostScriptContext *hostScriptContext;
+    HaltCallback *scriptEngineHaltCallback;
+    EventHandler scriptStartEventHandler;
+    EventHandler scriptEndEventHandler;
 
 #ifndef CC_LOW_MEMORY_TARGET
-        uint integerStringMapCacheMissCount;
-        uint integerStringMapCacheUseCount;
+    uint integerStringMapCacheMissCount;
+    uint integerStringMapCacheUseCount;
 #endif
-        double lastNumberToStringRadix10;
-        double lastUtcTimeFromStr;
+    double lastNumberToStringRadix10;
+    double lastUtcTimeFromStr;
 
 #if ENABLE_PROFILE_INFO
-        bool referencesSharedDynamicSourceContextInfo;
+    bool referencesSharedDynamicSourceContextInfo;
 #endif
 
-        // We could delay the actual close after callRootLevel is 0.
-        // this is to indicate the actual close is called once only.
-        bool isScriptContextActuallyClosed;
-        bool isFinalized;
-        bool isEvalRestricted;
+    // We could delay the actual close after callRootLevel is 0.
+    // this is to indicate the actual close is called once only.
+    bool isScriptContextActuallyClosed;
+    bool isFinalized;
+    bool isEvalRestricted;
 #if DBG
-        bool isInitialized;
-        bool isCloningGlobal;
+    bool isInitialized;
+    bool isCloningGlobal;
 #endif
-        bool fastDOMenabled;
-        bool hasUsedInlineCache;
-        bool hasProtoOrStoreFieldInlineCache;
-        bool hasIsInstInlineCache;
-        bool deferredBody;
-        bool isPerformingNonreentrantWork;
-        bool isDiagnosticsScriptContext;   // mentions that current script context belongs to the diagnostics OM.
+    bool fastDOMenabled;
+    bool hasUsedInlineCache;
+    bool hasProtoOrStoreFieldInlineCache;
+    bool hasIsInstInlineCache;
+    bool deferredBody;
+    bool isPerformingNonreentrantWork;
+    bool isDiagnosticsScriptContext; // mentions that current script context belongs to the diagnostics OM.
 
-        // Privilege levels are a way of enforcing a relationship hierarchy between two script contexts
-        // A less privileged script context is not allowed to marshal in objects that live in a more privileged context
-        ScriptContextPrivilegeLevel scriptContextPrivilegeLevel;
-        size_t sourceSize;
+    // Privilege levels are a way of enforcing a relationship hierarchy between two script contexts
+    // A less privileged script context is not allowed to marshal in objects that live in a more privileged context
+    ScriptContextPrivilegeLevel scriptContextPrivilegeLevel;
+    size_t sourceSize;
 
-        void CleanSourceListInternal(bool calledDuringMark);
-        typedef JsUtil::List<RecyclerWeakReference<Utf8SourceInfo>*, Recycler, false, Js::FreeListedRemovePolicy> SourceList;
-        RecyclerRootPtr<SourceList> sourceList;
+    void CleanSourceListInternal(bool calledDuringMark);
+    typedef JsUtil::List<RecyclerWeakReference<Utf8SourceInfo> *, Recycler, false, Js::FreeListedRemovePolicy>
+        SourceList;
+    RecyclerRootPtr<SourceList> sourceList;
 
-        // List of weak reference dictionaries. We'll walk through them
-        // and clean them up post-collection
-        // IWeakReferenceDictionary objects are added to this list by calling
-        // RegisterWeakReferenceDictionary. If you use JsUtil::WeakReferenceDictionary,
-        // which also exposes the IWeakReferenceDictionary interface, it'll
-        // automatically register the dictionary on the script context
-        SListBase<JsUtil::IWeakReferenceDictionary*> weakReferenceDictionaryList;
-        bool isWeakReferenceDictionaryListCleared;
+    // List of weak reference dictionaries. We'll walk through them
+    // and clean them up post-collection
+    // IWeakReferenceDictionary objects are added to this list by calling
+    // RegisterWeakReferenceDictionary. If you use JsUtil::WeakReferenceDictionary,
+    // which also exposes the IWeakReferenceDictionary interface, it'll
+    // automatically register the dictionary on the script context
+    SListBase<JsUtil::IWeakReferenceDictionary *> weakReferenceDictionaryList;
+    bool isWeakReferenceDictionaryListCleared;
 
-        ScriptContext(ThreadContext* threadContext);
-        void InitializeAllocations();
-        void InitializePreGlobal();
-        void InitializePostGlobal();
-        void InitializeCache();
+    ScriptContext(ThreadContext *threadContext);
+    void InitializeAllocations();
+    void InitializePreGlobal();
+    void InitializePostGlobal();
+    void InitializeCache();
 
-        bool isDebugContextInitialized;
+    bool isDebugContextInitialized;
 
-        // Source Info
-        void EnsureSourceContextInfoMap();
-        void EnsureDynamicSourceContextInfoMap();
+    // Source Info
+    void EnsureSourceContextInfoMap();
+    void EnsureDynamicSourceContextInfoMap();
 
-        void AddToEvalMapHelper(FastEvalMapString & key, BOOL isIndirect, ScriptFunction *pFuncScript);
+    void AddToEvalMapHelper(FastEvalMapString &key, BOOL isIndirect, ScriptFunction *pFuncScript);
 
-        uint moduleSrcInfoCount;
-        time_t createTime;
-        char16_t const * url;
+    uint moduleSrcInfoCount;
+    time_t createTime;
+    char16_t const *url;
 
-        void PrintStats();
+    void PrintStats();
 
-        void InternalClose();
+    void InternalClose();
 
-        template <typename TProperty> void InvalidatePropertyCache(PropertyId propertyId, Type* type);
-        void InvalidatePropertyRecordUsageCache(PropertyRecordUsageCache* propertyRecordUsageCache, Type *type);
-        template <typename TProperty> TProperty* TryGetProperty(PropertyId propertyId);
-        template <typename TProperty> TProperty* GetProperty(PropertyId propertyId, const PropertyRecord* propertyRecord);
-        template <typename TProperty> TProperty* CreateAndCacheSymbolOrPropertyString(const PropertyRecord* propertyRecord);
+    template <typename TProperty>
+    void InvalidatePropertyCache(PropertyId propertyId, Type *type);
+    void InvalidatePropertyRecordUsageCache(PropertyRecordUsageCache *propertyRecordUsageCache, Type *type);
+    template <typename TProperty>
+    TProperty *TryGetProperty(PropertyId propertyId);
+    template <typename TProperty>
+    TProperty *GetProperty(PropertyId propertyId, const PropertyRecord *propertyRecord);
+    template <typename TProperty>
+    TProperty *CreateAndCacheSymbolOrPropertyString(const PropertyRecord *propertyRecord);
 
-    public:
+public:
+    DateTime::DaylightTimeHelper *GetDaylightTimeHelper() { return &daylightTimeHelper; }
 
-        DateTime::DaylightTimeHelper *GetDaylightTimeHelper() { return &daylightTimeHelper; }
-        DateTime::Utility *GetDateUtility() { return &dateTimeUtility; }
+    DateTime::Utility *GetDateUtility() { return &dateTimeUtility; }
 
-        bool IsClosed() const override { return isClosed; }
-        void SetIsClosed();
+    bool IsClosed() const override { return isClosed; }
 
-        bool IsFinalized() const { return isFinalized; }
-        void SetIsFinalized() { isFinalized = true; }
-        bool IsActuallyClosed() const { return isScriptContextActuallyClosed; }
-        void SetEvalRestriction(bool set) { this->isEvalRestricted = set; }
-        bool IsEvalRestriction() const { return this->isEvalRestricted; }
+    void SetIsClosed();
+
+    bool IsFinalized() const { return isFinalized; }
+
+    void SetIsFinalized() { isFinalized = true; }
+
+    bool IsActuallyClosed() const { return isScriptContextActuallyClosed; }
+
+    void SetEvalRestriction(bool set) { this->isEvalRestricted = set; }
+
+    bool IsEvalRestriction() const { return this->isEvalRestricted; }
 #if ENABLE_NATIVE_CODEGEN
-        bool IsClosedNativeCodeGenerator() const
-        {
-            return !nativeCodeGen || ::IsClosedNativeCodeGenerator(nativeCodeGen);
-        }
+    bool IsClosedNativeCodeGenerator() const { return !nativeCodeGen || ::IsClosedNativeCodeGenerator(nativeCodeGen); }
 #endif
 
-        void SetHasUsedInlineCache(bool value)
-        {
-            hasUsedInlineCache = value;
+    void SetHasUsedInlineCache(bool value) {
+        hasUsedInlineCache = value;
 #if DBG
-            if(hasUsedInlineCache)
-            {
-                inlineCacheAllocator.Unlock();
-            }
-#endif
+        if (hasUsedInlineCache) {
+            inlineCacheAllocator.Unlock();
         }
+#endif
+    }
 
-        void SetDirectHostTypeId(TypeId typeId) {directHostTypeId = typeId; }
-        TypeId GetDirectHostTypeId() const { return directHostTypeId; }
+    void SetDirectHostTypeId(TypeId typeId) { directHostTypeId = typeId; }
 
-        char16_t const * GetUrl() const { return url; }
-        void SetUrl(BSTR bstr);
-        time_t GetCreateTime() const { return createTime; }
-        uint GetAllocId() const { return allocId; }
+    TypeId GetDirectHostTypeId() const { return directHostTypeId; }
 
-        uint callCount;
+    char16_t const *GetUrl() const { return url; }
 
-        // if the current context is for webworker
-        uint32_t webWorkerId;
+    void SetUrl(BSTR bstr);
 
-        static ScriptContext * New(ThreadContext * threadContext);
+    time_t GetCreateTime() const { return createTime; }
 
-        ~ScriptContext();
+    uint GetAllocId() const { return allocId; }
 
-        //
-        // Regex helpers
-        //
+    uint callCount;
+
+    // if the current context is for webworker
+    uint32_t webWorkerId;
+
+    static ScriptContext *New(ThreadContext *threadContext);
+
+    ~ScriptContext();
+
+    //
+    // Regex helpers
+    //
 #if ENABLE_REGEX_CONFIG_OPTIONS
-        UnifiedRegex::RegexStatsDatabase* GetRegexStatsDatabase();
-        UnifiedRegex::DebugWriter* GetRegexDebugWriter();
+    UnifiedRegex::RegexStatsDatabase *GetRegexStatsDatabase();
+    UnifiedRegex::DebugWriter *GetRegexDebugWriter();
 #endif
-        RegexPatternMruMap* GetDynamicRegexMap() const;
+    RegexPatternMruMap *GetDynamicRegexMap() const;
 
-        UnifiedRegex::TrigramAlphabet* GetTrigramAlphabet() { return trigramAlphabet; }
+    UnifiedRegex::TrigramAlphabet *GetTrigramAlphabet() { return trigramAlphabet; }
 
-        void SetTrigramAlphabet(UnifiedRegex::TrigramAlphabet * trigramAlphabet);
+    void SetTrigramAlphabet(UnifiedRegex::TrigramAlphabet *trigramAlphabet);
 
-        UnifiedRegex::RegexStacks *RegexStacks();
-        UnifiedRegex::RegexStacks *AllocRegexStacks();
-        UnifiedRegex::RegexStacks *SaveRegexStacks();
-        void RestoreRegexStacks(UnifiedRegex::RegexStacks *const contStack);
+    UnifiedRegex::RegexStacks *RegexStacks();
+    UnifiedRegex::RegexStacks *AllocRegexStacks();
+    UnifiedRegex::RegexStacks *SaveRegexStacks();
+    void RestoreRegexStacks(UnifiedRegex::RegexStacks *const contStack);
 
-        void InitializeGlobalObject();
-        bool IsIntlEnabled();
-        bool IsJsBuiltInEnabled();
-        JavascriptLibrary* GetLibrary() const { return javascriptLibrary; }
-        Js::Cache* Cache() const{ return &this->javascriptLibrary->cache; }
-        const JavascriptLibraryBase* GetLibraryBase() const { return javascriptLibrary->GetLibraryBase(); }
+    void InitializeGlobalObject();
+    bool IsIntlEnabled();
+    bool IsJsBuiltInEnabled();
+
+    JavascriptLibrary *GetLibrary() const { return javascriptLibrary; }
+
+    Js::Cache *Cache() const { return &this->javascriptLibrary->cache; }
+
+    const JavascriptLibraryBase *GetLibraryBase() const { return javascriptLibrary->GetLibraryBase(); }
 #if DBG
-        BOOL IsCloningGlobal() const { return isCloningGlobal;}
+    BOOL IsCloningGlobal() const { return isCloningGlobal; }
 #endif
-        void PushObject(Var object);
-        Var PopObject();
-        BOOL CheckObject(Var object);
+    void PushObject(Var object);
+    Var PopObject();
+    BOOL CheckObject(Var object);
 
-        inline bool IsHeapEnumInProgress() { return GetRecycler()->IsHeapEnumInProgress(); }
+    inline bool IsHeapEnumInProgress() { return GetRecycler()->IsHeapEnumInProgress(); }
 
-        bool IsInterpreted() { return config.IsNoNative(); }
-        void ForceNoDynamicThunks() { config.ForceNoDynamicThunks(); }
-        void ForceNoNative() { config.ForceNoNative(); }
-        void ForceNative() { config.ForceNative(); }
-        ScriptConfiguration const * GetConfig(void) const { return &config; }
-        CharClassifier const * GetCharClassifier(void) const;
+    bool IsInterpreted() { return config.IsNoNative(); }
 
-        static bool ExceedsStackNestedFuncCount(uint count);
+    void ForceNoDynamicThunks() { config.ForceNoDynamicThunks(); }
 
-        ThreadContext * GetThreadContext() const { return threadContext; }
+    void ForceNoNative() { config.ForceNoNative(); }
 
-        static const int MaxEvalSourceSize = 400;
+    void ForceNative() { config.ForceNative(); }
 
-        bool IsInEvalMap(FastEvalMapString const& key, BOOL isIndirect, ScriptFunction **ppFuncScript);
-        void AddToEvalMap(FastEvalMapString & key, BOOL isIndirect, ScriptFunction *pFuncScript);
+    ScriptConfiguration const *GetConfig(void) const { return &config; }
 
-        template <typename TCacheType>
-        void CleanDynamicFunctionCache(TCacheType* cacheType);
+    CharClassifier const *GetCharClassifier(void) const;
 
-        template <class TDelegate>
-        void MapFunction(TDelegate mapper);
+    static bool ExceedsStackNestedFuncCount(uint count);
 
-        template <class TDelegate>
-        FunctionBody* FindFunction(TDelegate predicate);
+    ThreadContext *GetThreadContext() const { return threadContext; }
 
-        uint GetNextSourceContextId();
+    static const int MaxEvalSourceSize = 400;
 
-        bool IsInNewFunctionMap(EvalMapString const& key, FunctionInfo **ppFuncInfo);
-        void AddToNewFunctionMap(EvalMapString const& key, FunctionInfo *pFuncInfo);
-
-        SourceContextInfo * GetSourceContextInfo(unsigned long hostSourceContext, SimpleDataCacheWrapper* dataCacheWrapper);
-        SourceContextInfo * GetSourceContextInfo(uint hash);
-        SourceContextInfo * CreateSourceContextInfo(unsigned long hostSourceContext, char16_t const * url, size_t len,
-            SimpleDataCacheWrapper* dataCacheWrapper, char16_t const * sourceMapUrl = nullptr, size_t sourceMapUrlLen = 0);
-
-#if ENABLE_PROFILE_INFO
-        void ClearDynamicProfileList()
-        {
-            if (this->Cache()->profileInfoList)
-            {
-                this->Cache()->profileInfoList->Reset();
-                this->Cache()->profileInfoList = nullptr;
-            }
-        }
-
-        DynamicProfileInfoList * GetProfileInfoList() { return this->Cache()->profileInfoList; }
-#endif
-
-        SRCINFO const * GetModuleSrcInfo(Js::ModuleID moduleID);
-        SourceContextInfoMap* GetSourceContextInfoMap()
-        {
-            return this->Cache()->sourceContextInfoMap;
-        }
-        DynamicSourceContextInfoMap* GetDynamicSourceContextInfoMap()
-        {
-            return this->Cache()->dynamicSourceContextInfoMap;
-        }
-
-        void SetFirstInterpreterFrameReturnAddress(void * returnAddress) { firstInterpreterFrameReturnAddress = returnAddress;}
-        void *GetFirstInterpreterFrameReturnAddress() { return firstInterpreterFrameReturnAddress;}
-
-        void CleanupWeakReferenceDictionaries();
-
-        void Initialize();
-        bool Close(bool inDestructor);
-        void MarkForClose();
-        void SetCanOptimizeGlobalLookupFlag(BOOL f){ config.SetCanOptimizeGlobalLookupFlag(f);}
-        BOOL CanOptimizeGlobalLookup(){ return config.CanOptimizeGlobalLookup();}
-
-        bool IsFastDOMEnabled() { return fastDOMenabled; }
-        void SetFastDOMenabled();
-        BOOL VerifyAlive(BOOL isJSFunction = FALSE, ScriptContext* requestScriptContext = nullptr);
-        void VerifyAliveWithHostContext(BOOL isJSFunction, HostScriptContext* requestHostScriptContext);
-
-        void BindReference(void* addr);
-
-        void InitPropertyStringMap(int i);
-        PropertyString* AddPropertyString2(const Js::PropertyRecord* propertyRecord);
-        PropertyString* CachePropertyString2(const Js::PropertyRecord* propertyRecord);
-        PropertyString* GetPropertyString2(char16_t ch1, char16_t ch2);
-        void FindPropertyRecord(const char16_t* pszPropertyName, int propertyNameLength, PropertyRecord const** propertyRecord);
-        JsUtil::List<const RecyclerWeakReference<Js::PropertyRecord const>*>* FindPropertyIdNoCase(const char16_t* pszPropertyName, int propertyNameLength);
-
-        void FindPropertyRecord(JavascriptString* pstName, PropertyRecord const** propertyRecord);
-        PropertyRecord const * GetPropertyName(PropertyId propertyId);
-        PropertyRecord const * GetPropertyNameLocked(PropertyId propertyId);
-        void GetOrAddPropertyRecord(JsUtil::CharacterBuffer<char16_t> const& propName, PropertyRecord const** propertyRecord);
-        template <size_t N> void GetOrAddPropertyRecord(const char16_t(&propertyName)[N], PropertyRecord const** propertyRecord)
-        {
-            GetOrAddPropertyRecord(propertyName, N - 1, propertyRecord);
-        }
-        void GetOrAddPropertyRecord(_In_ Js::JavascriptString * propertyString, _Out_ PropertyRecord const** propertyRecord);
-        PropertyId GetOrAddPropertyIdTracked(JsUtil::CharacterBuffer<char16_t> const& propName);
-        template <size_t N> PropertyId GetOrAddPropertyIdTracked(const char16_t(&propertyName)[N])
-        {
-            return GetOrAddPropertyIdTracked(propertyName, N - 1);
-        }
-        PropertyId GetOrAddPropertyIdTracked(__in_ecount(propertyNameLength) const char16_t* pszPropertyName, int propertyNameLength);
-        void GetOrAddPropertyRecord(__in_ecount(propertyNameLength) const char16_t* pszPropertyName, _In_ int propertyNameLength, _Out_ PropertyRecord const** propertyRecord);
-        BOOL IsNumericPropertyId(PropertyId propertyId, uint32_t* value);
-
-        void RegisterWeakReferenceDictionary(JsUtil::IWeakReferenceDictionary* weakReferenceDictionary);
-        void ResetWeakReferenceDictionaryList() { weakReferenceDictionaryList.Reset(); }
-
-        BOOL ReserveStaticTypeIds(int first, int last);
-        TypeId ReserveTypeIds(int count);
-        TypeId CreateTypeId();
-
-        template<WellKnownHostType wellKnownType>
-        bool IsWellKnownHostType(Js::TypeId typeId) { return threadContext->IsWellKnownHostType<wellKnownType>(typeId); }
-
-        ParseNodeProg * ParseScript(Parser* parser, const byte* script,
-            size_t cb, SRCINFO const * pSrcInfo,
-            CompileScriptException * pse, Utf8SourceInfo** ppSourceInfo,
-            const char16_t *rootDisplayName, LoadScriptFlag loadScriptFlag,
-            uint* sourceIndex, Js::Var scriptSource = nullptr);
-
-        JavascriptFunction* LoadScript(const byte* script, size_t cb,
-            SRCINFO const * pSrcInfo,
-            CompileScriptException * pse, Utf8SourceInfo** ppSourceInfo,
-            const char16_t *rootDisplayName, LoadScriptFlag loadScriptFlag,
-            Js::Var scriptSource = nullptr);
-
-        JavascriptFunction* LoadScriptInternal(Parser* parser,
-            const byte* script, size_t cb,
-            SRCINFO const * pSrcInfo,
-            CompileScriptException * pse, Utf8SourceInfo** ppSourceInfo,
-            const char16_t *rootDisplayName, LoadScriptFlag loadScriptFlag,
-            Js::Var scriptSource = nullptr);
-
-        int32_t TryDeserializeParserState(
-            _In_ uint32_t grfscr,
-            _In_ uint sourceCRC,
-            _In_ charcount_t cchLength,
-            _In_ SRCINFO *srcInfo,
-            _In_ Js::Utf8SourceInfo* utf8SourceInfo,
-            _Inout_ uint& sourceIndex,
-            _In_ bool isCesu8,
-            _In_opt_ NativeModule* nativeModule,
-            _Outptr_ Js::ParseableFunctionInfo ** func,
-            _Outptr_result_buffer_(*parserStateCacheByteCount) byte** parserStateCacheBuffer,
-            _Out_ uint32_t* parserStateCacheByteCount,
-            _In_ Js::SimpleDataCacheWrapper* pDataCache);
-
-        int32_t TrySerializeParserState(
-            _In_ uint sourceCRC,
-            _In_reads_bytes_(cbLength) LPCUTF8 pszSrc,
-            _In_ size_t cbLength,
-            _In_ SRCINFO *srcInfo,
-            _In_ Js::ParseableFunctionInfo* func,
-            _In_reads_bytes_(parserStateCacheByteCount) byte* parserStateCacheBuffer,
-            _In_ uint32_t parserStateCacheByteCount,
-            _In_ Js::SimpleDataCacheWrapper* pDataCache);
-
-        int32_t CompileUTF8Core(
-            Parser& ps,
-            Js::Utf8SourceInfo* utf8SourceInfo,
-            SRCINFO *srcInfo,
-            BOOL fOriginalUTF8Code,
-            _In_reads_bytes_(cbLength) LPCUTF8 pszSrc,
-            size_t cbLength,
-            uint32_t grfscr,
-            CompileScriptException *pse,
-            charcount_t& cchLength,
-            size_t& srcLength,
-            uint& sourceIndex,
-            __deref_out Js::ParseableFunctionInfo ** func,
-            __in_opt Js::SimpleDataCacheWrapper* pDataCache);
-
-        int32_t SerializeParserState(const byte* script, size_t cb,
-            SRCINFO const * pSrcInfo,
-            CompileScriptException * pse, Utf8SourceInfo** ppSourceInfo,
-            const char16_t *rootDisplayName, LoadScriptFlag loadScriptFlag,
-            byte** buffer, uint32_t* bufferSize, ArenaAllocator* alloc,
-            JavascriptFunction** function = nullptr,
-            Js::Var scriptSource = nullptr);
-
-        void MakeUtf8SourceInfo(const byte* script,
-            size_t cb,
-            SRCINFO const * pSrcInfo,
-            Utf8SourceInfo** ppSourceInfo,
-            LoadScriptFlag loadScriptFlag,
-            Js::Var scriptSource);
-
-        uint32_t GetParseFlags(LoadScriptFlag loadScriptFlag, Utf8SourceInfo* pSourceInfo, SourceContextInfo* sourceContextInfo);
-
-        ArenaAllocator* GeneralAllocator() { return &generalAllocator; }
-
-#ifdef SEPARATE_ARENA
-        ArenaAllocator* SourceCodeAllocator() { return &sourceCodeAllocator; }
-        ArenaAllocator* RegexAllocator() { return &regexAllocator; }
-#else
-        ArenaAllocator* SourceCodeAllocator() { return &generalAllocator; }
-        ArenaAllocator* RegexAllocator() { return &generalAllocator; }
-#endif
-#ifdef NEED_MISC_ALLOCATOR
-        ArenaAllocator* MiscAllocator() { return &miscAllocator; }
-#endif
-        InlineCacheAllocator* GetInlineCacheAllocator() { return &inlineCacheAllocator; }
-        CacheAllocator* GetIsInstInlineCacheAllocator() { return &isInstInlineCacheAllocator; }
-        CacheAllocator * GetEnumeratorAllocator() { return &enumeratorCacheAllocator; }
-        ArenaAllocator* DynamicProfileInfoAllocator() { return &dynamicProfileInfoAllocator; }
-
-        Js::TempArenaAllocatorObject* GetTemporaryAllocator(const char16_t* name);
-        void ReleaseTemporaryAllocator(Js::TempArenaAllocatorObject* tempAllocator);
-        Js::TempGuestArenaAllocatorObject* GetTemporaryGuestAllocator(const char16_t* name);
-        void ReleaseTemporaryGuestAllocator(Js::TempGuestArenaAllocatorObject* tempAllocator);
-
-        bool EnsureInterpreterArena(ArenaAllocator **);
-        void ReleaseInterpreterArena();
-
-        Recycler* GetRecycler() const { return recycler; }
-        RecyclerJavascriptNumberAllocator * GetNumberAllocator() { return &numberAllocator; }
-#if ENABLE_NATIVE_CODEGEN
-        NativeCodeGenerator * GetNativeCodeGenerator() const { return nativeCodeGen; }
-#endif
-#if ENABLE_BACKGROUND_PARSING
-        BackgroundParser * GetBackgroundParser() const { return backgroundParser; }
-#endif
-
-        void OnScriptStart(bool isRoot, bool isScript);
-        void OnScriptEnd(bool isRoot, bool isForcedEnd);
-
-        template <bool stackProbe, bool leaveForHost>
-        bool LeaveScriptStart(void * frameAddress);
-        template <bool leaveForHost>
-        void LeaveScriptEnd(void * frameAddress);
-
-        HostScriptContext * GetHostScriptContext() const { return hostScriptContext; }
-        void SetHostScriptContext(HostScriptContext *  hostScriptContext);
-        void SetScriptEngineHaltCallback(HaltCallback* scriptEngine);
-        void ClearHostScriptContext();
-
-        IActiveScriptProfilerHeapEnum* GetHeapEnum();
-        void SetHeapEnum(IActiveScriptProfilerHeapEnum* newHeapEnum);
-        void ClearHeapEnum();
-
-        void SetScriptStartEventHandler(EventHandler eventHandler);
-        void SetScriptEndEventHandler(EventHandler eventHandler);
-        EnumeratedObjectCache* GetEnumeratedObjectCache() { return &(this->Cache()->enumObjCache); }
-        PropertyString* GetPropertyString(PropertyId propertyId);
-        PropertyString* GetPropertyString(const PropertyRecord* propertyRecord);
-        JavascriptSymbol* GetSymbol(PropertyId propertyId);
-        JavascriptSymbol* GetSymbol(const PropertyRecord* propertyRecord);
-        void InvalidatePropertyStringAndSymbolCaches(PropertyId propertyId, Type* type);
-        JavascriptString* GetIntegerString(Var aValue);
-        JavascriptString* GetIntegerString(int value);
-        JavascriptString* GetIntegerString(uint value);
-
-        void CheckEvalRestriction();
-
-        RecyclableObject* GetMissingPropertyResult();
-        RecyclableObject* GetMissingItemResult();
-
-        bool HasRecordedException() const { return threadContext->GetRecordedException() != nullptr; }
-        Js::JavascriptExceptionObject * GetAndClearRecordedException(bool *considerPassingToDebugger = nullptr);
-        void RecordException(Js::JavascriptExceptionObject * exceptionObject, bool propagateToDebugger = false);
-        void RethrowRecordedException(JavascriptExceptionObject::HostWrapperCreateFuncType hostWrapperCreateFunc);
-
-#if ENABLE_NATIVE_CODEGEN
-        BOOL IsNativeAddress(void * codeAddr);
-#endif
-
-        uint SaveSourceNoCopy(Utf8SourceInfo* sourceInfo, int cchLength, bool isCesu8);
-
-        Utf8SourceInfo* GetSource(uint sourceIndex);
-        void RemoveSource(uint sourceIndex);
-
-        uint SourceCount() const { return (uint)sourceList->Count(); }
-        void CleanSourceList() { CleanSourceListInternal(false); }
-        SourceList* GetSourceList() const { return sourceList; }
-        bool IsItemValidInSourceList(int index);
-
-        template <typename TFunction>
-        void MapScript(TFunction mapper)
-        {
-            this->sourceList->Map([mapper] (int, RecyclerWeakReference<Utf8SourceInfo>* sourceInfoWeakReference)
-            {
-                Utf8SourceInfo* strongRef = sourceInfoWeakReference->Get();
-
-                if (strongRef)
-                {
-                    mapper(strongRef);
-                }
-            });
-        }
-
-#ifdef CHECK_STACKWALK_EXCEPTION
-        void SetIgnoreStackWalkException() {threadContext->GetScriptEntryExit()->ignoreStackWalkException = true; }
-#endif
-
-        // For debugging scenarios where execution will go to debugging manager and come back to engine again, enforce the current EER to have
-        // 'hasCaller' property set, which will enable the stack walking across frames.
-        // Do not call this directly, look for ENFORCE_ENTRYEXITRECORD_HASCALLER macro.
-        void EnforceEERHasCaller() { threadContext->GetScriptEntryExit()->hasCaller = true; }
-
-        void AddSourceSize(size_t sourceSize)
-        {
-            this->sourceSize += sourceSize;
-            this->threadContext->AddSourceSize(sourceSize);
-        }
-
-        size_t GetSourceSize()
-        {
-            return this->sourceSize;
-        }
-
-        BOOL SetDeferredBody(BOOL set)
-        {
-            bool old = this->deferredBody;
-            this->deferredBody = !!set;
-            return old;
-        }
-
-        BOOL GetDeferredBody(void) const
-        {
-            return this->deferredBody;
-        }
-
-    private:
-        Js::PropertyId emptyStringPropertyId;
-    public:
-        Js::PropertyId GetEmptyStringPropertyId()
-        {
-            return threadContext->GetEmptyStringPropertyId();
-        }
-
-        void FreeFunctionEntryPoint(Js::JavascriptMethod codeAddress, Js::JavascriptMethod thunkAddress);
-
-    public:
-        void RegisterProtoInlineCache(InlineCache *pCache, PropertyId propId);
-        void InvalidateProtoCaches(const PropertyId propertyId);
-        void InvalidateAllProtoCaches();
-        void RegisterStoreFieldInlineCache(InlineCache *pCache, PropertyId propId);
-        void InvalidateStoreFieldCaches(const PropertyId propertyId);
-        void InvalidateAllStoreFieldCaches();
-        void RegisterIsInstInlineCache(Js::IsInstInlineCache * cache, Js::Var function);
-#if DBG
-        bool IsIsInstInlineCacheRegistered(Js::IsInstInlineCache * cache, Js::Var function);
-#endif
-        void ClearInlineCaches();
-        void ClearIsInstInlineCaches();
-        void ClearEnumeratorCaches();
-        void ClearInlineCachesWithDeadWeakRefs();
-        void ClearScriptContextCaches();
-#if ENABLE_NATIVE_CODEGEN
-        void RegisterConstructorCache(Js::PropertyId propertyId, Js::ConstructorCache* cache);
-#endif
-
-    public:
-        JavascriptString * GetLastNumberToStringRadix10(double value);
-        void SetLastNumberToStringRadix10(double value, JavascriptString * str);
-        bool GetLastUtcTimeFromStr(JavascriptString * str, double& dbl);
-        void SetLastUtcTimeFromStr(JavascriptString * str, double value);
-        bool IsNoContextSourceContextInfo(SourceContextInfo *sourceContextInfo) const
-        {
-            return sourceContextInfo == this->Cache()->noContextSourceContextInfo;
-        }
-
-        BOOL IsProfiling()
-        {
-            return FALSE;
-        }
-
-        BOOL IsInProfileCallback()
-        {
-            return FALSE;
-        }
-
-        SRCINFO *AddHostSrcInfo(SRCINFO const *pSrcInfo);
-
-#if DBG
-        SourceContextInfo const * GetNoContextSourceContextInfo() const { return this->Cache()->noContextSourceContextInfo; }
-        bool hadProfiled;
-        bool HadProfiled() const { return hadProfiled; }
-#endif
-
-        // To be called directly only when the thread context is shutting down
-        void ShutdownClearSourceLists();
-
-#if ENABLE_NATIVE_CODEGEN
-        int32_t OnDebuggerAttachedDetached(bool attach, NativeCodeGenerator ** previousCodeGenHolder = nullptr);
-#else
-        int32_t OnDebuggerAttachedDetached(bool attach);
-#endif
-        bool IsForceNoNative();
-
-    private:
-        typedef JsUtil::BaseDictionary<JavascriptMethod, Js::PropertyId, ArenaAllocator, PrimeSizePolicy> BuiltinFunctionIdDictionary;
-        BuiltinFunctionIdDictionary *m_pBuiltinFunctionIdMap;
-        Js::PropertyId GetFunctionNumber(JavascriptMethod entryPoint);
-
-        static const char16_t* CopyString(const char16_t* str, size_t charCount, ArenaAllocator* alloc);
-
-    public:
-#if DYNAMIC_INTERPRETER_THUNK
-        JavascriptMethod GetNextDynamicAsmJsInterpreterThunk(void ** ppDynamicInterpreterThunk);
-        JavascriptMethod GetNextDynamicInterpreterThunk(void ** ppDynamicInterpreterThunk);
-#if DBG
-        BOOL IsDynamicInterpreterThunk(JavascriptMethod address);
-#endif
-        void ReleaseDynamicInterpreterThunk(uint8_t* address, bool addtoFreeList);
-        void ReleaseDynamicAsmJsInterpreterThunk(uint8_t* address, bool addtoFreeList);
-#endif
-
-        static JavascriptMethod ProfileModeDeferredParse(ScriptFunction **function);
-        static Var ProfileModeDeferredParsingThunk(RecyclableObject* function, CallInfo callInfo, ...);
-
-        // Thunks for deferred deserialization of function bodies from the byte code cache
-        static JavascriptMethod ProfileModeDeferredDeserialize(ScriptFunction* function);
-        static Var ProfileModeDeferredDeserializeThunk(RecyclableObject* function, CallInfo callInfo, ...);
-
-        void OnStartupComplete();
-        void SaveStartupProfileAndRelease(bool isSaveOnClose = false);
-
-#if ENABLE_PROFILE_INFO
-        template<template<typename> class BarrierT>
-        void AddDynamicProfileInfo(FunctionBody * functionBody, BarrierT<DynamicProfileInfo>& dynamicProfileInfo);
-#endif
-        uint allocId;
-
-#ifdef PROFILE_EXEC
-        void DisableProfiler();
-        void SetRecyclerProfiler();
-        void SetProfilerFromScriptContext(ScriptContext * scriptContext);
-        void ProfileBegin(Js::Phase);
-        void ProfileEnd(Js::Phase);
-        void ProfileSuspend(Js::Phase, Js::Profiler::SuspendRecord * suspendRecord);
-        void ProfileResume(Js::Profiler::SuspendRecord * suspendRecord);
-        void ProfilePrint();
-        bool IsProfilerCreated() const { return isProfilerCreated; }
-#endif
-
-    public:
-        intptr_t GetNullAddr() const override;
-        intptr_t GetUndefinedAddr() const override;
-        intptr_t GetTrueAddr() const override;
-        intptr_t GetFalseAddr() const override;
-        intptr_t GetUndeclBlockVarAddr() const override;
-        intptr_t GetEmptyStringAddr() const override;
-        intptr_t GetNegativeZeroAddr() const override;
-        intptr_t GetNumberTypeStaticAddr() const override;
-        intptr_t GetStringTypeStaticAddr() const override;
-        intptr_t GetSymbolTypeStaticAddr() const override;
-        intptr_t GetObjectTypeAddr() const override;
-        intptr_t GetObjectHeaderInlinedTypeAddr() const override;
-        intptr_t GetRegexTypeAddr() const override;
-        intptr_t GetArrayTypeAddr() const override;
-        intptr_t GetNativeIntArrayTypeAddr() const override;
-        intptr_t GetNativeFloatArrayTypeAddr() const override;
-        intptr_t GetArrayConstructorAddr() const override;
-        intptr_t GetCharStringCacheAddr() const override;
-        intptr_t GetSideEffectsAddr() const override;
-        intptr_t GetArraySetElementFastPathVtableAddr() const override;
-        intptr_t GetIntArraySetElementFastPathVtableAddr() const override;
-        intptr_t GetFloatArraySetElementFastPathVtableAddr() const override;
-        intptr_t GetLibraryAddr() const override;
-        intptr_t GetGlobalObjectAddr() const override;
-        intptr_t GetGlobalObjectThisAddr() const override;
-        intptr_t GetObjectPrototypeAddr() const override;
-        intptr_t GetFunctionPrototypeAddr() const override;
-        intptr_t GetNumberAllocatorAddr() const override;
-        intptr_t GetRecyclerAddr() const override;
-        bool GetRecyclerAllowNativeCodeBumpAllocation() const override;
-        bool IsPRNGSeeded() const override;
-        intptr_t GetBuiltinFunctionsBaseAddr() const override;
-
-        intptr_t GetChakraLibAddr() const override;
-        intptr_t GetAddr() const override;
-
-        intptr_t GetVTableAddress(VTableValue vtableType) const override;
-
-        bool IsRecyclerVerifyEnabled() const override;
-        uint GetRecyclerVerifyPad() const override;
-
-        typename WriteBarrierFieldTypeTraits<Js::Var>::Type* GetModuleExportSlotArrayAddress(uint moduleIndex, uint slotIndex) override;
-
-        Js::SourceTextModuleRecord* GetModuleRecord(uint moduleId) const
-        {
-            return javascriptLibrary->GetModuleRecord(moduleId);
-        }
-
-        void SetBuiltInLibraryFunction(JavascriptMethod entryPoint, JavascriptFunction* function);
-        JavascriptFunction* GetBuiltInLibraryFunction(JavascriptMethod entryPoint);
-
-    private:
-        BuiltInLibraryFunctionMap* builtInLibraryFunctions;
-
-        ScriptContext * nextPendingClose;
-    public:
-        void SetNextPendingClose(ScriptContext * nextPendingClose);
-        inline ScriptContext * GetNextPendingClose() const { return nextPendingClose; }
-    };
-
-    class AutoDynamicCodeReference
-    {
-    public:
-        AutoDynamicCodeReference(ScriptContext* scriptContext):
-          m_scriptContext(scriptContext)
-          {
-              scriptContext->GetLibrary()->BeginDynamicFunctionReferences();
-          }
-
-          ~AutoDynamicCodeReference()
-          {
-              m_scriptContext->GetLibrary()->EndDynamicFunctionReferences();
-          }
-
-    private:
-        ScriptContext* m_scriptContext;
-    };
+    bool IsInEvalMap(FastEvalMapString const &key, BOOL isIndirect, ScriptFunction **ppFuncScript);
+    void AddToEvalMap(FastEvalMapString &key, BOOL isIndirect, ScriptFunction *pFuncScript);
 
     template <typename TCacheType>
-    void ScriptContext::CleanDynamicFunctionCache(TCacheType* cacheType)
-    {
-        // Remove eval map functions that haven't been recently used
-        // TODO: Metric based on allocation size too? So don't clean if there hasn't been much allocated?
+    void CleanDynamicFunctionCache(TCacheType *cacheType);
 
-        cacheType->Clean([this](const typename TCacheType::KeyType& key, typename TCacheType::ValueType value) {
-            if (CONFIG_FLAG(DumpEvalStringOnRemoval))
-            {
-                Output::Print(u"EvalMap: Removing Dynamic Function String from dynamic function cache: %s\n", key.str.GetBuffer()); Output::Flush();
+    template <class TDelegate>
+    void MapFunction(TDelegate mapper);
+
+    template <class TDelegate>
+    FunctionBody *FindFunction(TDelegate predicate);
+
+    uint GetNextSourceContextId();
+
+    bool IsInNewFunctionMap(EvalMapString const &key, FunctionInfo **ppFuncInfo);
+    void AddToNewFunctionMap(EvalMapString const &key, FunctionInfo *pFuncInfo);
+
+    SourceContextInfo *GetSourceContextInfo(unsigned long hostSourceContext, SimpleDataCacheWrapper *dataCacheWrapper);
+    SourceContextInfo *GetSourceContextInfo(uint hash);
+    SourceContextInfo *CreateSourceContextInfo(unsigned long hostSourceContext, char16_t const *url, size_t len,
+                                               SimpleDataCacheWrapper *dataCacheWrapper,
+                                               char16_t const *sourceMapUrl = nullptr, size_t sourceMapUrlLen = 0);
+
+#if ENABLE_PROFILE_INFO
+    void ClearDynamicProfileList() {
+        if (this->Cache()->profileInfoList) {
+            this->Cache()->profileInfoList->Reset();
+            this->Cache()->profileInfoList = nullptr;
+        }
+    }
+
+    DynamicProfileInfoList *GetProfileInfoList() { return this->Cache()->profileInfoList; }
+#endif
+
+    SRCINFO const *GetModuleSrcInfo(Js::ModuleID moduleID);
+
+    SourceContextInfoMap *GetSourceContextInfoMap() { return this->Cache()->sourceContextInfoMap; }
+
+    DynamicSourceContextInfoMap *GetDynamicSourceContextInfoMap() { return this->Cache()->dynamicSourceContextInfoMap; }
+
+    void SetFirstInterpreterFrameReturnAddress(void *returnAddress) {
+        firstInterpreterFrameReturnAddress = returnAddress;
+    }
+
+    void *GetFirstInterpreterFrameReturnAddress() { return firstInterpreterFrameReturnAddress; }
+
+    void CleanupWeakReferenceDictionaries();
+
+    void Initialize();
+    bool Close(bool inDestructor);
+    void MarkForClose();
+
+    void SetCanOptimizeGlobalLookupFlag(BOOL f) { config.SetCanOptimizeGlobalLookupFlag(f); }
+
+    BOOL CanOptimizeGlobalLookup() { return config.CanOptimizeGlobalLookup(); }
+
+    bool IsFastDOMEnabled() { return fastDOMenabled; }
+
+    void SetFastDOMenabled();
+    BOOL VerifyAlive(BOOL isJSFunction = FALSE, ScriptContext *requestScriptContext = nullptr);
+    void VerifyAliveWithHostContext(BOOL isJSFunction, HostScriptContext *requestHostScriptContext);
+
+    void BindReference(void *addr);
+
+    void InitPropertyStringMap(int i);
+    PropertyString *AddPropertyString2(const Js::PropertyRecord *propertyRecord);
+    PropertyString *CachePropertyString2(const Js::PropertyRecord *propertyRecord);
+    PropertyString *GetPropertyString2(char16_t ch1, char16_t ch2);
+    void FindPropertyRecord(const char16_t *pszPropertyName, int propertyNameLength,
+                            PropertyRecord const **propertyRecord);
+    JsUtil::List<const RecyclerWeakReference<Js::PropertyRecord const> *> *
+    FindPropertyIdNoCase(const char16_t *pszPropertyName, int propertyNameLength);
+
+    void FindPropertyRecord(JavascriptString *pstName, PropertyRecord const **propertyRecord);
+    PropertyRecord const *GetPropertyName(PropertyId propertyId);
+    PropertyRecord const *GetPropertyNameLocked(PropertyId propertyId);
+    void GetOrAddPropertyRecord(JsUtil::CharacterBuffer<char16_t> const &propName,
+                                PropertyRecord const **propertyRecord);
+
+    template <size_t N>
+    void GetOrAddPropertyRecord(const char16_t (&propertyName)[N], PropertyRecord const **propertyRecord) {
+        GetOrAddPropertyRecord(propertyName, N - 1, propertyRecord);
+    }
+
+    void GetOrAddPropertyRecord(_In_ Js::JavascriptString *propertyString, _Out_ PropertyRecord const **propertyRecord);
+    PropertyId GetOrAddPropertyIdTracked(JsUtil::CharacterBuffer<char16_t> const &propName);
+
+    template <size_t N>
+    PropertyId GetOrAddPropertyIdTracked(const char16_t (&propertyName)[N]) {
+        return GetOrAddPropertyIdTracked(propertyName, N - 1);
+    }
+
+    PropertyId GetOrAddPropertyIdTracked(__in_ecount(propertyNameLength) const char16_t *pszPropertyName,
+                                         int propertyNameLength);
+    void GetOrAddPropertyRecord(__in_ecount(propertyNameLength) const char16_t *pszPropertyName,
+                                _In_ int propertyNameLength, _Out_ PropertyRecord const **propertyRecord);
+    BOOL IsNumericPropertyId(PropertyId propertyId, uint32_t *value);
+
+    void RegisterWeakReferenceDictionary(JsUtil::IWeakReferenceDictionary *weakReferenceDictionary);
+
+    void ResetWeakReferenceDictionaryList() { weakReferenceDictionaryList.Reset(); }
+
+    BOOL ReserveStaticTypeIds(int first, int last);
+    TypeId ReserveTypeIds(int count);
+    TypeId CreateTypeId();
+
+    template <WellKnownHostType wellKnownType>
+    bool IsWellKnownHostType(Js::TypeId typeId) {
+        return threadContext->IsWellKnownHostType<wellKnownType>(typeId);
+    }
+
+    ParseNodeProg *ParseScript(Parser *parser, const byte *script, size_t cb, SRCINFO const *pSrcInfo,
+                               CompileScriptException *pse, Utf8SourceInfo **ppSourceInfo,
+                               const char16_t *rootDisplayName, LoadScriptFlag loadScriptFlag, uint *sourceIndex,
+                               Js::Var scriptSource = nullptr);
+
+    JavascriptFunction *LoadScript(const byte *script, size_t cb, SRCINFO const *pSrcInfo, CompileScriptException *pse,
+                                   Utf8SourceInfo **ppSourceInfo, const char16_t *rootDisplayName,
+                                   LoadScriptFlag loadScriptFlag, Js::Var scriptSource = nullptr);
+
+    JavascriptFunction *LoadScriptInternal(Parser *parser, const byte *script, size_t cb, SRCINFO const *pSrcInfo,
+                                           CompileScriptException *pse, Utf8SourceInfo **ppSourceInfo,
+                                           const char16_t *rootDisplayName, LoadScriptFlag loadScriptFlag,
+                                           Js::Var scriptSource = nullptr);
+
+    int32_t TryDeserializeParserState(_In_ uint32_t grfscr, _In_ uint sourceCRC, _In_ charcount_t cchLength,
+                                      _In_ SRCINFO *srcInfo, _In_ Js::Utf8SourceInfo *utf8SourceInfo,
+                                      _Inout_ uint &sourceIndex, _In_ bool isCesu8, _In_opt_ NativeModule *nativeModule,
+                                      _Outptr_ Js::ParseableFunctionInfo **func,
+                                      _Outptr_result_buffer_(*parserStateCacheByteCount) byte **parserStateCacheBuffer,
+                                      _Out_ uint32_t *parserStateCacheByteCount,
+                                      _In_ Js::SimpleDataCacheWrapper *pDataCache);
+
+    int32_t TrySerializeParserState(_In_ uint sourceCRC, _In_reads_bytes_(cbLength) LPCUTF8 pszSrc,
+                                    _In_ size_t cbLength, _In_ SRCINFO *srcInfo, _In_ Js::ParseableFunctionInfo *func,
+                                    _In_reads_bytes_(parserStateCacheByteCount) byte *parserStateCacheBuffer,
+                                    _In_ uint32_t parserStateCacheByteCount,
+                                    _In_ Js::SimpleDataCacheWrapper *pDataCache);
+
+    int32_t CompileUTF8Core(Parser &ps, Js::Utf8SourceInfo *utf8SourceInfo, SRCINFO *srcInfo, BOOL fOriginalUTF8Code,
+                            _In_reads_bytes_(cbLength) LPCUTF8 pszSrc, size_t cbLength, uint32_t grfscr,
+                            CompileScriptException *pse, charcount_t &cchLength, size_t &srcLength, uint &sourceIndex,
+                            __deref_out Js::ParseableFunctionInfo **func,
+                            __in_opt Js::SimpleDataCacheWrapper *pDataCache);
+
+    int32_t SerializeParserState(const byte *script, size_t cb, SRCINFO const *pSrcInfo, CompileScriptException *pse,
+                                 Utf8SourceInfo **ppSourceInfo, const char16_t *rootDisplayName,
+                                 LoadScriptFlag loadScriptFlag, byte **buffer, uint32_t *bufferSize,
+                                 ArenaAllocator *alloc, JavascriptFunction **function = nullptr,
+                                 Js::Var scriptSource = nullptr);
+
+    void MakeUtf8SourceInfo(const byte *script, size_t cb, SRCINFO const *pSrcInfo, Utf8SourceInfo **ppSourceInfo,
+                            LoadScriptFlag loadScriptFlag, Js::Var scriptSource);
+
+    uint32_t GetParseFlags(LoadScriptFlag loadScriptFlag, Utf8SourceInfo *pSourceInfo,
+                           SourceContextInfo *sourceContextInfo);
+
+    ArenaAllocator *GeneralAllocator() { return &generalAllocator; }
+
+#ifdef SEPARATE_ARENA
+    ArenaAllocator *SourceCodeAllocator() { return &sourceCodeAllocator; }
+
+    ArenaAllocator *RegexAllocator() { return &regexAllocator; }
+#else
+    ArenaAllocator *SourceCodeAllocator() { return &generalAllocator; }
+
+    ArenaAllocator *RegexAllocator() { return &generalAllocator; }
+#endif
+#ifdef NEED_MISC_ALLOCATOR
+    ArenaAllocator *MiscAllocator() { return &miscAllocator; }
+#endif
+    InlineCacheAllocator *GetInlineCacheAllocator() { return &inlineCacheAllocator; }
+
+    CacheAllocator *GetIsInstInlineCacheAllocator() { return &isInstInlineCacheAllocator; }
+
+    CacheAllocator *GetEnumeratorAllocator() { return &enumeratorCacheAllocator; }
+
+    ArenaAllocator *DynamicProfileInfoAllocator() { return &dynamicProfileInfoAllocator; }
+
+    Js::TempArenaAllocatorObject *GetTemporaryAllocator(const char16_t *name);
+    void ReleaseTemporaryAllocator(Js::TempArenaAllocatorObject *tempAllocator);
+    Js::TempGuestArenaAllocatorObject *GetTemporaryGuestAllocator(const char16_t *name);
+    void ReleaseTemporaryGuestAllocator(Js::TempGuestArenaAllocatorObject *tempAllocator);
+
+    bool EnsureInterpreterArena(ArenaAllocator **);
+    void ReleaseInterpreterArena();
+
+    Recycler *GetRecycler() const { return recycler; }
+
+    RecyclerJavascriptNumberAllocator *GetNumberAllocator() { return &numberAllocator; }
+#if ENABLE_NATIVE_CODEGEN
+    NativeCodeGenerator *GetNativeCodeGenerator() const { return nativeCodeGen; }
+#endif
+#if ENABLE_BACKGROUND_PARSING
+    BackgroundParser *GetBackgroundParser() const { return backgroundParser; }
+#endif
+
+    void OnScriptStart(bool isRoot, bool isScript);
+    void OnScriptEnd(bool isRoot, bool isForcedEnd);
+
+    template <bool stackProbe, bool leaveForHost>
+    bool LeaveScriptStart(void *frameAddress);
+    template <bool leaveForHost>
+    void LeaveScriptEnd(void *frameAddress);
+
+    HostScriptContext *GetHostScriptContext() const { return hostScriptContext; }
+
+    void SetHostScriptContext(HostScriptContext *hostScriptContext);
+    void SetScriptEngineHaltCallback(HaltCallback *scriptEngine);
+    void ClearHostScriptContext();
+
+    IActiveScriptProfilerHeapEnum *GetHeapEnum();
+    void SetHeapEnum(IActiveScriptProfilerHeapEnum *newHeapEnum);
+    void ClearHeapEnum();
+
+    void SetScriptStartEventHandler(EventHandler eventHandler);
+    void SetScriptEndEventHandler(EventHandler eventHandler);
+
+    EnumeratedObjectCache *GetEnumeratedObjectCache() { return &(this->Cache()->enumObjCache); }
+
+    PropertyString *GetPropertyString(PropertyId propertyId);
+    PropertyString *GetPropertyString(const PropertyRecord *propertyRecord);
+    JavascriptSymbol *GetSymbol(PropertyId propertyId);
+    JavascriptSymbol *GetSymbol(const PropertyRecord *propertyRecord);
+    void InvalidatePropertyStringAndSymbolCaches(PropertyId propertyId, Type *type);
+    JavascriptString *GetIntegerString(Var aValue);
+    JavascriptString *GetIntegerString(int value);
+    JavascriptString *GetIntegerString(uint value);
+
+    void CheckEvalRestriction();
+
+    RecyclableObject *GetMissingPropertyResult();
+    RecyclableObject *GetMissingItemResult();
+
+    bool HasRecordedException() const { return threadContext->GetRecordedException() != nullptr; }
+
+    Js::JavascriptExceptionObject *GetAndClearRecordedException(bool *considerPassingToDebugger = nullptr);
+    void RecordException(Js::JavascriptExceptionObject *exceptionObject, bool propagateToDebugger = false);
+    void RethrowRecordedException(JavascriptExceptionObject::HostWrapperCreateFuncType hostWrapperCreateFunc);
+
+#if ENABLE_NATIVE_CODEGEN
+    BOOL IsNativeAddress(void *codeAddr);
+#endif
+
+    uint SaveSourceNoCopy(Utf8SourceInfo *sourceInfo, int cchLength, bool isCesu8);
+
+    Utf8SourceInfo *GetSource(uint sourceIndex);
+    void RemoveSource(uint sourceIndex);
+
+    uint SourceCount() const { return (uint)sourceList->Count(); }
+
+    void CleanSourceList() { CleanSourceListInternal(false); }
+
+    SourceList *GetSourceList() const { return sourceList; }
+
+    bool IsItemValidInSourceList(int index);
+
+    template <typename TFunction>
+    void MapScript(TFunction mapper) {
+        this->sourceList->Map([mapper](int, RecyclerWeakReference<Utf8SourceInfo> *sourceInfoWeakReference) {
+            Utf8SourceInfo *strongRef = sourceInfoWeakReference->Get();
+
+            if (strongRef) {
+                mapper(strongRef);
             }
         });
     }
 
-    template <class TDelegate>
-    void ScriptContext::MapFunction(TDelegate mapper)
-    {
-        if (this->sourceList)
-        {
-            this->sourceList->Map([&mapper](int, RecyclerWeakReference<Js::Utf8SourceInfo>* sourceInfo)
-            {
-                Utf8SourceInfo* sourceInfoStrongRef = sourceInfo->Get();
-                if (sourceInfoStrongRef)
-                {
-                    sourceInfoStrongRef->MapFunction(mapper);
-                }
-            });
-        }
+#ifdef CHECK_STACKWALK_EXCEPTION
+    void SetIgnoreStackWalkException() { threadContext->GetScriptEntryExit()->ignoreStackWalkException = true; }
+#endif
+
+    // For debugging scenarios where execution will go to debugging manager and come back to engine again, enforce the
+    // current EER to have 'hasCaller' property set, which will enable the stack walking across frames. Do not call this
+    // directly, look for ENFORCE_ENTRYEXITRECORD_HASCALLER macro.
+    void EnforceEERHasCaller() { threadContext->GetScriptEntryExit()->hasCaller = true; }
+
+    void AddSourceSize(size_t sourceSize) {
+        this->sourceSize += sourceSize;
+        this->threadContext->AddSourceSize(sourceSize);
     }
 
-    template <class TDelegate>
-    FunctionBody* ScriptContext::FindFunction(TDelegate predicate)
-    {
-        FunctionBody* functionBody = nullptr;
+    size_t GetSourceSize() { return this->sourceSize; }
 
-        this->sourceList->MapUntil([&functionBody, &predicate](int, RecyclerWeakReference<Js::Utf8SourceInfo>* sourceInfo) -> bool
-        {
-            Utf8SourceInfo* sourceInfoStrongRef = sourceInfo->Get();
-            if (sourceInfoStrongRef)
-            {
+    BOOL SetDeferredBody(BOOL set) {
+        bool old = this->deferredBody;
+        this->deferredBody = !!set;
+        return old;
+    }
+
+    BOOL GetDeferredBody(void) const { return this->deferredBody; }
+
+private:
+    Js::PropertyId emptyStringPropertyId;
+
+public:
+    Js::PropertyId GetEmptyStringPropertyId() { return threadContext->GetEmptyStringPropertyId(); }
+
+    void FreeFunctionEntryPoint(Js::JavascriptMethod codeAddress, Js::JavascriptMethod thunkAddress);
+
+public:
+    void RegisterProtoInlineCache(InlineCache *pCache, PropertyId propId);
+    void InvalidateProtoCaches(const PropertyId propertyId);
+    void InvalidateAllProtoCaches();
+    void RegisterStoreFieldInlineCache(InlineCache *pCache, PropertyId propId);
+    void InvalidateStoreFieldCaches(const PropertyId propertyId);
+    void InvalidateAllStoreFieldCaches();
+    void RegisterIsInstInlineCache(Js::IsInstInlineCache *cache, Js::Var function);
+#if DBG
+    bool IsIsInstInlineCacheRegistered(Js::IsInstInlineCache *cache, Js::Var function);
+#endif
+    void ClearInlineCaches();
+    void ClearIsInstInlineCaches();
+    void ClearEnumeratorCaches();
+    void ClearInlineCachesWithDeadWeakRefs();
+    void ClearScriptContextCaches();
+#if ENABLE_NATIVE_CODEGEN
+    void RegisterConstructorCache(Js::PropertyId propertyId, Js::ConstructorCache *cache);
+#endif
+
+public:
+    JavascriptString *GetLastNumberToStringRadix10(double value);
+    void SetLastNumberToStringRadix10(double value, JavascriptString *str);
+    bool GetLastUtcTimeFromStr(JavascriptString *str, double &dbl);
+    void SetLastUtcTimeFromStr(JavascriptString *str, double value);
+
+    bool IsNoContextSourceContextInfo(SourceContextInfo *sourceContextInfo) const {
+        return sourceContextInfo == this->Cache()->noContextSourceContextInfo;
+    }
+
+    BOOL IsProfiling() { return FALSE; }
+
+    BOOL IsInProfileCallback() { return FALSE; }
+
+    SRCINFO *AddHostSrcInfo(SRCINFO const *pSrcInfo);
+
+#if DBG
+    SourceContextInfo const *GetNoContextSourceContextInfo() const { return this->Cache()->noContextSourceContextInfo; }
+
+    bool hadProfiled;
+
+    bool HadProfiled() const { return hadProfiled; }
+#endif
+
+    // To be called directly only when the thread context is shutting down
+    void ShutdownClearSourceLists();
+
+#if ENABLE_NATIVE_CODEGEN
+    int32_t OnDebuggerAttachedDetached(bool attach, NativeCodeGenerator **previousCodeGenHolder = nullptr);
+#else
+    int32_t OnDebuggerAttachedDetached(bool attach);
+#endif
+    bool IsForceNoNative();
+
+private:
+    typedef JsUtil::BaseDictionary<JavascriptMethod, Js::PropertyId, ArenaAllocator, PrimeSizePolicy>
+        BuiltinFunctionIdDictionary;
+    BuiltinFunctionIdDictionary *m_pBuiltinFunctionIdMap;
+    Js::PropertyId GetFunctionNumber(JavascriptMethod entryPoint);
+
+    static const char16_t *CopyString(const char16_t *str, size_t charCount, ArenaAllocator *alloc);
+
+public:
+#if DYNAMIC_INTERPRETER_THUNK
+    JavascriptMethod GetNextDynamicAsmJsInterpreterThunk(void **ppDynamicInterpreterThunk);
+    JavascriptMethod GetNextDynamicInterpreterThunk(void **ppDynamicInterpreterThunk);
+#if DBG
+    BOOL IsDynamicInterpreterThunk(JavascriptMethod address);
+#endif
+    void ReleaseDynamicInterpreterThunk(uint8_t *address, bool addtoFreeList);
+    void ReleaseDynamicAsmJsInterpreterThunk(uint8_t *address, bool addtoFreeList);
+#endif
+
+    static JavascriptMethod ProfileModeDeferredParse(ScriptFunction **function);
+    static Var ProfileModeDeferredParsingThunk(RecyclableObject *function, CallInfo callInfo, ...);
+
+    // Thunks for deferred deserialization of function bodies from the byte code cache
+    static JavascriptMethod ProfileModeDeferredDeserialize(ScriptFunction *function);
+    static Var ProfileModeDeferredDeserializeThunk(RecyclableObject *function, CallInfo callInfo, ...);
+
+    void OnStartupComplete();
+    void SaveStartupProfileAndRelease(bool isSaveOnClose = false);
+
+#if ENABLE_PROFILE_INFO
+    template <template <typename> class BarrierT>
+    void AddDynamicProfileInfo(FunctionBody *functionBody, BarrierT<DynamicProfileInfo> &dynamicProfileInfo);
+#endif
+    uint allocId;
+
+#ifdef PROFILE_EXEC
+    void DisableProfiler();
+    void SetRecyclerProfiler();
+    void SetProfilerFromScriptContext(ScriptContext *scriptContext);
+    void ProfileBegin(Js::Phase);
+    void ProfileEnd(Js::Phase);
+    void ProfileSuspend(Js::Phase, Js::Profiler::SuspendRecord *suspendRecord);
+    void ProfileResume(Js::Profiler::SuspendRecord *suspendRecord);
+    void ProfilePrint();
+
+    bool IsProfilerCreated() const { return isProfilerCreated; }
+#endif
+
+public:
+    intptr_t GetNullAddr() const override;
+    intptr_t GetUndefinedAddr() const override;
+    intptr_t GetTrueAddr() const override;
+    intptr_t GetFalseAddr() const override;
+    intptr_t GetUndeclBlockVarAddr() const override;
+    intptr_t GetEmptyStringAddr() const override;
+    intptr_t GetNegativeZeroAddr() const override;
+    intptr_t GetNumberTypeStaticAddr() const override;
+    intptr_t GetStringTypeStaticAddr() const override;
+    intptr_t GetSymbolTypeStaticAddr() const override;
+    intptr_t GetObjectTypeAddr() const override;
+    intptr_t GetObjectHeaderInlinedTypeAddr() const override;
+    intptr_t GetRegexTypeAddr() const override;
+    intptr_t GetArrayTypeAddr() const override;
+    intptr_t GetNativeIntArrayTypeAddr() const override;
+    intptr_t GetNativeFloatArrayTypeAddr() const override;
+    intptr_t GetArrayConstructorAddr() const override;
+    intptr_t GetCharStringCacheAddr() const override;
+    intptr_t GetSideEffectsAddr() const override;
+    intptr_t GetArraySetElementFastPathVtableAddr() const override;
+    intptr_t GetIntArraySetElementFastPathVtableAddr() const override;
+    intptr_t GetFloatArraySetElementFastPathVtableAddr() const override;
+    intptr_t GetLibraryAddr() const override;
+    intptr_t GetGlobalObjectAddr() const override;
+    intptr_t GetGlobalObjectThisAddr() const override;
+    intptr_t GetObjectPrototypeAddr() const override;
+    intptr_t GetFunctionPrototypeAddr() const override;
+    intptr_t GetNumberAllocatorAddr() const override;
+    intptr_t GetRecyclerAddr() const override;
+    bool GetRecyclerAllowNativeCodeBumpAllocation() const override;
+    bool IsPRNGSeeded() const override;
+    intptr_t GetBuiltinFunctionsBaseAddr() const override;
+
+    intptr_t GetChakraLibAddr() const override;
+    intptr_t GetAddr() const override;
+
+    intptr_t GetVTableAddress(VTableValue vtableType) const override;
+
+    bool IsRecyclerVerifyEnabled() const override;
+    uint GetRecyclerVerifyPad() const override;
+
+    typename WriteBarrierFieldTypeTraits<Js::Var>::Type *GetModuleExportSlotArrayAddress(uint moduleIndex,
+                                                                                         uint slotIndex) override;
+
+    Js::SourceTextModuleRecord *GetModuleRecord(uint moduleId) const {
+        return javascriptLibrary->GetModuleRecord(moduleId);
+    }
+
+    void SetBuiltInLibraryFunction(JavascriptMethod entryPoint, JavascriptFunction *function);
+    JavascriptFunction *GetBuiltInLibraryFunction(JavascriptMethod entryPoint);
+
+private:
+    BuiltInLibraryFunctionMap *builtInLibraryFunctions;
+
+    ScriptContext *nextPendingClose;
+
+public:
+    void SetNextPendingClose(ScriptContext *nextPendingClose);
+
+    inline ScriptContext *GetNextPendingClose() const { return nextPendingClose; }
+};
+
+class AutoDynamicCodeReference {
+public:
+    AutoDynamicCodeReference(ScriptContext *scriptContext) : m_scriptContext(scriptContext) {
+        scriptContext->GetLibrary()->BeginDynamicFunctionReferences();
+    }
+
+    ~AutoDynamicCodeReference() { m_scriptContext->GetLibrary()->EndDynamicFunctionReferences(); }
+
+private:
+    ScriptContext *m_scriptContext;
+};
+
+template <typename TCacheType>
+void ScriptContext::CleanDynamicFunctionCache(TCacheType *cacheType) {
+    // Remove eval map functions that haven't been recently used
+    // TODO: Metric based on allocation size too? So don't clean if there hasn't been much allocated?
+
+    cacheType->Clean([this](const typename TCacheType::KeyType &key, typename TCacheType::ValueType value) {
+        if (CONFIG_FLAG(DumpEvalStringOnRemoval)) {
+            Output::Print(u"EvalMap: Removing Dynamic Function String from dynamic function cache: %s\n",
+                          key.str.GetBuffer());
+            Output::Flush();
+        }
+    });
+}
+
+template <class TDelegate>
+void ScriptContext::MapFunction(TDelegate mapper) {
+    if (this->sourceList) {
+        this->sourceList->Map([&mapper](int, RecyclerWeakReference<Js::Utf8SourceInfo> *sourceInfo) {
+            Utf8SourceInfo *sourceInfoStrongRef = sourceInfo->Get();
+            if (sourceInfoStrongRef) {
+                sourceInfoStrongRef->MapFunction(mapper);
+            }
+        });
+    }
+}
+
+template <class TDelegate>
+FunctionBody *ScriptContext::FindFunction(TDelegate predicate) {
+    FunctionBody *functionBody = nullptr;
+
+    this->sourceList->MapUntil(
+        [&functionBody, &predicate](int, RecyclerWeakReference<Js::Utf8SourceInfo> *sourceInfo) -> bool {
+            Utf8SourceInfo *sourceInfoStrongRef = sourceInfo->Get();
+            if (sourceInfoStrongRef) {
                 functionBody = sourceInfoStrongRef->FindFunction(predicate);
-                if (functionBody)
-                {
+                if (functionBody) {
                     return true;
                 }
             }
@@ -1365,69 +1323,64 @@ private:
             return false;
         });
 
-        return functionBody;
-    }
-
-    class AutoProfilingPhase
-    {
-    public:
-        AutoProfilingPhase(ScriptContext* scriptcontext, Js::Phase phase) : scriptcontext(scriptcontext), phase(phase), isPhaseComplete(false)
-        {
-    #ifdef PROFILE_EXEC
-            scriptcontext->ProfileBegin(phase);
-    #endif
-        }
-
-        ~AutoProfilingPhase()
-        {
-            if(!this->isPhaseComplete)
-            {
-                EndProfile();
-            }
-        }
-
-        void EndProfile()
-        {
-            this->isPhaseComplete = true;
-#ifdef PROFILE_EXEC
-            scriptcontext->ProfileEnd(phase);
-#endif
-        }
-    private:
-        ScriptContext* scriptcontext;
-        Js::Phase phase;
-        bool isPhaseComplete;
-    };
+    return functionBody;
 }
 
-#define BEGIN_TEMP_ALLOCATOR(allocator, scriptContext, name) \
-    Js::TempArenaAllocatorObject *temp##allocator = scriptContext->GetTemporaryAllocator(name); \
-    ArenaAllocator * allocator = temp##allocator->GetAllocator();
+class AutoProfilingPhase {
+public:
+    AutoProfilingPhase(ScriptContext *scriptcontext, Js::Phase phase)
+        : scriptcontext(scriptcontext), phase(phase), isPhaseComplete(false) {
+#ifdef PROFILE_EXEC
+        scriptcontext->ProfileBegin(phase);
+#endif
+    }
 
-#define END_TEMP_ALLOCATOR(allocator, scriptContext) \
-    scriptContext->ReleaseTemporaryAllocator(temp##allocator);
+    ~AutoProfilingPhase() {
+        if (!this->isPhaseComplete) {
+            EndProfile();
+        }
+    }
 
-#define DECLARE_TEMP_ALLOCATOR(allocator) \
-    Js::TempArenaAllocatorObject *temp##allocator = nullptr; \
-    ArenaAllocator * allocator = nullptr;
+    void EndProfile() {
+        this->isPhaseComplete = true;
+#ifdef PROFILE_EXEC
+        scriptcontext->ProfileEnd(phase);
+#endif
+    }
 
-#define ACQUIRE_TEMP_ALLOCATOR(allocator, scriptContext, name) \
-    temp##allocator = scriptContext->GetTemporaryAllocator(name); \
+private:
+    ScriptContext *scriptcontext;
+    Js::Phase phase;
+    bool isPhaseComplete;
+};
+} // namespace Js
+
+#define BEGIN_TEMP_ALLOCATOR(allocator, scriptContext, name)                                                           \
+    Js::TempArenaAllocatorObject *temp##allocator = scriptContext->GetTemporaryAllocator(name);                        \
+    ArenaAllocator *allocator = temp##allocator->GetAllocator();
+
+#define END_TEMP_ALLOCATOR(allocator, scriptContext) scriptContext->ReleaseTemporaryAllocator(temp##allocator);
+
+#define DECLARE_TEMP_ALLOCATOR(allocator)                                                                              \
+    Js::TempArenaAllocatorObject *temp##allocator = nullptr;                                                           \
+    ArenaAllocator *allocator = nullptr;
+
+#define ACQUIRE_TEMP_ALLOCATOR(allocator, scriptContext, name)                                                         \
+    temp##allocator = scriptContext->GetTemporaryAllocator(name);                                                      \
     allocator = temp##allocator->GetAllocator();
 
-#define RELEASE_TEMP_ALLOCATOR(allocator, scriptContext) \
-    if (temp##allocator) \
-    scriptContext->ReleaseTemporaryAllocator(temp##allocator);
+#define RELEASE_TEMP_ALLOCATOR(allocator, scriptContext)                                                               \
+    if (temp##allocator)                                                                                               \
+        scriptContext->ReleaseTemporaryAllocator(temp##allocator);
 
-#define DECLARE_TEMP_GUEST_ALLOCATOR(allocator) \
-    Js::TempGuestArenaAllocatorObject *tempGuest##allocator = nullptr; \
-    ArenaAllocator * allocator = nullptr;
+#define DECLARE_TEMP_GUEST_ALLOCATOR(allocator)                                                                        \
+    Js::TempGuestArenaAllocatorObject *tempGuest##allocator = nullptr;                                                 \
+    ArenaAllocator *allocator = nullptr;
 
-#define ACQUIRE_TEMP_GUEST_ALLOCATOR(allocator, scriptContext, name) \
-    tempGuest##allocator = scriptContext->GetTemporaryGuestAllocator(name); \
+#define ACQUIRE_TEMP_GUEST_ALLOCATOR(allocator, scriptContext, name)                                                   \
+    tempGuest##allocator = scriptContext->GetTemporaryGuestAllocator(name);                                            \
     allocator = tempGuest##allocator->GetAllocator();
 
-#define RELEASE_TEMP_GUEST_ALLOCATOR(allocator, scriptContext) \
-    if (tempGuest##allocator) \
-    scriptContext->ReleaseTemporaryGuestAllocator(tempGuest##allocator);
-
+#define RELEASE_TEMP_GUEST_ALLOCATOR(allocator, scriptContext)                                                         \
+    if (tempGuest##allocator)                                                                                          \
+        scriptContext->ReleaseTemporaryGuestAllocator(tempGuest##allocator);

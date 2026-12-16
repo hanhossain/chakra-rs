@@ -11,38 +11,33 @@
 #pragma once
 interface IActiveScriptDirect;
 
-namespace Js
-{
-    class GlobalObject;
-    class JavascriptLibrary;
+namespace Js {
+class GlobalObject;
+class JavascriptLibrary;
 
-    class ScriptContextBase
-    {
-    public:
-        ScriptContextBase():
-            javascriptLibrary(nullptr),
-            globalObject(nullptr),
-            isClosed(false),
-            pActiveScriptDirect(nullptr) {}
-        JavascriptLibrary* GetLibrary() const { return javascriptLibrary; }
-        void SetLibrary(JavascriptLibrary* library) { javascriptLibrary = library;}
-        void SetGlobalObject(GlobalObject *globalObject);
-        GlobalObject* GetGlobalObject() const { return globalObject; }
-        IActiveScriptDirect* GetActiveScriptDirect()
-        {
-            return this->pActiveScriptDirect;
-        }
+class ScriptContextBase {
+public:
+    ScriptContextBase()
+        : javascriptLibrary(nullptr), globalObject(nullptr), isClosed(false), pActiveScriptDirect(nullptr) {}
 
-        void SetActiveScriptDirect(IActiveScriptDirect* pActiveScriptDirect)
-        {
-            this->pActiveScriptDirect = pActiveScriptDirect;
-        }
+    JavascriptLibrary *GetLibrary() const { return javascriptLibrary; }
 
+    void SetLibrary(JavascriptLibrary *library) { javascriptLibrary = library; }
 
-    protected:
-        JavascriptLibrary* javascriptLibrary;
-        GlobalObject* globalObject;
-        bool isClosed;
-        IActiveScriptDirect* pActiveScriptDirect;
-    };
-}
+    void SetGlobalObject(GlobalObject *globalObject);
+
+    GlobalObject *GetGlobalObject() const { return globalObject; }
+
+    IActiveScriptDirect *GetActiveScriptDirect() { return this->pActiveScriptDirect; }
+
+    void SetActiveScriptDirect(IActiveScriptDirect *pActiveScriptDirect) {
+        this->pActiveScriptDirect = pActiveScriptDirect;
+    }
+
+protected:
+    JavascriptLibrary *javascriptLibrary;
+    GlobalObject *globalObject;
+    bool isClosed;
+    IActiveScriptDirect *pActiveScriptDirect;
+};
+} // namespace Js
