@@ -1,12 +1,11 @@
 use crate::common::memory::allocation_policy_manager::AllocationPolicyManager;
 use crate::jsrt::ffi::bridge;
-use crate::jsrt::{ChakraRt, JsContext, JsContextRef, JsError, JsRuntimeAttributes, JsrtContext};
+use crate::jsrt::{ChakraRt, JsContext, JsError, JsRuntimeAttributes, JsrtContext};
 use crate::runtime::base::thread_context::{
     FfiThreadContext, ThreadContextFlags, ThreadContextScope,
 };
 use cxx::UniquePtr;
 pub use ffi::JsrtRuntime;
-use std::ffi::c_void;
 
 #[cxx::bridge]
 mod ffi {
@@ -61,7 +60,7 @@ impl JsRuntime {
             unsafe { context = JsrtContext::New(runtime) };
             Ok(())
         })?;
-        Ok(JsContext(JsContextRef(context as *mut c_void)))
+        Ok(JsContext(context))
     }
 }
 
