@@ -14,6 +14,11 @@
 
 #include <cstdint>
 
+namespace Memory {
+template <typename T>
+class WriteBarrierPtr;
+}
+
 namespace Js {
 class PropertyValueInfo;
 class DynamicType;
@@ -412,7 +417,7 @@ bool VarIsCorrectType(T *obj) {
 }
 
 template <typename T>
-bool VarIsCorrectType(WriteBarrierPtr<T> obj) {
+bool VarIsCorrectType(Memory::WriteBarrierPtr<T> obj) {
     return VarIsImpl<T>(obj);
 }
 
