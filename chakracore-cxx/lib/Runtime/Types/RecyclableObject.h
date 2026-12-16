@@ -7,320 +7,415 @@
 namespace Js {
 class PropertyValueInfo;
 
-enum SideEffects : byte
-    {
-       SideEffects_None     = 0,
-       SideEffects_MathFunc = 0x1,
-       SideEffects_ValueOf  = 0x2,
-       SideEffects_ToString = 0x4,
-       SideEffects_Accessor = 0x8,
+enum SideEffects : byte {
+    SideEffects_None = 0,
+    SideEffects_MathFunc = 0x1,
+    SideEffects_ValueOf = 0x2,
+    SideEffects_ToString = 0x4,
+    SideEffects_Accessor = 0x8,
 
-       SideEffects_ToPrimitive = SideEffects_ValueOf | SideEffects_ToString,
-       SideEffects_Any      = SideEffects_MathFunc | SideEffects_ValueOf | SideEffects_ToString | SideEffects_Accessor
-    };
+    SideEffects_ToPrimitive = SideEffects_ValueOf | SideEffects_ToString,
+    SideEffects_Any = SideEffects_MathFunc | SideEffects_ValueOf | SideEffects_ToString | SideEffects_Accessor
+};
 
-    // int32_t is used in JIT code to pass the flag
-    // Used to tweak type system methods behavior.
-    // Normally, use: PropertyOperation_None.
-    enum PropertyOperationFlags : int32_t
-    {
-        PropertyOperation_None                          = 0x00,
-        PropertyOperation_StrictMode                    = 0x01,
-        PropertyOperation_Root                          = 0x02,  // Operation doesn't specify base
+// int32_t is used in JIT code to pass the flag
+// Used to tweak type system methods behavior.
+// Normally, use: PropertyOperation_None.
+enum PropertyOperationFlags : int32_t {
+    PropertyOperation_None = 0x00,
+    PropertyOperation_StrictMode = 0x01,
+    PropertyOperation_Root = 0x02, // Operation doesn't specify base
 
-        // In particular, used by SetProperty/WithAttributes to throw, rather than return false, when then instance object is not extensible.
-        PropertyOperation_ThrowIfNotExtensible          = 0x04,
+    // In particular, used by SetProperty/WithAttributes to throw, rather than return false, when then instance object
+    // is not extensible.
+    PropertyOperation_ThrowIfNotExtensible = 0x04,
 
-        // Intent: avoid any checks and force the operation.
-        // In particular, used by SetProperty/WithAttributes to force adding a property when an object is not extensible.
-        PropertyOperation_Force                         = 0x08,
+    // Intent: avoid any checks and force the operation.
+    // In particular, used by SetProperty/WithAttributes to force adding a property when an object is not extensible.
+    PropertyOperation_Force = 0x08,
 
-        // Initializing a property with a special internal value, which the user's code will never see.
-        PropertyOperation_SpecialValue                  = 0x10,
+    // Initializing a property with a special internal value, which the user's code will never see.
+    PropertyOperation_SpecialValue = 0x10,
 
-        // Pre-initializing a property value before the user's code actually does.
-        PropertyOperation_PreInit                       = 0x20,
+    // Pre-initializing a property value before the user's code actually does.
+    PropertyOperation_PreInit = 0x20,
 
-        // Don't mark this fields as fixed in the type handler.
-        PropertyOperation_NonFixedValue                 = 0x40,
+    // Don't mark this fields as fixed in the type handler.
+    PropertyOperation_NonFixedValue = 0x40,
 
-        PropertyOperation_PreInitSpecialValue           = PropertyOperation_PreInit | PropertyOperation_SpecialValue,
+    PropertyOperation_PreInitSpecialValue = PropertyOperation_PreInit | PropertyOperation_SpecialValue,
 
-        PropertyOperation_StrictModeRoot                = PropertyOperation_StrictMode | PropertyOperation_Root,
+    PropertyOperation_StrictModeRoot = PropertyOperation_StrictMode | PropertyOperation_Root,
 
-        // No need to check for undeclared let/const (as this operation is initializing the let/const)
-        PropertyOperation_AllowUndecl                   = 0x80,
+    // No need to check for undeclared let/const (as this operation is initializing the let/const)
+    PropertyOperation_AllowUndecl = 0x80,
 
-        // No need to check for undeclared let/const in case of console scope (as this operation is initializing the let/const)
-        PropertyOperation_AllowUndeclInConsoleScope     = 0x100,
+    // No need to check for undeclared let/const in case of console scope (as this operation is initializing the
+    // let/const)
+    PropertyOperation_AllowUndeclInConsoleScope = 0x100,
 
-        PropertyOperation_ThrowIfNonWritable            = 0x200,
+    PropertyOperation_ThrowIfNonWritable = 0x200,
 
-        // This will be passed during delete operation. This will make the delete operation throw when the property not configurable.
-        PropertyOperation_ThrowOnDeleteIfNotConfig      = 0x400,
-    };
+    // This will be passed during delete operation. This will make the delete operation throw when the property not
+    // configurable.
+    PropertyOperation_ThrowOnDeleteIfNotConfig = 0x400,
+};
 
-    enum class PropertyQueryFlags : int
-    {
-        Property_NotFound                               = 0,
-        Property_Found                                  = 1,
-        Property_NotFound_NoProto                       = 2
-    };
+enum class PropertyQueryFlags : int { Property_NotFound = 0, Property_Found = 1, Property_NotFound_NoProto = 2 };
 
-    class RecyclableObject : public FinalizableObject
-    {
-        friend class JavascriptOperators;
-    protected:
-        RecyclableObject(VirtualTableInfoCtorEnum v) : type(nullptr) {}
+class RecyclableObject : public FinalizableObject {
+    friend class JavascriptOperators;
+
+protected:
+    RecyclableObject(VirtualTableInfoCtorEnum v) : type(nullptr) {}
 #if DBG
-        RecyclableObject(DynamicType * type, ScriptContext * scriptContext);
+    RecyclableObject(DynamicType *type, ScriptContext *scriptContext);
 #endif
-        Type * type;
+    Type *type;
 
-        virtual RecyclableObject* GetPrototypeSpecial();
+    virtual RecyclableObject *GetPrototypeSpecial();
 
-    public:
-        RecyclableObject(Type * type);
+public:
+    RecyclableObject(Type *type);
 
-        static constexpr bool RegisterVTable = true;
+    static constexpr bool RegisterVTable = true;
 
-        ScriptContext* GetScriptContext() const;
-        TypeId GetTypeId() const;
-        RecyclableObject* GetPrototype() const;
-        JavascriptMethod GetEntryPoint() const;
-        JavascriptLibrary* GetLibrary() const;
-        Recycler* GetRecycler() const;
-        void SetIsPrototype();
+    ScriptContext *GetScriptContext() const;
+    TypeId GetTypeId() const;
+    RecyclableObject *GetPrototype() const;
+    JavascriptMethod GetEntryPoint() const;
+    JavascriptLibrary *GetLibrary() const;
+    Recycler *GetRecycler() const;
+    void SetIsPrototype();
 
-        // Is this object known to have only writable data properties
-        // (i.e. no accessors or non-writable properties)?
-        bool HasOnlyWritableDataProperties();
+    // Is this object known to have only writable data properties
+    // (i.e. no accessors or non-writable properties)?
+    bool HasOnlyWritableDataProperties();
 
-        bool HasAnySpecialProperties();
+    bool HasAnySpecialProperties();
 
-        void ClearWritableDataOnlyDetectionBit();
-        bool IsWritableDataOnlyDetectionBitSet();
+    void ClearWritableDataOnlyDetectionBit();
+    bool IsWritableDataOnlyDetectionBitSet();
 
-        inline Type * GetType() const { return type; }
+    inline Type *GetType() const { return type; }
 
-        // In order to avoid a branch, every object has an entry point if it gets called like a
-        // function - however, if it can't be called like a function, it's set to DefaultEntryPoint
-        // which will emit an error.
-        static Var DefaultEntryPoint(RecyclableObject* function, CallInfo callInfo, ...);
+    // In order to avoid a branch, every object has an entry point if it gets called like a
+    // function - however, if it can't be called like a function, it's set to DefaultEntryPoint
+    // which will emit an error.
+    static Var DefaultEntryPoint(RecyclableObject *function, CallInfo callInfo, ...);
 
-        BOOL HasItem(uint32_t index);
-        BOOL HasProperty(PropertyId propertyId);
-        BOOL GetProperty(Var originalInstance, PropertyId propertyId, Var* value, PropertyValueInfo* info, ScriptContext* requestContext);
-        BOOL GetProperty(Var originalInstance, JavascriptString* propertyNameString, Var* value, PropertyValueInfo* info, ScriptContext* requestContext);
-        BOOL GetPropertyReference(Var originalInstance, PropertyId propertyId, Var* value, PropertyValueInfo* info, ScriptContext* requestContext);
-        BOOL GetItem(Var originalInstance, uint32_t index, Var* value, ScriptContext * requestContext);
-        BOOL GetItemReference(Var originalInstance, uint32_t index, Var* value, ScriptContext * requestContext);
+    BOOL HasItem(uint32_t index);
+    BOOL HasProperty(PropertyId propertyId);
+    BOOL GetProperty(Var originalInstance, PropertyId propertyId, Var *value, PropertyValueInfo *info,
+                     ScriptContext *requestContext);
+    BOOL GetProperty(Var originalInstance, JavascriptString *propertyNameString, Var *value, PropertyValueInfo *info,
+                     ScriptContext *requestContext);
+    BOOL GetPropertyReference(Var originalInstance, PropertyId propertyId, Var *value, PropertyValueInfo *info,
+                              ScriptContext *requestContext);
+    BOOL GetItem(Var originalInstance, uint32_t index, Var *value, ScriptContext *requestContext);
+    BOOL GetItemReference(Var originalInstance, uint32_t index, Var *value, ScriptContext *requestContext);
 
-        virtual PropertyId GetPropertyId(PropertyIndex index) { return Constants::NoProperty; }
-        virtual PropertyId GetPropertyId(BigPropertyIndex index) { return Constants::NoProperty; }
-        virtual PropertyIndex GetPropertyIndex(PropertyId propertyId) { return Constants::NoSlot; }
-        virtual int GetPropertyCount() { return 0; }
-        virtual PropertyQueryFlags HasPropertyQuery(PropertyId propertyId, _Inout_opt_ PropertyValueInfo* info);
-        virtual BOOL HasOwnProperty( PropertyId propertyId);
-        virtual BOOL HasOwnPropertyNoHostObject( PropertyId propertyId);
-        virtual BOOL HasOwnPropertyCheckNoRedecl( PropertyId propertyId) { Assert(FALSE); return FALSE; }
-        virtual BOOL UseDynamicObjectForNoHostObjectAccess() { return FALSE; }
-        virtual DescriptorFlags GetSetter(PropertyId propertyId, Var* setterValue, PropertyValueInfo* info, ScriptContext* requestContext) { return None; }
-        virtual DescriptorFlags GetSetter(JavascriptString* propertyNameString, Var* setterValue, PropertyValueInfo* info, ScriptContext* requestContext) { return None; }
-        virtual PropertyQueryFlags GetPropertyQuery(Var originalInstance, PropertyId propertyId, Var* value, PropertyValueInfo* info, ScriptContext* requestContext);
-        virtual PropertyQueryFlags GetPropertyQuery(Var originalInstance, JavascriptString* propertyNameString, Var* value, PropertyValueInfo* info, ScriptContext* requestContext);
-        virtual BOOL GetInternalProperty(Var instance, PropertyId internalPropertyId, Var* value, PropertyValueInfo* info, ScriptContext* requestContext);
-        _Check_return_ _Success_(return) virtual BOOL GetAccessors(PropertyId propertyId, _Outptr_result_maybenull_ Var* getter, _Outptr_result_maybenull_ Var* setter, ScriptContext * requestContext);
-        virtual PropertyQueryFlags GetPropertyReferenceQuery(Var originalInstance, PropertyId propertyId, Var* value, PropertyValueInfo* info, ScriptContext* requestContext);
-        virtual BOOL SetProperty(PropertyId propertyId, Var value, PropertyOperationFlags flags, PropertyValueInfo* info);
-        virtual BOOL SetProperty(JavascriptString* propertyNameString, Var value, PropertyOperationFlags flags, PropertyValueInfo* info);
-        virtual BOOL SetInternalProperty(PropertyId internalPropertyId, Var value, PropertyOperationFlags flags, PropertyValueInfo* info);
-        virtual BOOL InitProperty(PropertyId propertyId, Var value, PropertyOperationFlags flags = PropertyOperation_None, PropertyValueInfo* info = NULL);
-        virtual BOOL InitPropertyInEval(PropertyId propertyId, Var value, PropertyOperationFlags flags = PropertyOperation_None, PropertyValueInfo* info = NULL);
-        virtual BOOL EnsureProperty(PropertyId propertyId);
-        virtual BOOL EnsureNoRedeclProperty(PropertyId propertyId);
-        virtual BOOL SetPropertyWithAttributes(PropertyId propertyId, Var value, PropertyAttributes attributes, PropertyValueInfo* info, PropertyOperationFlags flags = PropertyOperation_None, SideEffects possibleSideEffects = SideEffects_Any);
-        virtual BOOL InitPropertyScoped(PropertyId propertyId, Var value);
-        virtual BOOL InitFuncScoped(PropertyId propertyId, Var value);
-        virtual BOOL DeleteProperty(PropertyId propertyId, PropertyOperationFlags flags);
-        virtual BOOL DeleteProperty(JavascriptString *propertyNameString, PropertyOperationFlags flags);
-#if ENABLE_FIXED_FIELDS
-        virtual BOOL IsFixedProperty(PropertyId propertyId);
-#endif
-        virtual PropertyQueryFlags HasItemQuery(uint32_t index);
-        virtual BOOL HasOwnItem(uint32_t index);
-        virtual PropertyQueryFlags GetItemQuery(Var originalInstance, uint32_t index, Var* value, ScriptContext * requestContext);
-        virtual PropertyQueryFlags GetItemReferenceQuery(Var originalInstance, uint32_t index, Var* value, ScriptContext * requestContext);
-        virtual DescriptorFlags GetItemSetter(uint32_t index, Var* setterValue, ScriptContext* requestContext) { return None; }
-        virtual BOOL SetItem(uint32_t index, Var value, PropertyOperationFlags flags);
-        virtual BOOL DeleteItem(uint32_t index, PropertyOperationFlags flags);
-        virtual BOOL GetEnumerator(JavascriptStaticEnumerator * enumerator, EnumeratorFlags flags, ScriptContext* requestContext, EnumeratorCache * enumeratorCache = nullptr);
-        virtual BOOL ToPrimitive(JavascriptHint hint, Var* value, ScriptContext * requestContext);
-        virtual BOOL SetAccessors(PropertyId propertyId, Var getter, Var setter, PropertyOperationFlags flags = PropertyOperation_None);
-        virtual BOOL Equals(Var other, BOOL* value, ScriptContext* requestContext);
-        virtual BOOL StrictEquals(Var other, BOOL* value, ScriptContext* requestContext);
-        virtual BOOL IsWritable(PropertyId propertyId) { return false; }
-        virtual BOOL IsConfigurable(PropertyId propertyId) { return false; }
-        virtual BOOL IsEnumerable(PropertyId propertyId) { return false; }
-        virtual BOOL IsExtensible() { return false; }
-        virtual BOOL IsProtoImmutable() const { return false; }
-        virtual BOOL PreventExtensions() { return false; };     // Sets [[Extensible]] flag of instance to false
-        virtual void ThrowIfCannotDefineProperty(PropertyId propId, const PropertyDescriptor& descriptor);
-        virtual BOOL Seal() { return false; }                   // Seals the instance, no additional property can be added or deleted
-        virtual BOOL Freeze() { return false; }                 // Freezes the instance, no additional property can be added or deleted or written
-        virtual BOOL IsSealed() { return false; }
-        virtual BOOL IsFrozen() { return false; }
-        virtual BOOL SetWritable(PropertyId propertyId, BOOL value) { return false; }
-        virtual BOOL SetConfigurable(PropertyId propertyId, BOOL value) { return false; }
-        virtual BOOL SetEnumerable(PropertyId propertyId, BOOL value) { return false; }
-        virtual BOOL SetAttributes(PropertyId propertyId, PropertyAttributes attributes) { return false; }
+    virtual PropertyId GetPropertyId(PropertyIndex index) { return Constants::NoProperty; }
 
-        virtual BOOL GetSpecialPropertyName(uint32_t index, JavascriptString ** propertyName, ScriptContext * requestContext) { return false; }
-        virtual uint GetSpecialPropertyCount() const { return 0; }
-        virtual PropertyId const * GetSpecialPropertyIds() const { return nullptr; }
-        RecyclableObject * GetUnwrappedObject();
-        virtual RecyclableObject* GetThisAndUnwrappedInstance(Var* thisVar) const; // Due to the withScope object there are times we need to unwrap
+    virtual PropertyId GetPropertyId(BigPropertyIndex index) { return Constants::NoProperty; }
 
-        virtual BOOL HasInstance(Var instance, ScriptContext* scriptContext, IsInstInlineCache* inlineCache = NULL);
+    virtual PropertyIndex GetPropertyIndex(PropertyId propertyId) { return Constants::NoSlot; }
 
-        BOOL SkipsPrototype() const;
-        BOOL IsExternal() const;
-        // Used only in JsVarToExtension where it may be during dispose and the type is not available
-        virtual BOOL IsExternalVirtual() const { return FALSE; }
+    virtual int GetPropertyCount() { return 0; }
 
-        virtual RecyclableObject* GetConfigurablePrototype(ScriptContext * requestContext) { return GetPrototype(); }
-        virtual Js::JavascriptString* GetClassName(ScriptContext * requestContext);
-        virtual RecyclableObject* GetProxiedObjectForHeapEnum();
+    virtual PropertyQueryFlags HasPropertyQuery(PropertyId propertyId, _Inout_opt_ PropertyValueInfo *info);
+    virtual BOOL HasOwnProperty(PropertyId propertyId);
+    virtual BOOL HasOwnPropertyNoHostObject(PropertyId propertyId);
 
-#if DBG
-        virtual bool CanStorePropertyValueDirectly(PropertyId propertyId, bool allowLetConst) { Assert(false); return false; };
-#endif
-
-        virtual void RemoveFromPrototype(ScriptContext * requestContext, bool * allProtoCachesInvalidated) { AssertMsg(false, "Shouldn't call this implementation."); }
-        virtual void AddToPrototype(ScriptContext * requestContext, bool * allProtoCachesInvalidated) { AssertMsg(false, "Shouldn't call this implementation."); }
-        virtual void SetPrototype(RecyclableObject* newPrototype) { AssertMsg(false, "Shouldn't call this implementation."); }
-        virtual bool ClearProtoCachesWereInvalidated() { AssertMsg(false, "Shouldn't call this implementation."); return false; }
-
-        virtual BOOL ToString(Js::Var* value, Js::ScriptContext* scriptContext) { AssertMsg(FALSE, "Do not use this function."); return false; }
-
-        // don't need cross-site: in HostDispatch it's IDispatchEx based; in CustomExternalObject we have marshalling code explicitly.
-        virtual Var GetNamespaceParent(Js::Var aChild) { return nullptr; }
-        virtual int32_t QueryObjectInterface(REFIID riid, void **ppvObj);
-
-        virtual RecyclableObject* ToObject(ScriptContext * requestContext);
-        virtual Var GetTypeOfString(ScriptContext* requestContext);
-
-        virtual BOOL GetRemoteTypeId(TypeId* typeId);
-
-        // Only implemented by the HostDispatch object for cross-thread support
-        // Only supports a subset of entry points to be called remotely.
-        // For a list of supported entry points see the BuiltInOperation enum defined in JscriptInfo.idl
-        virtual BOOL InvokeBuiltInOperationRemotely(JavascriptMethod entryPoint, Arguments args, Var* result) { return FALSE; };
-
-        // don't need cross-site: only supported in HostDispatch.
-        virtual DynamicObject* GetRemoteObject();
-
-        // don't need cross-site: get the HostDispatch for global object/module root. don't need marshalling.
-        virtual Var GetHostDispatchVar();
-
-        virtual RecyclableObject * CloneToScriptContext(ScriptContext* requestContext);
-
-        // If dtor is called, that means that OOM happened (mostly), then the vtable might not be initialized
-        // to the base class', so we can't assert.
-        void Finalize(bool isShutdown) override {}
-        void Dispose(bool isShutdown) override {}
-        void Mark(Recycler *recycler) override { AssertMsg(false, "Mark called on object that isn't TrackableObject"); }
-
-        static uint32_t GetOffsetOfType() { return offsetof(RecyclableObject, type); }
-
-        virtual void InvalidateCachedScope() { return; }
-        virtual BOOL HasDeferredTypeHandler() const { return false; }
-#if DBG
-    public:
-        // Used to Assert that the object may safely be cast to a DynamicObject
-        virtual bool DbgIsDynamicObject() const { return false; }
-        virtual BOOL DbgSkipsPrototype() const { return FALSE; }
-#endif
-    private:
-
-        friend class LowererMD;
-        friend class LowererMDArch;
-        friend struct InlineCache;
-    };
-
-    // DO specialize this method; DON'T call it directly (use VarIs instead)
-    // Return whether the given RecyclableObject is of the template parameter's type.
-    // Generally, subclasses of RecyclableObject should only need to provide
-    // a specialization for VarIsImpl(RecyclableObject*), and the other conversion
-    // functions should take care of themselves.
-    template <typename T> bool VarIsImpl(RecyclableObject* obj);
-
-    template <> inline bool VarIsImpl<RecyclableObject>(RecyclableObject* obj) { return true; }
-
-    // Return whether the given Var is of the template parameter's type.
-    template <typename T, typename U> bool VarIs(U* obj)
-    {
-        // ChakraFull can't include type_traits, but ChakraCore does include it for debug builds
-#if DBG
-        static_assert(!std::is_same<T, U>::value, "Check should be unnecessary - did you prematurely cast?");
-        static_assert(std::is_base_of<U, T>::value, "VarIs/VarTo should only downcast!");
-#endif
-        return VarIsImpl<T>(obj);
+    virtual BOOL HasOwnPropertyCheckNoRedecl(PropertyId propertyId) {
+        Assert(FALSE);
+        return FALSE;
     }
 
-    // Return whether the given Var is of the template parameter's type.
-    template <typename T> bool VarIs(Var aValue)
-    {
-        AssertMsg(aValue != nullptr, "VarIs: aValue is null");
+    virtual BOOL UseDynamicObjectForNoHostObjectAccess() { return FALSE; }
+
+    virtual DescriptorFlags GetSetter(PropertyId propertyId, Var *setterValue, PropertyValueInfo *info,
+                                      ScriptContext *requestContext) {
+        return None;
+    }
+
+    virtual DescriptorFlags GetSetter(JavascriptString *propertyNameString, Var *setterValue, PropertyValueInfo *info,
+                                      ScriptContext *requestContext) {
+        return None;
+    }
+
+    virtual PropertyQueryFlags GetPropertyQuery(Var originalInstance, PropertyId propertyId, Var *value,
+                                                PropertyValueInfo *info, ScriptContext *requestContext);
+    virtual PropertyQueryFlags GetPropertyQuery(Var originalInstance, JavascriptString *propertyNameString, Var *value,
+                                                PropertyValueInfo *info, ScriptContext *requestContext);
+    virtual BOOL GetInternalProperty(Var instance, PropertyId internalPropertyId, Var *value, PropertyValueInfo *info,
+                                     ScriptContext *requestContext);
+    _Check_return_ _Success_(return) virtual BOOL
+        GetAccessors(PropertyId propertyId, _Outptr_result_maybenull_ Var *getter,
+                     _Outptr_result_maybenull_ Var *setter, ScriptContext *requestContext);
+    virtual PropertyQueryFlags GetPropertyReferenceQuery(Var originalInstance, PropertyId propertyId, Var *value,
+                                                         PropertyValueInfo *info, ScriptContext *requestContext);
+    virtual BOOL SetProperty(PropertyId propertyId, Var value, PropertyOperationFlags flags, PropertyValueInfo *info);
+    virtual BOOL SetProperty(JavascriptString *propertyNameString, Var value, PropertyOperationFlags flags,
+                             PropertyValueInfo *info);
+    virtual BOOL SetInternalProperty(PropertyId internalPropertyId, Var value, PropertyOperationFlags flags,
+                                     PropertyValueInfo *info);
+    virtual BOOL InitProperty(PropertyId propertyId, Var value, PropertyOperationFlags flags = PropertyOperation_None,
+                              PropertyValueInfo *info = NULL);
+    virtual BOOL InitPropertyInEval(PropertyId propertyId, Var value,
+                                    PropertyOperationFlags flags = PropertyOperation_None,
+                                    PropertyValueInfo *info = NULL);
+    virtual BOOL EnsureProperty(PropertyId propertyId);
+    virtual BOOL EnsureNoRedeclProperty(PropertyId propertyId);
+    virtual BOOL SetPropertyWithAttributes(PropertyId propertyId, Var value, PropertyAttributes attributes,
+                                           PropertyValueInfo *info,
+                                           PropertyOperationFlags flags = PropertyOperation_None,
+                                           SideEffects possibleSideEffects = SideEffects_Any);
+    virtual BOOL InitPropertyScoped(PropertyId propertyId, Var value);
+    virtual BOOL InitFuncScoped(PropertyId propertyId, Var value);
+    virtual BOOL DeleteProperty(PropertyId propertyId, PropertyOperationFlags flags);
+    virtual BOOL DeleteProperty(JavascriptString *propertyNameString, PropertyOperationFlags flags);
+#if ENABLE_FIXED_FIELDS
+    virtual BOOL IsFixedProperty(PropertyId propertyId);
+#endif
+    virtual PropertyQueryFlags HasItemQuery(uint32_t index);
+    virtual BOOL HasOwnItem(uint32_t index);
+    virtual PropertyQueryFlags GetItemQuery(Var originalInstance, uint32_t index, Var *value,
+                                            ScriptContext *requestContext);
+    virtual PropertyQueryFlags GetItemReferenceQuery(Var originalInstance, uint32_t index, Var *value,
+                                                     ScriptContext *requestContext);
+
+    virtual DescriptorFlags GetItemSetter(uint32_t index, Var *setterValue, ScriptContext *requestContext) {
+        return None;
+    }
+
+    virtual BOOL SetItem(uint32_t index, Var value, PropertyOperationFlags flags);
+    virtual BOOL DeleteItem(uint32_t index, PropertyOperationFlags flags);
+    virtual BOOL GetEnumerator(JavascriptStaticEnumerator *enumerator, EnumeratorFlags flags,
+                               ScriptContext *requestContext, EnumeratorCache *enumeratorCache = nullptr);
+    virtual BOOL ToPrimitive(JavascriptHint hint, Var *value, ScriptContext *requestContext);
+    virtual BOOL SetAccessors(PropertyId propertyId, Var getter, Var setter,
+                              PropertyOperationFlags flags = PropertyOperation_None);
+    virtual BOOL Equals(Var other, BOOL *value, ScriptContext *requestContext);
+    virtual BOOL StrictEquals(Var other, BOOL *value, ScriptContext *requestContext);
+
+    virtual BOOL IsWritable(PropertyId propertyId) { return false; }
+
+    virtual BOOL IsConfigurable(PropertyId propertyId) { return false; }
+
+    virtual BOOL IsEnumerable(PropertyId propertyId) { return false; }
+
+    virtual BOOL IsExtensible() { return false; }
+
+    virtual BOOL IsProtoImmutable() const { return false; }
+
+    virtual BOOL PreventExtensions() { return false; }; // Sets [[Extensible]] flag of instance to false
+
+    virtual void ThrowIfCannotDefineProperty(PropertyId propId, const PropertyDescriptor &descriptor);
+
+    virtual BOOL Seal() { return false; } // Seals the instance, no additional property can be added or deleted
+
+    virtual BOOL Freeze() {
+        return false;
+    } // Freezes the instance, no additional property can be added or deleted or written
+
+    virtual BOOL IsSealed() { return false; }
+
+    virtual BOOL IsFrozen() { return false; }
+
+    virtual BOOL SetWritable(PropertyId propertyId, BOOL value) { return false; }
+
+    virtual BOOL SetConfigurable(PropertyId propertyId, BOOL value) { return false; }
+
+    virtual BOOL SetEnumerable(PropertyId propertyId, BOOL value) { return false; }
+
+    virtual BOOL SetAttributes(PropertyId propertyId, PropertyAttributes attributes) { return false; }
+
+    virtual BOOL GetSpecialPropertyName(uint32_t index, JavascriptString **propertyName,
+                                        ScriptContext *requestContext) {
+        return false;
+    }
+
+    virtual uint GetSpecialPropertyCount() const { return 0; }
+
+    virtual PropertyId const *GetSpecialPropertyIds() const { return nullptr; }
+
+    RecyclableObject *GetUnwrappedObject();
+    virtual RecyclableObject *
+    GetThisAndUnwrappedInstance(Var *thisVar) const; // Due to the withScope object there are times we need to unwrap
+
+    virtual BOOL HasInstance(Var instance, ScriptContext *scriptContext, IsInstInlineCache *inlineCache = NULL);
+
+    BOOL SkipsPrototype() const;
+    BOOL IsExternal() const;
+
+    // Used only in JsVarToExtension where it may be during dispose and the type is not available
+    virtual BOOL IsExternalVirtual() const { return FALSE; }
+
+    virtual RecyclableObject *GetConfigurablePrototype(ScriptContext *requestContext) { return GetPrototype(); }
+
+    virtual Js::JavascriptString *GetClassName(ScriptContext *requestContext);
+    virtual RecyclableObject *GetProxiedObjectForHeapEnum();
+
+#if DBG
+    virtual bool CanStorePropertyValueDirectly(PropertyId propertyId, bool allowLetConst) {
+        Assert(false);
+        return false;
+    };
+#endif
+
+    virtual void RemoveFromPrototype(ScriptContext *requestContext, bool *allProtoCachesInvalidated) {
+        AssertMsg(false, "Shouldn't call this implementation.");
+    }
+
+    virtual void AddToPrototype(ScriptContext *requestContext, bool *allProtoCachesInvalidated) {
+        AssertMsg(false, "Shouldn't call this implementation.");
+    }
+
+    virtual void SetPrototype(RecyclableObject *newPrototype) {
+        AssertMsg(false, "Shouldn't call this implementation.");
+    }
+
+    virtual bool ClearProtoCachesWereInvalidated() {
+        AssertMsg(false, "Shouldn't call this implementation.");
+        return false;
+    }
+
+    virtual BOOL ToString(Js::Var *value, Js::ScriptContext *scriptContext) {
+        AssertMsg(FALSE, "Do not use this function.");
+        return false;
+    }
+
+    // don't need cross-site: in HostDispatch it's IDispatchEx based; in CustomExternalObject we have marshalling code
+    // explicitly.
+    virtual Var GetNamespaceParent(Js::Var aChild) { return nullptr; }
+
+    virtual int32_t QueryObjectInterface(REFIID riid, void **ppvObj);
+
+    virtual RecyclableObject *ToObject(ScriptContext *requestContext);
+    virtual Var GetTypeOfString(ScriptContext *requestContext);
+
+    virtual BOOL GetRemoteTypeId(TypeId *typeId);
+
+    // Only implemented by the HostDispatch object for cross-thread support
+    // Only supports a subset of entry points to be called remotely.
+    // For a list of supported entry points see the BuiltInOperation enum defined in JscriptInfo.idl
+    virtual BOOL InvokeBuiltInOperationRemotely(JavascriptMethod entryPoint, Arguments args, Var *result) {
+        return FALSE;
+    };
+
+    // don't need cross-site: only supported in HostDispatch.
+    virtual DynamicObject *GetRemoteObject();
+
+    // don't need cross-site: get the HostDispatch for global object/module root. don't need marshalling.
+    virtual Var GetHostDispatchVar();
+
+    virtual RecyclableObject *CloneToScriptContext(ScriptContext *requestContext);
+
+    // If dtor is called, that means that OOM happened (mostly), then the vtable might not be initialized
+    // to the base class', so we can't assert.
+    void Finalize(bool isShutdown) override {}
+
+    void Dispose(bool isShutdown) override {}
+
+    void Mark(Recycler *recycler) override { AssertMsg(false, "Mark called on object that isn't TrackableObject"); }
+
+    static uint32_t GetOffsetOfType() { return offsetof(RecyclableObject, type); }
+
+    virtual void InvalidateCachedScope() { return; }
+
+    virtual BOOL HasDeferredTypeHandler() const { return false; }
+#if DBG
+public:
+    // Used to Assert that the object may safely be cast to a DynamicObject
+    virtual bool DbgIsDynamicObject() const { return false; }
+
+    virtual BOOL DbgSkipsPrototype() const { return FALSE; }
+#endif
+private:
+    friend class LowererMD;
+    friend class LowererMDArch;
+    friend struct InlineCache;
+};
+
+// DO specialize this method; DON'T call it directly (use VarIs instead)
+// Return whether the given RecyclableObject is of the template parameter's type.
+// Generally, subclasses of RecyclableObject should only need to provide
+// a specialization for VarIsImpl(RecyclableObject*), and the other conversion
+// functions should take care of themselves.
+template <typename T>
+bool VarIsImpl(RecyclableObject *obj);
+
+template <>
+inline bool VarIsImpl<RecyclableObject>(RecyclableObject *obj) {
+    return true;
+}
+
+// Return whether the given Var is of the template parameter's type.
+template <typename T, typename U>
+bool VarIs(U *obj) {
+    // ChakraFull can't include type_traits, but ChakraCore does include it for debug builds
+#if DBG
+    static_assert(!std::is_same<T, U>::value, "Check should be unnecessary - did you prematurely cast?");
+    static_assert(std::is_base_of<U, T>::value, "VarIs/VarTo should only downcast!");
+#endif
+    return VarIsImpl<T>(obj);
+}
+
+// Return whether the given Var is of the template parameter's type.
+template <typename T>
+bool VarIs(Var aValue) {
+    AssertMsg(aValue != nullptr, "VarIs: aValue is null");
 
 #if INT32VAR
-        bool isRecyclableObject = (((uintptr_t)aValue) >> VarTag_Shift) == 0;
+    bool isRecyclableObject = (((uintptr_t)aValue) >> VarTag_Shift) == 0;
 #else
-        bool isRecyclableObject = (((uintptr_t)aValue) & AtomTag) == AtomTag_Object;
+    bool isRecyclableObject = (((uintptr_t)aValue) & AtomTag) == AtomTag_Object;
 #endif
 
-        return isRecyclableObject && VarIsImpl<T>(reinterpret_cast<RecyclableObject*>(aValue));
-    }
-
-    // Validate that the object is actually the type that the type system thinks it is.
-    // This should only be used for extremely defensive assertions; if you find code
-    // relying on this behavior for correctness, then it's cause for concern.
-    template <typename T> bool VarIsCorrectType(T* obj)
-    {
-        return VarIsImpl<T>(obj);
-    }
-    template <typename T> bool VarIsCorrectType(WriteBarrierPtr<T> obj)
-    {
-        return VarIsImpl<T>(obj);
-    }
-
-    static_assert(AtomTag_Object == 0, "Ensure GC objects do not need to be marked");
-
-    // Cast the input parameter to another type, or crash if the cast is invalid.
-    template <typename T, typename U> T* VarTo(U* obj)
-    {
-        AssertOrFailFast(VarIs<T>(obj));
-        return static_cast<T*>(obj);
-    }
-
-    // Cast the input parameter to another type, or crash if the cast is invalid.
-    template <typename T> T* VarTo(Var aValue)
-    {
-        AssertOrFailFast(VarIs<T>(aValue));
-        return reinterpret_cast<T*>(aValue);
-    }
-
-    // Cast the input parameter to another type. In debug builds only, assert that the cast is valid.
-    template <typename T, typename U> T* UnsafeVarTo(U* obj)
-    {
-        Assert(VarIs<T>(obj));
-        return static_cast<T*>(obj);
-    }
-
-    // Cast the input parameter to another type. In debug builds only, assert that the cast is valid.
-    template <typename T> T* UnsafeVarTo(Var aValue)
-    {
-        Assert(VarIs<T>(aValue));
-        return reinterpret_cast<T*>(aValue);
-    }
+    return isRecyclableObject && VarIsImpl<T>(reinterpret_cast<RecyclableObject *>(aValue));
 }
+
+// Validate that the object is actually the type that the type system thinks it is.
+// This should only be used for extremely defensive assertions; if you find code
+// relying on this behavior for correctness, then it's cause for concern.
+template <typename T>
+bool VarIsCorrectType(T *obj) {
+    return VarIsImpl<T>(obj);
+}
+
+template <typename T>
+bool VarIsCorrectType(WriteBarrierPtr<T> obj) {
+    return VarIsImpl<T>(obj);
+}
+
+static_assert(AtomTag_Object == 0, "Ensure GC objects do not need to be marked");
+
+// Cast the input parameter to another type, or crash if the cast is invalid.
+template <typename T, typename U>
+T *VarTo(U *obj) {
+    AssertOrFailFast(VarIs<T>(obj));
+    return static_cast<T *>(obj);
+}
+
+// Cast the input parameter to another type, or crash if the cast is invalid.
+template <typename T>
+T *VarTo(Var aValue) {
+    AssertOrFailFast(VarIs<T>(aValue));
+    return reinterpret_cast<T *>(aValue);
+}
+
+// Cast the input parameter to another type. In debug builds only, assert that the cast is valid.
+template <typename T, typename U>
+T *UnsafeVarTo(U *obj) {
+    Assert(VarIs<T>(obj));
+    return static_cast<T *>(obj);
+}
+
+// Cast the input parameter to another type. In debug builds only, assert that the cast is valid.
+template <typename T>
+T *UnsafeVarTo(Var aValue) {
+    Assert(VarIs<T>(aValue));
+    return reinterpret_cast<T *>(aValue);
+}
+} // namespace Js
