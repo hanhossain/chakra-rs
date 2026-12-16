@@ -95,18 +95,6 @@ namespace Js
         return false;
     }
 
-    BOOL ActivationObject::GetDiagValueString(StringBuilder<ArenaAllocator>* stringBuilder, ScriptContext* requestContext)
-    {
-        stringBuilder->AppendCppLiteral(u"{ActivationObject}");
-        return TRUE;
-    }
-
-    BOOL ActivationObject::GetDiagTypeString(StringBuilder<ArenaAllocator>* stringBuilder, ScriptContext* requestContext)
-    {
-        stringBuilder->AppendCppLiteral(u"Object, (ActivationObject)");
-        return TRUE;
-    }
-
     BOOL BlockActivationObject::InitPropertyScoped(PropertyId propertyId, Var value)
     {
         // eval, etc., should not create var properties on block scope

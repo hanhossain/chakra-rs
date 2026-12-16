@@ -2244,64 +2244,6 @@ namespace Js
         return GetKeysEntriesValuesHelper(args, scriptContext, u"[TypedArray].prototype.values", JavascriptArrayIteratorKind::Value);
     }
 
-    BOOL TypedArrayBase::GetDiagValueString(StringBuilder<ArenaAllocator>* stringBuilder, ScriptContext* requestContext)
-    {
-        ENTER_PINNED_SCOPE(JavascriptString, toStringResult);
-        toStringResult = JavascriptObject::ToStringInternal(this, requestContext);
-        stringBuilder->Append(toStringResult->GetString(), toStringResult->GetLength());
-        LEAVE_PINNED_SCOPE();
-        return TRUE;
-    }
-
-    BOOL TypedArrayBase::GetDiagTypeString(StringBuilder<ArenaAllocator>* stringBuilder, ScriptContext* requestContext)
-    {
-        switch(GetTypeId())
-        {
-        case TypeIds_Int8Array:
-            stringBuilder->AppendCppLiteral(u"Object, (Int8Array)");
-            break;
-
-        case TypeIds_Uint8Array:
-            stringBuilder->AppendCppLiteral(u"Object, (Uint8Array)");
-            break;
-
-        case TypeIds_Uint8ClampedArray:
-            stringBuilder->AppendCppLiteral(u"Object, (Uint8ClampedArray)");
-            break;
-
-        case TypeIds_Int16Array:
-            stringBuilder->AppendCppLiteral(u"Object, (Int16Array)");
-            break;
-
-        case TypeIds_Uint16Array:
-            stringBuilder->AppendCppLiteral(u"Object, (Uint16Array)");
-            break;
-
-        case TypeIds_Int32Array:
-            stringBuilder->AppendCppLiteral(u"Object, (Int32Array)");
-            break;
-
-        case TypeIds_Uint32Array:
-            stringBuilder->AppendCppLiteral(u"Object, (Uint32Array)");
-            break;
-
-        case TypeIds_Float32Array:
-            stringBuilder->AppendCppLiteral(u"Object, (Float32Array)");
-            break;
-
-        case TypeIds_Float64Array:
-            stringBuilder->AppendCppLiteral(u"Object, (Float64Array)");
-            break;
-
-        default:
-            Assert(false);
-            stringBuilder->AppendCppLiteral(u"Object");
-            break;
-        }
-
-        return TRUE;
-    }
-
     bool TypedArrayBase::TryGetLengthForOptimizedTypedArray(const Var var, uint32_t *const lengthRef, TypeId *const typeIdRef)
     {
         Assert(var);

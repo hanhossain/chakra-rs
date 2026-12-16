@@ -74,7 +74,8 @@ namespace Js
         BOOL Freeze() override { AssertAndFailFast(); return FALSE; };
         BOOL IsSealed() override { AssertAndFailFast(); return FALSE; };
         BOOL IsFrozen() override { AssertAndFailFast(); return FALSE; };
-        BOOL GetDiagValueString(StringBuilder<ArenaAllocator>* stringBuilder, ScriptContext* requestContext) override { AssertAndFailFast(); return FALSE; };
+
+        ;
         Var GetTypeOfString(ScriptContext * requestContext) override { AssertAndFailFast(); return RecyclableObject::GetTypeOfString(requestContext); };
     };
 

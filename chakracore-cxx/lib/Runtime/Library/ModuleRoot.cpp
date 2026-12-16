@@ -474,15 +474,4 @@ namespace Js
         return PropertyQueryFlags::Property_NotFound;
     }
 
-    BOOL ModuleRoot::GetDiagValueString(StringBuilder<ArenaAllocator>* stringBuilder, ScriptContext* requestContext)
-    {
-        stringBuilder->AppendCppLiteral(u"{Named Item}");
-        return TRUE;
-    }
-
-    BOOL ModuleRoot::GetDiagTypeString(StringBuilder<ArenaAllocator>* stringBuilder, ScriptContext* requestContext)
-    {
-        stringBuilder->AppendCppLiteral(u"Object, (Named Item)");
-        return TRUE;
-    }
-}
+    } // namespace Js

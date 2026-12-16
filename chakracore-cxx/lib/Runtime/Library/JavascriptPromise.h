@@ -417,10 +417,7 @@ namespace Js
             RecyclableObject* rejectionHandler,
             ScriptContext* scriptContext);
 
-        BOOL GetDiagValueString(StringBuilder<ArenaAllocator>* stringBuilder, ScriptContext* requestContext) override;
-        BOOL GetDiagTypeString(StringBuilder<ArenaAllocator>* stringBuilder, ScriptContext* requestContext) override;
-
-        JavascriptPromiseReactionList* GetReactions();
+        JavascriptPromiseReactionList * GetReactions();
 
 
         static JavascriptPromiseCapability* NewPromiseCapability(Var constructor, ScriptContext* scriptContext);

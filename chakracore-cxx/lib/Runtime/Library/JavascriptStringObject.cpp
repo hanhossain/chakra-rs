@@ -383,17 +383,4 @@ namespace Js
             enumerator, flags, requestContext, enumeratorCache);
     }
 
-    BOOL JavascriptStringObject::GetDiagValueString(StringBuilder<ArenaAllocator>* stringBuilder, ScriptContext* requestContext)
-    {
-        stringBuilder->Append(u'"');
-        stringBuilder->Append(this->InternalUnwrap()->GetString(), this->InternalUnwrap()->GetLength());
-        stringBuilder->Append(u'"');
-        return TRUE;
-    }
-
-    BOOL JavascriptStringObject::GetDiagTypeString(StringBuilder<ArenaAllocator>* stringBuilder, ScriptContext* requestContext)
-    {
-        stringBuilder->AppendCppLiteral(u"String");
-        return TRUE;
-    }
-} // namespace Js
+    } // namespace Js

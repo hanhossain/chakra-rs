@@ -3,6 +3,7 @@
 // Licensed under the MIT license. See LICENSE.txt file in the project root for full license information.
 //-------------------------------------------------------------------------------------------------------
 #pragma once
+#include "DataStructures/StringBuilder.h"
 
 namespace Js
 {
@@ -200,8 +201,6 @@ namespace Js
         BOOL DeleteProperty(JavascriptString *propertyNameString, PropertyOperationFlags flags) override;
         DescriptorFlags GetSetter(PropertyId propertyId, Var* setterValue, PropertyValueInfo* info, ScriptContext* requestContext) override;
         DescriptorFlags GetSetter(JavascriptString* propertyNameString, Var* setterValue, PropertyValueInfo* info, ScriptContext* requestContext) override;
-        BOOL GetDiagValueString(StringBuilder<ArenaAllocator>* stringBuilder, ScriptContext* requestContext) override;
-        BOOL GetDiagTypeString(StringBuilder<ArenaAllocator>* stringBuilder, ScriptContext* requestContext) override;
         BOOL IsEnumerable(PropertyId propertyId) override;
         BOOL IsConfigurable(PropertyId propertyId) override;
         BOOL IsWritable(PropertyId propertyId) override;

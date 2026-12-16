@@ -252,9 +252,6 @@ namespace Js {
         }
 
         template <class StringBuilder, class ScriptContext, class NewStringBuilderFunc>
-        StringBuilder* GetDiagValueString(ScriptContext* scriptContext, NewStringBuilderFunc newStringBuilder);
-
-        template <class StringBuilder, class ScriptContext, class NewStringBuilderFunc>
         static StringBuilder* GetDateDefaultString(DateTime::YMD *pymd, TZD *ptzd, DateTimeFlag noDateTime, ScriptContext* scriptContext, NewStringBuilderFunc newStringBuilder);
 
     private:
@@ -326,26 +323,6 @@ namespace Js {
             return JavascriptNumber::NaN;
         }
         return tvUtc;
-    }
-
-    //
-    // Get diag value display for hybrid debugging.
-    //  StringBuilder: A Js::StringBuilder/CompoundString like class, used to build strings.
-    //  ScriptContext: A Js::ScriptContext like class, which provides fields needed by Date stringify.
-    //  NewStringBuilderFunc: A function that returns a StringBuilder*, used to create a StringBuilder.
-    //
-    template <class StringBuilder, class ScriptContext, class NewStringBuilderFunc>
-    StringBuilder* DateImplementation::GetDiagValueString(ScriptContext* scriptContext, NewStringBuilderFunc newStringBuilder)
-    {
-        if (JavascriptNumber::IsNan(m_tvUtc))
-        {
-            StringBuilder* bs = newStringBuilder(0);
-            bs->Append(JS_DISPLAY_STRING_INVALID_DATE);
-            return bs;
-        }
-
-        EnsureYmdLcl(scriptContext);
-        return GetDateDefaultString<StringBuilder>(&m_ymdLcl, &m_tzd, DateTimeFlag::None, scriptContext, newStringBuilder);
     }
 
     const auto ConvertUInt32ToString_ZeroPad_4 = [](const uint32_t value, char16_t *const buffer, const CharCount charCapacity)

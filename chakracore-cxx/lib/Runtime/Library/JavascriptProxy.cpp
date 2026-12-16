@@ -1639,23 +1639,7 @@ namespace Js
         return proxy;
     }
 
-    BOOL JavascriptProxy::GetDiagTypeString(StringBuilder<ArenaAllocator>* stringBuilder, ScriptContext* requestContext)
-    {
-        const JavascriptProxy* proxy = UnwrapNestedProxies(this);
-
-        //RecyclableObject* targetObj;
-        if (proxy->IsRevoked())
-        {
-            ThreadContext* threadContext = GetScriptContext()->GetThreadContext();
-            // the proxy has been revoked; TypeError.
-            if (!threadContext->RecordImplicitException())
-                return FALSE;
-            JavascriptError::ThrowTypeError(GetScriptContext(), JSERR_ErrorOnRevokedProxy, u"getTypeString");
-        }
-        return proxy->target->GetDiagTypeString(stringBuilder, requestContext);
-    }
-
-    RecyclableObject* JavascriptProxy::ToObject(ScriptContext * requestContext)
+    RecyclableObject * JavascriptProxy::ToObject(ScriptContext * requestContext)
     {
         //RecyclableObject* targetObj;
         if (IsRevoked())

@@ -1420,19 +1420,6 @@ using namespace Js;
 #undef GET_SETTER
     }
 
-    BOOL JavascriptRegExp::GetDiagValueString(StringBuilder<ArenaAllocator>* stringBuilder, ScriptContext* requestContext)
-    {
-        Js::InternalString str = pattern->GetSource();
-        stringBuilder->Append(str.GetBuffer(), str.GetLength());
-        return TRUE;
-    }
-
-    BOOL JavascriptRegExp::GetDiagTypeString(StringBuilder<ArenaAllocator>* stringBuilder, ScriptContext* requestContext)
-    {
-        stringBuilder->AppendCppLiteral(JS_DIAG_TYPE_JavascriptRegExp);
-        return TRUE;
-    }
-
     BOOL JavascriptRegExp::IsEnumerable(PropertyId propertyId)
     {
         const ScriptConfiguration* scriptConfig = this->GetScriptContext()->GetConfig();

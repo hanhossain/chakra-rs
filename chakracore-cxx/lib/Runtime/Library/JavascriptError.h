@@ -133,8 +133,6 @@ namespace Js
         BOOL IsPrototype() const { return isPrototype; }
         bool IsStackPropertyRedefined() const { return isStackPropertyRedefined; }
         void SetStackPropertyRedefined(const bool value) { isStackPropertyRedefined = value; }
-        BOOL GetDiagValueString(StringBuilder<ArenaAllocator>* stringBuilder, ScriptContext* requestContext) override;
-        BOOL GetDiagTypeString(StringBuilder<ArenaAllocator>* stringBuilder, ScriptContext* requestContext) override;
 
         void SetJavascriptExceptionObject(JavascriptExceptionObject *exceptionObject)
         {

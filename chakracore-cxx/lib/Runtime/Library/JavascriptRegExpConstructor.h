@@ -40,8 +40,6 @@ namespace Js
         BOOL InitProperty(PropertyId propertyId, Var value, PropertyOperationFlags flags = PropertyOperation_None, PropertyValueInfo* info = NULL) override;
         BOOL DeleteProperty(PropertyId propertyId, PropertyOperationFlags flags) override;
         BOOL DeleteProperty(JavascriptString *propertyNameString, PropertyOperationFlags flags) override;
-        BOOL GetDiagValueString(StringBuilder<ArenaAllocator>* stringBuilder, ScriptContext* requestContext) override;
-        BOOL GetDiagTypeString(StringBuilder<ArenaAllocator>* stringBuilder, ScriptContext* requestContext) override;
         BOOL IsEnumerable(PropertyId propertyId) override;
         BOOL IsConfigurable(PropertyId propertyId) override;
         BOOL GetEnumerator(JavascriptStaticEnumerator * enumerator, EnumeratorFlags flags, ScriptContext* requestContext, EnumeratorCache * enumeratorCache = nullptr) override;

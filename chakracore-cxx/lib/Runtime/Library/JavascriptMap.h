@@ -80,8 +80,6 @@ namespace Js
 
         MapDataList::Iterator GetIterator();
 
-        BOOL GetDiagTypeString(StringBuilder<ArenaAllocator>* stringBuilder, ScriptContext* requestContext) override;
-
         class EntryInfo
         {
         public:

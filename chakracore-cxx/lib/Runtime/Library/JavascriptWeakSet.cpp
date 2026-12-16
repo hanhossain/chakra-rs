@@ -167,9 +167,4 @@ namespace Js
         return keySet.TryGetValue(key, &unused);
     }
 
-    BOOL JavascriptWeakSet::GetDiagTypeString(StringBuilder<ArenaAllocator>* stringBuilder, ScriptContext* requestContext)
-    {
-        stringBuilder->AppendCppLiteral(u"WeakSet");
-        return TRUE;
-    }
-}
+    } // namespace Js

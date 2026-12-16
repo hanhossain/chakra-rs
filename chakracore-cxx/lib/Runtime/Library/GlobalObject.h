@@ -117,8 +117,6 @@ namespace Js
 
         BOOL Equals(Var other, BOOL* value, ScriptContext * requestContext) override;
         BOOL StrictEquals(Var other, BOOL* value, ScriptContext * requestContext) override;
-        BOOL GetDiagValueString(StringBuilder<ArenaAllocator>* stringBuilder, ScriptContext* requestContext) override;
-        BOOL GetDiagTypeString(StringBuilder<ArenaAllocator>* stringBuilder, ScriptContext* requestContext) override;
 
         BOOL HasRootProperty(PropertyId propertyId) override;
         BOOL GetRootProperty(Var originalInstance, PropertyId propertyId, Var* value, PropertyValueInfo* info, ScriptContext* requestContext) override;

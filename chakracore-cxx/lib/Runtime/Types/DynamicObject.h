@@ -271,8 +271,6 @@ namespace Js
         BOOL Freeze() override;
         BOOL IsSealed() override;
         BOOL IsFrozen() override;
-        BOOL GetDiagValueString(StringBuilder<ArenaAllocator>* stringBuilder, ScriptContext* requestContext) override;
-        BOOL GetDiagTypeString(StringBuilder<ArenaAllocator>* stringBuilder, ScriptContext* requestContext) override;
         Var GetTypeOfString(ScriptContext * requestContext) override;
 
 #if DBG

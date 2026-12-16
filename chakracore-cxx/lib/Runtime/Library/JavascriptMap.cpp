@@ -619,12 +619,6 @@ int JavascriptMap::Size()
     }
 }
 
-BOOL JavascriptMap::GetDiagTypeString(StringBuilder<ArenaAllocator>* stringBuilder, ScriptContext* requestContext)
-{
-    stringBuilder->AppendCppLiteral(u"Map");
-    return TRUE;
-}
-
 Var JavascriptMap::EntryGetterSymbolSpecies(RecyclableObject* function, CallInfo callInfo, ...)
 {
     ARGUMENTS(args, callInfo);

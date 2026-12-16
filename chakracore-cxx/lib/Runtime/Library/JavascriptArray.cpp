@@ -12944,49 +12944,6 @@ Case0:
         return enumerator->Initialize(nullptr, this, this, flags, requestContext, enumeratorCache);
     }
 
-    BOOL JavascriptArray::GetDiagValueString(StringBuilder<ArenaAllocator>* stringBuilder, ScriptContext* requestContext)
-    {
-        stringBuilder->Append(u'[');
-
-        if (this->length < 10)
-        {
-            auto funcPtr = [&]()
-            {
-                ENTER_PINNED_SCOPE(JavascriptString, valueStr);
-                valueStr = JavascriptArray::JoinHelper(this, GetLibrary()->GetCommaDisplayString(), requestContext);
-                stringBuilder->Append(valueStr->GetString(), valueStr->GetLength());
-                LEAVE_PINNED_SCOPE();
-            };
-
-            if (!requestContext->GetThreadContext()->IsScriptActive())
-            {
-                BEGIN_JS_RUNTIME_CALL(requestContext);
-                {
-                    funcPtr();
-                }
-                END_JS_RUNTIME_CALL(requestContext);
-            }
-            else
-            {
-                funcPtr();
-            }
-        }
-        else
-        {
-            stringBuilder->AppendCppLiteral(u"...");
-        }
-
-        stringBuilder->Append(u']');
-
-        return TRUE;
-    }
-
-    BOOL JavascriptArray::GetDiagTypeString(StringBuilder<ArenaAllocator>* stringBuilder, ScriptContext* requestContext)
-    {
-        stringBuilder->AppendCppLiteral(u"Object, (Array)");
-        return TRUE;
-    }
-
     bool JavascriptNativeArray::Is(TypeId typeId)
     {
         return JavascriptNativeIntArray::Is(typeId) || JavascriptNativeFloatArray::Is(typeId);

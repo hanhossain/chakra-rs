@@ -2704,74 +2704,7 @@ using namespace Js;
 
     }
 
-    BOOL JavascriptFunction::GetDiagValueString(StringBuilder<ArenaAllocator>* stringBuilder, ScriptContext* requestContext)
-    {
-        JavascriptString * pString = NULL;
-
-        Var sourceString = this->GetSourceString();
-
-        if (sourceString == nullptr)
-        {
-            FunctionProxy* proxy = this->GetFunctionProxy();
-            if (proxy)
-            {
-                ParseableFunctionInfo * func = proxy->EnsureDeserialized();
-                Utf8SourceInfo* sourceInfo = func->GetUtf8SourceInfo();
-                if (sourceInfo->GetIsLibraryCode())
-                {
-                    charcount_t displayNameLength = 0;
-                    pString = JavascriptFunction::GetLibraryCodeDisplayString(this->GetScriptContext(), func->GetShortDisplayName(&displayNameLength));
-                }
-                else
-                {
-                    utf8::DecodeOptions options = sourceInfo->IsCesu8() ? utf8::doAllowThreeByteSurrogates : utf8::doDefault;
-                    charcount_t count = func->LengthInChars();
-                    LPCUTF8 pbStart = func->GetToStringSource(u"JavascriptFunction::GetDiagValueString");
-                    size_t cbLength = func->LengthInBytes();
-                    PrintOffsets* printOffsets = func->GetPrintOffsets();
-                    if (printOffsets != nullptr)
-                    {
-                        count += 3*(charcount_t)((printOffsets->cbEndPrintOffset - printOffsets->cbStartPrintOffset) - cbLength);
-                        cbLength = printOffsets->cbEndPrintOffset - printOffsets->cbStartPrintOffset;
-                    }
-
-                    size_t decodedCount = utf8::DecodeUnitsInto(stringBuilder->AllocBufferSpace(count), pbStart, pbStart + cbLength, options);
-                    Assert(decodedCount < MaxCharCount);
-                    stringBuilder->IncreaseCount(std::min(DIAG_MAX_FUNCTION_STRING, (charcount_t)decodedCount));
-                    return TRUE;
-                }
-            }
-            else
-            {
-                pString = GetLibrary()->GetFunctionDisplayString();
-            }
-        }
-        else
-        {
-            if (TaggedInt::Is(sourceString))
-            {
-                pString = GetNativeFunctionDisplayString(this->GetScriptContext(), this->GetScriptContext()->GetPropertyString(TaggedInt::ToInt32(sourceString)));
-            }
-            else
-            {
-                Assert(VarIs<JavascriptString>(sourceString));
-                pString = VarTo<JavascriptString>(sourceString);
-            }
-        }
-
-        Assert(pString);
-        stringBuilder->Append(pString->GetString(), pString->GetLength());
-
-        return TRUE;
-    }
-
-    BOOL JavascriptFunction::GetDiagTypeString(StringBuilder<ArenaAllocator>* stringBuilder, ScriptContext* requestContext)
-    {
-        stringBuilder->AppendCppLiteral(u"Object, (Function)");
-        return TRUE;
-    }
-
-    JavascriptString* JavascriptFunction::GetDisplayNameImpl() const
+    JavascriptString * JavascriptFunction::GetDisplayNameImpl() const
     {
         Assert(this->GetFunctionProxy() != nullptr); // The caller should guarantee a proxy exists
         ParseableFunctionInfo * func = this->GetFunctionProxy()->EnsureDeserialized();

@@ -572,18 +572,6 @@ namespace Js
         return GetTypeHandler()->SetAttributes(this, propertyId, attributes);
     }
 
-    BOOL DynamicObject::GetDiagValueString(StringBuilder<ArenaAllocator>* stringBuilder, ScriptContext* requestContext)
-    {
-        stringBuilder->AppendCppLiteral(u"{...}");
-        return TRUE;
-    }
-
-    BOOL DynamicObject::GetDiagTypeString(StringBuilder<ArenaAllocator>* stringBuilder, ScriptContext* requestContext)
-    {
-        stringBuilder->AppendCppLiteral(u"Object");
-        return TRUE;
-    }
-
     Var DynamicObject::GetTypeOfString(ScriptContext * requestContext)
     {
         return requestContext->GetLibrary()->GetObjectTypeDisplayString();

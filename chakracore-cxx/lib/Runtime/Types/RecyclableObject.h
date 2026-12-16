@@ -3,7 +3,6 @@
 // Licensed under the MIT license. See LICENSE.txt file in the project root for full license information.
 //-------------------------------------------------------------------------------------------------------
 #pragma once
-#include "DataStructures/StringBuilder.h"
 
 namespace Js {
 
@@ -369,8 +368,6 @@ namespace Js {
         virtual Var GetNamespaceParent(Js::Var aChild) { return nullptr; }
         virtual int32_t QueryObjectInterface(REFIID riid, void **ppvObj);
 
-        virtual BOOL GetDiagValueString(StringBuilder<ArenaAllocator>* stringBuilder, ScriptContext* requestContext);
-        virtual BOOL GetDiagTypeString(StringBuilder<ArenaAllocator>* stringBuilder, ScriptContext* requestContext);
         virtual RecyclableObject* ToObject(ScriptContext * requestContext);
         virtual Var GetTypeOfString(ScriptContext* requestContext);
 

@@ -509,34 +509,6 @@ namespace Js
         pError->m_errorType = errorType;
     }
 
-    BOOL JavascriptError::GetDiagValueString(StringBuilder<ArenaAllocator>* stringBuilder, ScriptContext* requestContext)
-    {
-        char16_t const *pszMessage = nullptr;
-
-        if (!this->GetScriptContext()->GetThreadContext()->IsScriptActive())
-        {
-            GetRuntimeErrorWithScriptEnter(this, &pszMessage);
-        }
-        else
-        {
-            GetRuntimeError(this, &pszMessage);
-        }
-
-        if (pszMessage)
-        {
-            stringBuilder->AppendSz(pszMessage);
-            return TRUE;
-        }
-
-        return TRUE; // Return true to display an empty string
-    }
-
-    BOOL JavascriptError::GetDiagTypeString(StringBuilder<ArenaAllocator>* stringBuilder, ScriptContext* requestContext)
-    {
-        stringBuilder->AppendCppLiteral(u"Error");
-        return TRUE;
-    }
-
     int32_t JavascriptError::GetRuntimeError(RecyclableObject* errorObject, __out_opt const char16_t* * pMessage)
     {
         // Only report the error number if it is a runtime error

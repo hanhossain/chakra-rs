@@ -3868,21 +3868,7 @@ case_2:
         return RecyclableObject::DeleteProperty(propertyNameString, propertyOperationFlags);
     }
 
-    BOOL JavascriptString::GetDiagValueString(StringBuilder<ArenaAllocator>* stringBuilder, ScriptContext* requestContext)
-    {
-        stringBuilder->Append(u'"');
-        stringBuilder->Append(this->GetString(), this->GetLength());
-        stringBuilder->Append(u'"');
-        return TRUE;
-    }
-
-    BOOL JavascriptString::GetDiagTypeString(StringBuilder<ArenaAllocator>* stringBuilder, ScriptContext* requestContext)
-    {
-        stringBuilder->AppendCppLiteral(u"String");
-        return TRUE;
-    }
-
-    RecyclableObject* JavascriptString::ToObject(ScriptContext * requestContext)
+    RecyclableObject * JavascriptString::ToObject(ScriptContext * requestContext)
     {
         return requestContext->GetLibrary()->CreateStringObject(this);
     }

@@ -315,9 +315,4 @@ namespace Js
         keySet.Item(key, true);
     }
 
-    BOOL JavascriptWeakMap::GetDiagTypeString(StringBuilder<ArenaAllocator>* stringBuilder, ScriptContext* requestContext)
-    {
-        stringBuilder->AppendCppLiteral(u"WeakMap");
-        return TRUE;
-    }
-}
+    } // namespace Js

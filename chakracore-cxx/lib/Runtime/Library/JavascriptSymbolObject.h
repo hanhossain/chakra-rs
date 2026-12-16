@@ -34,9 +34,6 @@ namespace Js
         }
 
         Var Unwrap() const;
-
-        BOOL GetDiagValueString(StringBuilder<ArenaAllocator>* stringBuilder, ScriptContext* requestContext) override;
-        BOOL GetDiagTypeString(StringBuilder<ArenaAllocator>* stringBuilder, ScriptContext* requestContext) override;
     };
 
     template <> inline bool VarIsImpl<JavascriptSymbolObject>(RecyclableObject* obj)

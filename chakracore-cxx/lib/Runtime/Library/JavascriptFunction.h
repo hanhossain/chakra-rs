@@ -210,8 +210,6 @@ namespace Js
         PropertyId const * GetSpecialPropertyIds() const override;
         BOOL DeleteProperty(PropertyId propertyId, PropertyOperationFlags flags) override;
         BOOL DeleteProperty(JavascriptString *propertyNameString, PropertyOperationFlags flags) override;
-        BOOL GetDiagValueString(StringBuilder<ArenaAllocator>* stringBuilder, ScriptContext* requestContext) override;
-        BOOL GetDiagTypeString(StringBuilder<ArenaAllocator>* stringBuilder, ScriptContext* requestContext) override;
         Var GetTypeOfString(ScriptContext * requestContext) override;
 
         BOOL HasInstance(Var instance, ScriptContext* scriptContext, IsInstInlineCache* inlineCache = NULL) override;

@@ -613,9 +613,4 @@ int JavascriptSet::Size()
     }
 }
 
-BOOL JavascriptSet::GetDiagTypeString(StringBuilder<ArenaAllocator>* stringBuilder, ScriptContext* requestContext)
-{
-    stringBuilder->AppendCppLiteral(u"Set");
-    return TRUE;
-}
-}
+} // namespace Js

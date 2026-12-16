@@ -29,9 +29,6 @@ namespace Js
         double GetValue() const;
         void SetValue(Var value);
         Var Unwrap() const;
-
-        BOOL GetDiagValueString(StringBuilder<ArenaAllocator>* stringBuilder, ScriptContext* requestContext) override;
-        BOOL GetDiagTypeString(StringBuilder<ArenaAllocator>* stringBuilder, ScriptContext* requestContext) override;
     };
 
     template <> inline bool VarIsImpl<JavascriptNumberObject>(RecyclableObject* obj)
