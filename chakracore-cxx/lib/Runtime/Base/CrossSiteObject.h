@@ -4,6 +4,8 @@
 //-------------------------------------------------------------------------------------------------------
 #pragma once
 
+#include "Types/PropertyValueInfo.h"
+
 namespace Js
 {
     template <typename T>
