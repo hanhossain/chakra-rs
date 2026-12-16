@@ -53,9 +53,10 @@ impl JsValueRef {
 
     pub fn get_context(&self) -> Result<JsContext, JsError> {
         let recyclable_object = self.as_recyclable_object()?;
+        let script_context = recyclable_object.get_script_context();
         let mut context = std::ptr::null_mut();
         unsafe {
-            bridge::JsGetContextOfObject(recyclable_object, &raw mut context).as_result()?;
+            bridge::JsGetContextOfObject(script_context, &raw mut context).as_result()?;
         }
         Ok(JsContext(context))
     }
@@ -205,7 +206,7 @@ pub(super) mod bridge {
     extern "C++" {
         type JsrtContext = crate::jsrt::context::JsrtContext;
         #[namespace = "Js"]
-        type RecyclableObject = crate::runtime::types::recyclable_object::RecyclableObject;
+        type ScriptContext = crate::runtime::types::recyclable_object::ScriptContext;
     }
 
     extern "C++" {
@@ -221,7 +222,7 @@ pub(super) mod bridge {
         ) -> JsErrorCode;
         unsafe fn JsSetCurrentContext(context: *mut JsrtContext) -> JsErrorCode;
         unsafe fn JsGetContextOfObject(
-            object: &RecyclableObject,
+            object: &ScriptContext,
             context: *mut *mut JsrtContext,
         ) -> JsErrorCode;
         unsafe fn JsCreateString(content: &str, value: *mut JsValueRef) -> JsErrorCode;

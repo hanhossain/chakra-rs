@@ -103,6 +103,10 @@ RecyclableObject::RecyclableObject(DynamicType *type, ScriptContext *scriptConte
 
 RecyclableObject::RecyclableObject(Type *type) : type(type) {}
 
+const ScriptContext &RecyclableObject::get_script_context() const {
+    return *this->GetLibrary()->GetScriptContext();
+}
+
 RecyclableObject *RecyclableObject::GetPrototype() const {
     Type *type = GetType();
     if (!type->HasSpecialPrototype()) {

@@ -1,11 +1,15 @@
-pub use self::ffi::{RecyclableObject, VarIs_RecyclableObject, VarTo_RecyclableObject};
+pub use self::ffi::{
+    RecyclableObject, ScriptContext, VarIs_RecyclableObject, VarTo_RecyclableObject,
+};
 
 #[cxx::bridge]
 mod ffi {
     #[namespace = "Js"]
-    extern "C++" {
+    unsafe extern "C++" {
         include!("Types/RecyclableObject.h");
         type RecyclableObject;
+        type ScriptContext;
+        fn get_script_context(self: &RecyclableObject) -> &ScriptContext;
     }
 
     #[namespace = "Js"]

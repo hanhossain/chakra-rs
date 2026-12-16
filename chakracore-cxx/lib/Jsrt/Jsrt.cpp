@@ -263,13 +263,13 @@ JsErrorCode chakracore::jsrt::JsSetCurrentContext(_In_opt_ JsrtContext *newConte
     });
 }
 
-JsErrorCode chakracore::jsrt::JsGetContextOfObject(_In_ const Js::RecyclableObject &object, _Out_ JsrtContext **context)
+JsErrorCode chakracore::jsrt::JsGetContextOfObject(_In_ const Js::ScriptContext &scriptContext, _Out_ JsrtContext **context)
 {
     PARAM_NOT_NULL(context);
 
     BEGIN_JSRT_NO_EXCEPTION
     {
-        *context = (JsrtContext *)object.GetScriptContext()->GetLibrary()->GetJsrtContext();
+        *context = (JsrtContext *)scriptContext.GetLibrary()->GetJsrtContext();
     }
     END_JSRT_NO_EXCEPTION
 }

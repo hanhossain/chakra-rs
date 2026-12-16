@@ -115,6 +115,7 @@ public:
     static constexpr bool RegisterVTable = true;
 
     ScriptContext *GetScriptContext() const;
+    const ScriptContext &get_script_context() const;
     TypeId GetTypeId() const;
     RecyclableObject *GetPrototype() const;
     JavascriptMethod GetEntryPoint() const;
