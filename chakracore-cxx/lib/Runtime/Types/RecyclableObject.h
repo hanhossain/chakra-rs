@@ -8,6 +8,8 @@
 #include "Common/vtinfo.h"
 #include "Types/TypeId.h"
 #include "Library/DescriptorFlags.h"
+#include "Types/EnumeratorFlags.h"
+#include "Library/JavascriptHint.h"
 
 #include <cstdint>
 
@@ -20,11 +22,18 @@ class RecyclableObject;
 struct CallInfo;
 class JavascriptLibrary;
 class JavascriptString;
+class JavascriptStaticEnumerator;
+struct EnumeratorCache;
+struct PropertyDescriptor;
+struct IsInstInlineCache;
+struct Arguments;
+class DynamicObject;
 
 using Var = void *;
 using JavascriptMethod = Var (*)(RecyclableObject *, CallInfo, ...);
 using PropertyIndex = uint16_t;
 using BigPropertyIndex = int32_t;
+using PropertyAttributes = unsigned char;
 
 enum SideEffects : uint8_t {
     SideEffects_None = 0,
@@ -319,7 +328,7 @@ public:
     // Only implemented by the HostDispatch object for cross-thread support
     // Only supports a subset of entry points to be called remotely.
     // For a list of supported entry points see the BuiltInOperation enum defined in JscriptInfo.idl
-    virtual BOOL InvokeBuiltInOperationRemotely(JavascriptMethod entryPoint, Arguments args, Var *result) {
+    virtual BOOL InvokeBuiltInOperationRemotely(JavascriptMethod entryPoint, Arguments &args, Var *result) {
         return FALSE;
     };
 
@@ -337,7 +346,7 @@ public:
 
     void Dispose(bool isShutdown) override {}
 
-    void Mark(Recycler *recycler) override { AssertMsg(false, "Mark called on object that isn't TrackableObject"); }
+    void Mark(Memory::Recycler *recycler) override { AssertMsg(false, "Mark called on object that isn't TrackableObject"); }
 
     static uint32_t GetOffsetOfType() { return offsetof(RecyclableObject, type); }
 

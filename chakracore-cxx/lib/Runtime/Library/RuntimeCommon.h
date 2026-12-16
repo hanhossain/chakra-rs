@@ -8,6 +8,7 @@
 // Definitions here are extracted definitions (not #include's) from Runtime.h that core Runtime .h's can be used without #including full Runtime.h
 
 #include "Library/DescriptorFlags.h"
+#include "Library/JavascriptHint.h"
 
 const extern int TotalNumberOfBuiltInProperties;
 
@@ -115,12 +116,6 @@ namespace Js
     #define PropertyTypesAll                       (PropertyTypesHasSpecialProperties|PropertyTypesWritableDataOnly|PropertyTypesWritableDataOnlyDetection|PropertyTypesInlineSlotCapacityLocked)
     typedef unsigned char PropertyTypes;                 // Holds flags that represent general information about the types of properties
                                                          // handled by a type handler.
-    enum class JavascriptHint
-    {
-        None,                                   // no hint. use the default for that object
-        HintString = 0x00000001,               // 'string' hint in ToPrimitiveValue()
-        HintNumber = 0x00000002,               // 'number' hint
-    };
 
     BEGIN_ENUM_BYTE(BuiltinFunction)
 #define LIBRARY_FUNCTION(obj, name, argc, flags, entry) obj##_##name,
