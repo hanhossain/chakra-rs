@@ -25,7 +25,6 @@ Revision History:
 #include "pal/procobj.hpp"
 #include "pal/file.hpp"
 
-#include "pal/palinternal.h"
 #include "pal/dbgmsg.h"
 #include "pal/process.h"
 #include "pal/context.h"

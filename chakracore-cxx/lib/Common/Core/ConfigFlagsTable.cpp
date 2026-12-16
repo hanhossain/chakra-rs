@@ -586,9 +586,6 @@ namespace Js
         u"DisableVTuneSourceLineInfo",
         u"DisplayMemStats",
         u"Dump",
-#ifdef DUMP_FRAGMENTATION_STATS
-        u"DumpFragmentationStats",
-#endif
         u"DumpIRAddresses",
         u"DumpLineNoInColor",
 #ifdef RECYCLER_DUMP_OBJECT_GRAPH
@@ -1409,9 +1406,6 @@ namespace Js
         u"Disable VTune Source line info for Dynamic JITted code",
         u"Display memory usage statistics",
         u"What All to dump",
-#ifdef DUMP_FRAGMENTATION_STATS
-        u"Dump bucket state after every GC",
-#endif
         u"Print addresses in IR dumps",
         u"Print the source code in high intensity color for better readability",
 #ifdef RECYCLER_DUMP_OBJECT_GRAPH
@@ -1827,9 +1821,6 @@ namespace Js
         NoParentFlag,
         NoParentFlag,
         NoParentFlag,
-#ifdef DUMP_FRAGMENTATION_STATS
-        NoParentFlag,
-#endif
         NoParentFlag,
         NoParentFlag,
 #ifdef RECYCLER_DUMP_OBJECT_GRAPH
@@ -2266,9 +2257,6 @@ namespace Js
         DisableVTuneSourceLineInfo(false),
         DisplayMemStats(false),
         Dump(),
-#ifdef DUMP_FRAGMENTATION_STATS
-        DumpFragmentationStats(false),
-#endif
         DumpIRAddresses(false),
         DumpLineNoInColor(false),
 #ifdef RECYCLER_DUMP_OBJECT_GRAPH
@@ -3258,10 +3246,6 @@ namespace Js
             return FlagBoolean;
         case DumpFlag:
             return FlagPhases;
-        #ifdef DUMP_FRAGMENTATION_STATS
-        case DumpFragmentationStatsFlag:
-            return FlagBoolean;
-        #endif
         case DumpIRAddressesFlag:
             return FlagBoolean;
         case DumpLineNoInColorFlag:
@@ -3966,10 +3950,6 @@ namespace Js
             return reinterpret_cast<void*>(const_cast<Boolean*>(&DisplayMemStats));
         case DumpFlag:
             return reinterpret_cast<void*>(const_cast<Phases*>(&Dump));
-        #ifdef DUMP_FRAGMENTATION_STATS
-        case DumpFragmentationStatsFlag:
-            return reinterpret_cast<void*>(const_cast<Boolean*>(&DumpFragmentationStats));
-        #endif
         case DumpIRAddressesFlag:
             return reinterpret_cast<void*>(const_cast<Boolean*>(&DumpIRAddresses));
         case DumpLineNoInColorFlag:
@@ -4698,11 +4678,6 @@ namespace Js
         case DisplayMemStatsFlag:
             retValue = false;
             break;
-        #ifdef DUMP_FRAGMENTATION_STATS
-        case DumpFragmentationStatsFlag:
-            retValue = false;
-            break;
-        #endif
         case DumpIRAddressesFlag:
             retValue = false;
             break;

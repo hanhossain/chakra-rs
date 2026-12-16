@@ -24,7 +24,6 @@ Revision History:
 #include <string>
 #include "pal/thread.hpp"
 
-#include "pal/palinternal.h"
 #include "pal/unicode_data.h"
 #include "pal/dbgmsg.h"
 #include "pal/utf8.h"
@@ -105,9 +104,9 @@ Return value:
 TRUE if the Unicode character was found.
 
 --*/
-BOOL GetUnicodeData(int32_t nUnicodeValue, UnicodeDataRec *pDataRec)
+bool GetUnicodeData(int32_t nUnicodeValue, UnicodeDataRec *pDataRec)
 {
-    BOOL bRet;
+    bool bRet;
     if (nUnicodeValue <= UNICODE_DATA_DIRECT_ACCESS)
     {
         *pDataRec = UnicodeData[nUnicodeValue];

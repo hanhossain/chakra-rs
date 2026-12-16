@@ -32,8 +32,6 @@ namespace Js
         static const int64_t ticksPerMillisecond;
         static const double ticksPerMillisecondDouble;
         static const int64_t jsEpochMilliseconds;
-        static double TimeFromSt(SYSTEMTIME *pst);
-        static double DayTimeFromSt(SYSTEMTIME *pst);
         static double TvFromDate(double year, double mon, double day, double time);
         static double DblModPos(double dbl, double dblDen);
         static double DayFromYear(double year);

@@ -22,6 +22,8 @@ Abstract:
 #ifndef _PAL_DEBUG_H_
 #define _PAL_DEBUG_H_
 
+#include <cstddef>
+
 #ifdef __cplusplus
 extern "C"
 {
@@ -52,8 +54,7 @@ Return value :
     TRUE on success, FALSE on failure
 
 --*/
-BOOL
-DBG_FlushInstructionCache(
+bool DBG_FlushInstructionCache(
                        const void * lpBaseAddress,
                        size_t dwSize);
 

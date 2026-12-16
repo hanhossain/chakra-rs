@@ -363,43 +363,6 @@ void InternalDeleteCriticalSection(
             RemoveEntryList(&pPalCriticalSection->DebugInfo->Link);
         }
 
-#ifdef PAL_TRACK_CRITICAL_SECTIONS_DATA
-        int32_t lVal, lNewVal;
-        Volatile<int32_t> * plDest;
-
-        // Update delete count
-        InterlockedIncrement(pPalCriticalSection->fInternal ?
-            &g_lPALCSInternalDeleteCount : &g_lPALCSDeleteCount);
-
-        // Update acquire count
-        plDest = pPalCriticalSection->fInternal ?
-            &g_lPALCSInternalAcquireCount : &g_lPALCSAcquireCount;
-        do {
-            lVal = *plDest;
-            lNewVal = lVal + pPalCriticalSection->DebugInfo->lAcquireCount;
-            lNewVal = InterlockedCompareExchange(plDest, lNewVal, lVal);
-        } while (lVal != lNewVal);
-
-        // Update enter count
-        plDest = pPalCriticalSection->fInternal ?
-            &g_lPALCSInternalEnterCount : &g_lPALCSEnterCount;
-        do {
-            lVal = *plDest;
-            lNewVal = lVal + pPalCriticalSection->DebugInfo->lEnterCount;
-            lNewVal = InterlockedCompareExchange(plDest, lNewVal, lVal);
-        } while (lVal != lNewVal);
-
-        // Update contention count
-        plDest = pPalCriticalSection->fInternal ?
-            &g_lPALCSInternalContentionCount : &g_lPALCSContentionCount;
-        do {
-            lVal = *plDest;
-            lNewVal = lVal + pPalCriticalSection->DebugInfo->lContentionCount;
-            lNewVal = InterlockedCompareExchange(plDest, lNewVal, lVal);
-        } while (lVal != lNewVal);
-
-#endif // PAL_TRACK_CRITICAL_SECTIONS_DATA
-
         delete pPalCriticalSection->DebugInfo;
         pPalCriticalSection->DebugInfo = NULL;
     }
@@ -474,19 +437,6 @@ namespace CorUnix
         CSSubSysInitialized
     };
     static Volatile<CSSubSysInitState> csssInitState = CSSubSysNotInitialzed;
-
-#ifdef PAL_TRACK_CRITICAL_SECTIONS_DATA
-    static Volatile<int32_t> g_lPALCSInitializeCount         = 0;
-    static Volatile<int32_t> g_lPALCSDeleteCount             = 0;
-    static Volatile<int32_t> g_lPALCSAcquireCount            = 0;
-    static Volatile<int32_t> g_lPALCSEnterCount              = 0;
-    static Volatile<int32_t> g_lPALCSContentionCount         = 0;
-    static Volatile<int32_t> g_lPALCSInternalInitializeCount = 0;
-    static Volatile<int32_t> g_lPALCSInternalDeleteCount     = 0;
-    static Volatile<int32_t> g_lPALCSInternalAcquireCount    = 0;
-    static Volatile<int32_t> g_lPALCSInternalEnterCount      = 0;
-    static Volatile<int32_t> g_lPALCSInternalContentionCount = 0;
-#endif // PAL_TRACK_CRITICAL_SECTIONS_DATA
 #endif // _DEBUG
 
 
@@ -597,10 +547,6 @@ namespace CorUnix
             InsertTailList(&g_PALCSList, &pPalCriticalSection->DebugInfo->Link);
         }
 
-#ifdef PAL_TRACK_CRITICAL_SECTIONS_DATA
-        InterlockedIncrement(fInternal ?
-            &g_lPALCSInternalInitializeCount : &g_lPALCSInitializeCount);
-#endif // PAL_TRACK_CRITICAL_SECTIONS_DATA
 #endif // _DEBUG
 
         // Set initializazion state
@@ -1270,141 +1216,6 @@ namespace CorUnix
     PCWUW_exit:
         return palErr;
     }
-
-#ifdef _DEBUG
-    /*++
-    Function:
-      CorUnix::PALCS_ReportStatisticalData
-
-    Report creation/acquisition/contention statistical data for the all the
-    CSs so far existed and no longer existing in the current process
-    --*/
-    void PALCS_ReportStatisticalData()
-    {
-#ifdef PAL_TRACK_CRITICAL_SECTIONS_DATA
-        CPalThread * pThread = InternalGetCurrentThread();
-
-        if (NULL == pThread) DebugBreak();
-
-        // Take the lock for the global list of CS debug infos
-        InternalEnterCriticalSection(pThread, (CRITICAL_SECTION*)&g_csPALCSsListLock);
-
-        int32_t lPALCSInitializeCount         = g_lPALCSInitializeCount;
-        int32_t lPALCSDeleteCount             = g_lPALCSDeleteCount;
-        int32_t lPALCSAcquireCount            = g_lPALCSAcquireCount;
-        int32_t lPALCSEnterCount              = g_lPALCSEnterCount;
-        int32_t lPALCSContentionCount         = g_lPALCSContentionCount;
-        int32_t lPALCSInternalInitializeCount = g_lPALCSInternalInitializeCount;
-        int32_t lPALCSInternalDeleteCount     = g_lPALCSInternalDeleteCount;
-        int32_t lPALCSInternalAcquireCount    = g_lPALCSInternalAcquireCount;
-        int32_t lPALCSInternalEnterCount      = g_lPALCSInternalEnterCount;
-        int32_t lPALCSInternalContentionCount = g_lPALCSInternalContentionCount;
-
-        PLIST_ENTRY pItem = g_PALCSList.Flink;
-        while (&g_PALCSList != pItem)
-        {
-            PCRITICAL_SECTION_DEBUG_INFO pDebugInfo =
-                (PCRITICAL_SECTION_DEBUG_INFO)pItem;
-
-            if (pDebugInfo->pOwnerCS->fInternal)
-            {
-                lPALCSInternalAcquireCount    += pDebugInfo->lAcquireCount;
-                lPALCSInternalEnterCount      += pDebugInfo->lEnterCount;
-                lPALCSInternalContentionCount += pDebugInfo->lContentionCount;
-            }
-            else
-            {
-                lPALCSAcquireCount            += pDebugInfo->lAcquireCount;
-                lPALCSEnterCount              += pDebugInfo->lEnterCount;
-                lPALCSContentionCount         += pDebugInfo->lContentionCount;
-            }
-
-            pItem = pItem->Flink;
-        }
-
-        // Release the lock for the global list of CS debug infos
-        InternalLeaveCriticalSection(pThread, (CRITICAL_SECTION*)&g_csPALCSsListLock);
-
-        TRACE("Critical Sections Statistical Data:\n");
-        TRACE("{\n");
-        TRACE("    Client code CSs:\n");
-        TRACE("    {\n");
-        TRACE("        Initialize Count: %d\n", lPALCSInitializeCount);
-        TRACE("        Delete Count:     %d\n", lPALCSDeleteCount);
-        TRACE("        Acquire Count:    %d\n", lPALCSAcquireCount);
-        TRACE("        Enter Count:      %d\n", lPALCSEnterCount);
-        TRACE("        Contention Count: %d\n", lPALCSContentionCount);
-        TRACE("    }\n");
-        TRACE("    Internal PAL CSs:\n");
-        TRACE("    {\n");
-        TRACE("        Initialize Count: %d\n", lPALCSInternalInitializeCount);
-        TRACE("        Delete Count:     %d\n", lPALCSInternalDeleteCount);
-        TRACE("        Acquire Count:    %d\n", lPALCSInternalAcquireCount);
-        TRACE("        Enter Count:      %d\n", lPALCSInternalEnterCount);
-        TRACE("        Contention Count: %d\n", lPALCSInternalContentionCount);
-        TRACE("    }\n");
-        TRACE("}\n");
-#endif // PAL_TRACK_CRITICAL_SECTIONS_DATA
-    }
-
-    /*++
-    Function:
-      CorUnix::PALCS_DumpCSList
-
-    Dumps the list of all the CS currently existing in this process.
-    --*/
-    void PALCS_DumpCSList()
-    {
-        CPalThread * pThread = InternalGetCurrentThread();
-
-        // Take the lock for the global list of CS debug infos
-        InternalEnterCriticalSection(pThread, reinterpret_cast<CRITICAL_SECTION*>(&g_csPALCSsListLock));
-
-        PLIST_ENTRY pItem = g_PALCSList.Flink;
-        while (&g_PALCSList != pItem)
-        {
-            PCRITICAL_SECTION_DEBUG_INFO pDebugInfo =
-                reinterpret_cast<PCRITICAL_SECTION_DEBUG_INFO>(pItem);
-            PPAL_CRITICAL_SECTION pCS = pDebugInfo->pOwnerCS;
-
-            printf("CS @ %p \n"
-                   "{\tDebugInfo = %p -> \n",
-                   pCS, pDebugInfo);
-
-            printf("\t{\n\t\t[Link]\n\t\tpOwnerCS = %p\n"
-                   "\t\tAcquireCount \t= %d\n"
-                   "\t\tEnterCount \t= %d\n"
-                   "\t\tContentionCount = %d\n",
-                   pDebugInfo->pOwnerCS, pDebugInfo->lAcquireCount.Load(),
-                   pDebugInfo->lEnterCount.Load(), pDebugInfo->lContentionCount.Load());
-            printf("\t}\n");
-
-            printf("\tLockCount \t= %#x\n"
-                   "\tRecursionCount \t= %d\n"
-                   "\tOwningThread \t= %p\n"
-                   "\tLockSemaphore \t= %p\n"
-                   "\tSpinCount \t= %u\n"
-                   "\tfInternal \t= %d\n"
-                   "\teInitState \t= %u\n"
-                   "\tpNativeData \t= %p ->\n",
-                   pCS->LockCount.Load(), pCS->RecursionCount, reinterpret_cast<void*>(pCS->OwningThread),
-                   pCS->LockSemaphore, static_cast<unsigned>(pCS->SpinCount), static_cast<int>(pCS->fInternal),
-                   pCS->cisInitState.Load(), &pCS->csndNativeData);
-
-            printf("\t{\n\t\t[mutex]\n\t\t[condition]\n"
-                   "\t\tPredicate \t= %d\n"
-                   "\t}\n}\n",pCS->csndNativeData.iPredicate);
-
-            printf("}\n");
-
-            pItem = pItem->Flink;
-        }
-
-        // Release the lock for the global list of CS debug infos
-        InternalLeaveCriticalSection(pThread, reinterpret_cast<CRITICAL_SECTION*>(&g_csPALCSsListLock));
-    }
-#endif // _DEBUG
-
 
 #if defined(MUTEX_BASED_CSS) || defined(_DEBUG)
     /*++

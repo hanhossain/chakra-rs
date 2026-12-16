@@ -34,16 +34,6 @@ HeapBlock::AsFinalizableBlock()
     return static_cast<SmallFinalizableHeapBlockT<TBlockAttributes> *>(this);
 }
 
-#ifdef RECYCLER_VISITED_HOST
-template <typename TBlockAttributes>
-SmallRecyclerVisitedHostHeapBlockT<TBlockAttributes> *
-HeapBlock::AsRecyclerVisitedHostBlock()
-{
-    Assert(IsRecyclerVisitedHostBlock());
-    return static_cast<SmallRecyclerVisitedHostHeapBlockT<TBlockAttributes> *>(this);
-}
-#endif
-
 template <typename TBlockAttributes>
 SmallNormalWithBarrierHeapBlockT<TBlockAttributes> *
 HeapBlock::AsNormalWriteBarrierBlock()
@@ -1748,66 +1738,6 @@ void SmallHeapBlockT<TBlockAttributes>::Verify(bool pendingDispose)
     {
         Assert(verifyFinalizeCount == 0);
     }
-}
-#endif
-
-#if ENABLE_MEM_STATS
-template <class TBlockAttributes>
-void
-SmallHeapBlockT<TBlockAttributes>::AggregateBlockStats(HeapBucketStats& stats, bool isAllocatorBlock, FreeObject* freeObjectList, bool isBumpAllocated)
-{
-    if (this->segment == nullptr || this->IsInAllocator() != isAllocatorBlock)
-    {
-        return;  // skip empty blocks, or blocks mismatching isInAllocator to avoid double count
-    }
-
-    DUMP_FRAGMENTATION_STATS_ONLY(stats.totalBlockCount++);
-
-    ushort blockObjectCount = this->objectCount;
-    BVIndex blockFreeCount = this->GetFreeBitVector()->Count();
-    ushort blockObjectSize = this->objectSize;
-
-    uint objectCount = 0;
-    if (isBumpAllocated)
-    {
-        objectCount = static_cast<uint>(((char*) freeObjectList - this->address) / blockObjectSize);
-    }
-    else
-    {
-        objectCount = blockObjectCount;
-
-        // If this is an allocator block, remove the free objects on the allocator
-        // from this count. Otherwise, remove the free objects found in the free bit vector
-        if (freeObjectList)
-        {
-            Assert(isAllocatorBlock);
-            FreeObject* next = freeObjectList->GetNext();
-            while (next != nullptr && next != freeObjectList)
-            {
-                objectCount--;
-                next = next->GetNext();
-            }
-        }
-        else
-        {
-            objectCount -= blockFreeCount;
-        }
-    }
-
-    DUMP_FRAGMENTATION_STATS_ONLY(stats.objectCount += objectCount);
-    stats.objectByteCount += (objectCount * blockObjectSize);
-    stats.totalByteCount += this->GetPageCount() * AutoSystemInfo::PageSize;
-
-#ifdef DUMP_FRAGMENTATION_STATS
-    if (!isAllocatorBlock)
-    {
-        if (this->IsAnyFinalizableBlock())
-        {
-            auto finalizableBlock = this->AsFinalizableBlock<TBlockAttributes>();
-            stats.finalizeCount += (finalizableBlock->GetFinalizeCount());
-        }
-    }
-#endif
 }
 #endif
 

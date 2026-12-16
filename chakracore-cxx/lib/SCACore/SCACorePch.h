@@ -65,7 +65,6 @@
 
 #include "SCATypes.h"
 #include "SCAEngine.h"
-#include "SCAPropBag.h"
 #include "StreamHelper.h"
 #include "StreamReader.h"
 #include "StreamWriter.h"

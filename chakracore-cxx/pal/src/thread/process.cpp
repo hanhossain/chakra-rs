@@ -26,7 +26,6 @@ SET_DEFAULT_DEBUG_CHANNEL(PROCESS); // some headers have code with asserts, so d
 #include "pal/file.hpp"
 #include "pal/handlemgr.hpp"
 #include "procprivate.hpp"
-#include "pal/palinternal.h"
 #include "pal/process.h"
 #include "pal/init.h"
 #include "pal/critsect.h"

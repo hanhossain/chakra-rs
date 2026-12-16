@@ -125,7 +125,7 @@ namespace CorUnix
         uint32_t m_ulcWaitingThreads;
         SharedID m_shridThis;
         PalObjectTypeId m_otiObjectTypeId;
-        int32_t  m_lRefCount;
+        std::atomic_int32_t ref_count_;
         int32_t  m_lSignalCount;
 
         // Ownership data
@@ -140,7 +140,7 @@ namespace CorUnix
     public:
                 
         CSynchData() 
-            : m_ulcWaitingThreads(0), m_shridThis(NULLSharedID), m_lRefCount(1),
+            : m_ulcWaitingThreads(0), m_shridThis(NULLSharedID), ref_count_(1),
               m_lSignalCount(0), m_lOwnershipCount(0), m_dwOwnerPid(0),
               m_dwOwnerTid(0), m_pOwnerThread(NULL), 
               m_poolnOwnedObjectListNode(NULL), m_fAbandoned(false)
@@ -150,11 +150,8 @@ namespace CorUnix
             // CPalSynchronizationManager::AllocateObjectSynchData
         }
 
-        int32_t AddRef()
-        { 
-            return InterlockedIncrement(&m_lRefCount); 
-        }
-                 
+        int32_t AddRef();
+
         int32_t Release(CPalThread * pthrCurrent);
         
         bool CanWaiterWaitWithoutBlocking(
@@ -832,23 +829,12 @@ namespace CorUnix
     private:
         void DiscardMonitoredProcesses(CPalThread * pthrCurrent);
 
-        PAL_ERROR ReadCmdFromProcessPipe(
-            int iPollTimeout,
-            SynchWorkerCmd * pswcWorkerCmd,            
-            SharedID * pshridMarshaledData,
-            uint32_t * pdwData);
-
         PAL_ERROR WakeUpLocalWorkerThread(
             SynchWorkerCmd swcWorkerCmd);
 
         void DiscardAllPendingAPCs(
             CPalThread * pthrCurrent,
             CPalThread * pthrTarget);
-
-        int ReadBytesFromProcessPipe(
-            int iTimeout,
-            uint8_t * pRecvBuf,
-            int32_t lBytes);
 
         bool CreateProcessPipe();
 
@@ -877,19 +863,9 @@ namespace CorUnix
         //
         // Utility static methods, no lock required
         //
-        static bool HasProcessExited(
-            uint32_t dwPid,
-            uint32_t * pdwExitCode,
-            bool * pfIsActualExitCode);
-
         static bool InterlockedAwaken(
             uint32_t *pWaitState,
             bool fAlertOnly);
-
-        static PAL_ERROR GetAbsoluteTimeout(
-            uint32_t dwTimeout,
-            struct timespec * ptsAbsTmo);
-
     };
 }
 

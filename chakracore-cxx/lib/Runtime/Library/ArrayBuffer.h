@@ -4,8 +4,10 @@
 //-------------------------------------------------------------------------------------------------------
 //  Implements ArrayBuffer according to Khronos spec.
 //----------------------------------------------------------------------------
-
 #pragma once
+
+#include <atomic>
+
 namespace Js
 {
     class ArrayBufferParent;
@@ -80,17 +82,16 @@ namespace Js
         typename WriteBarrierFieldTypeTraits<uint8_t*, _no_write_barrier_policy, _no_write_barrier_policy>::Type buffer; // Points to a heap allocated RGBA buffer, can be null
 
         // Addref/release counter for current buffer, this is needed hold the current buffer alive
-        typename WriteBarrierFieldTypeTraits<long>::Type refCount;
+        std::atomic<long> ref_count_;
     public:
         long AddRef();
         long Release();
         uint8_t* GetBuffer() { return buffer; };
-        long GetRefCount() { return refCount; }
 
         static int GetBufferOffset() { return offsetof(RefCountedBuffer, buffer); }
 
         RefCountedBuffer(uint8_t* b)
-            : buffer(b), refCount(1)
+            : buffer(b), ref_count_(1)
         { }
     };
 

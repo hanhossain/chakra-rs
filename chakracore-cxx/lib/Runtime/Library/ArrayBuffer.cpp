@@ -10,14 +10,14 @@ namespace Js
 {
     long RefCountedBuffer::AddRef()
     {
-        long ref = InterlockedIncrement(&refCount);
+        long ref = ref_count_.fetch_add(1) + 1;
         AssertOrFailFast(ref > 1);
         return ref;
     }
 
     long RefCountedBuffer::Release()
     {
-        long ref = InterlockedDecrement(&refCount);
+        long ref = ref_count_.fetch_sub(1) - 1;
         AssertOrFailFastMsg(ref >= 0, "Buffer already freed");
         return ref;
     }

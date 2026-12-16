@@ -19,7 +19,6 @@ Abstract:
 
 --*/
 
-#include "pal/palinternal.h"
 #if defined(__APPLE__)
 #include <mach/message.h>
 #endif //defined(__APPLE__)

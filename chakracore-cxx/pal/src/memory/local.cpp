@@ -21,7 +21,6 @@ Revision History:
 
 --*/
 
-#include "pal/palinternal.h"
 #include "pal/dbgmsg.h"
 
 

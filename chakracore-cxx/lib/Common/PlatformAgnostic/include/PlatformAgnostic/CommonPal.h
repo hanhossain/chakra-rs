@@ -192,20 +192,6 @@ inline T InterlockedExchangeSubtract(
     return __sync_fetch_and_sub(Addend, Value);
 }
 
-template <class T>
-inline T InterlockedIncrement(
-      T volatile *Addend)
-{
-    return __sync_add_and_fetch(Addend, T(1));
-}
-
-template <class T>
-inline T InterlockedDecrement(
-      T volatile *Addend)
-{
-    return __sync_sub_and_fetch(Addend, T(1));
-}
-
 inline long _abs64(long n)
 {
     return n < 0 ? -n : n;

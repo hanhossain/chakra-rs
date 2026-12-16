@@ -23,6 +23,10 @@ Abstract:
 
 #include "shmemory.h"
 
+#ifdef NDEBUG
+#include <sys/types.h>
+#endif
+
 //
 // Some compilers (e.g., HPUX/IA64) warn about using NULL to initialize
 // something of type SHMPTR, since SHMPTR is defined as unsigned long, which

@@ -31,7 +31,6 @@
 
 //typedef __int64_t long;
 
-
 #define FORMAT_VALIDATIONS
 
 typedef double  _CRT_DOUBLE;
@@ -56,14 +55,7 @@ Buffer size required to be passed to _gcvt, fcvt and other fp conversion routine
 //#include <crtdefs.h>
 //#include <stdio.h>
 #include <stdarg.h>
-//#include <cvt.h>
-//#include <conio.h>
-//#include <internal.h>
-//#include <fltintrn.h>
-//#include <stdlib.h>
-//#include <ctype.h>
-//#include <dbgint.h>
-//#include <setlocal.h>
+#include <cstdio>
 
 #define _MBTOWC(x,y,z) _minimal_chartowchar( x, y )
 

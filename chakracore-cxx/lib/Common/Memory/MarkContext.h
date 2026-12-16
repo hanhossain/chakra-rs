@@ -38,9 +38,6 @@ public:
     Recycler * GetRecycler() { return this->recycler; }
 
     bool AddMarkedObject(void * obj, size_t byteCount);
-#ifdef RECYCLER_VISITED_HOST
-    bool AddPreciselyTracedObject(IRecyclerVisitedObject *obj);
-#endif
     bool AddTrackedObject(FinalizableObject * obj);
 
     template <bool parallel, bool interior, bool doSpecialMark>
@@ -65,15 +62,9 @@ public:
     void Release();
 
     bool HasPendingMarkObjects() const { return !markStack.IsEmpty(); }
-#ifdef RECYCLER_VISITED_HOST
-    bool HasPendingPreciselyTracedObjects() const { return !preciseStack.IsEmpty(); }
-#endif
     bool HasPendingTrackObjects() const { return !trackStack.IsEmpty(); }
     bool HasPendingObjects() const {
         return HasPendingMarkObjects()
-#ifdef RECYCLER_VISITED_HOST
-            || HasPendingPreciselyTracedObjects()
-#endif
             || HasPendingTrackObjects();
     }
 
@@ -110,9 +101,6 @@ public:
 
     void SetMaxPageCount(size_t maxPageCount) {
         markStack.SetMaxPageCount(maxPageCount);
-#ifdef RECYCLER_VISITED_HOST
-        preciseStack.SetMaxPageCount(maxPageCount);
-#endif
         trackStack.SetMaxPageCount(maxPageCount);
     }
 
@@ -120,9 +108,6 @@ private:
     Recycler * recycler;
     PagePool * pagePool;
     PageStack<MarkCandidate> markStack;
-#ifdef RECYCLER_VISITED_HOST
-    PageStack<IRecyclerVisitedObject*> preciseStack;
-#endif
     PageStack<FinalizableObject *> trackStack;
 
 #if DBG

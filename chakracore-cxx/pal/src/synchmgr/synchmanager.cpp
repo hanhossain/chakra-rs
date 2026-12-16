@@ -33,6 +33,7 @@ Abstract:
 #include <errno.h>
 #include <poll.h>
 #include <format>
+#include <thread>
 #include "chakra/Logger.h"
 
 namespace CorUnix
@@ -365,118 +366,58 @@ namespace CorUnix
         return palErr;
     }
 
-    PAL_ERROR CPalSynchronizationManager::ThreadNativeWait(
-        ThreadNativeWaitData * ptnwdNativeWaitData,
-        uint32_t dwTimeout,
-        ThreadWakeupReason * ptwrWakeupReason,
-        uint32_t * pdwSignaledObject)
-    {
-        PAL_ERROR palErr = NO_ERROR;
-        int iRet, iWaitRet = 0;
-        struct timespec tsAbsTmo;
+    PAL_ERROR CPalSynchronizationManager::ThreadNativeWait(ThreadNativeWaitData *ptnwdNativeWaitData,
+                                                           uint32_t dwTimeout, ThreadWakeupReason *ptwrWakeupReason,
+                                                           uint32_t *pdwSignaledObject) {
+        std::optional<std::chrono::system_clock::time_point> timeout;
 
-        TRACE("ThreadNativeWait(ptnwdNativeWaitData=%p, dwTimeout=%u, ...)\n",
-              ptnwdNativeWaitData, dwTimeout);
-
-        if (dwTimeout != INFINITE)
-        {
+        if (dwTimeout != INFINITE) {
             // Calculate absolute timeout
-            palErr = GetAbsoluteTimeout(dwTimeout, &tsAbsTmo);
-            if (NO_ERROR != palErr)
-            {
-                ERROR("Failed to convert timeout to absolute timeout\n");
-                goto TNW_exit;
+            timeout = std::chrono::system_clock::now() + std::chrono::milliseconds(dwTimeout);
+        }
+
+        bool is_ready;
+
+        {
+            // Lock the mutex
+            std::unique_lock lock{ptnwdNativeWaitData->mutex};
+
+            if (!timeout) {
+                ptnwdNativeWaitData->cond.wait(lock, [&ptnwdNativeWaitData] { return ptnwdNativeWaitData->iPred; });
+                is_ready = true;
+            } else {
+                is_ready = ptnwdNativeWaitData->cond.wait_until(
+                    lock, *timeout, [&ptnwdNativeWaitData] { return ptnwdNativeWaitData->iPred; });
+            }
+
+            // Reset the predicate
+            if (is_ready) {
+                // We don't want to reset the predicate if pthread_cond_timedwait
+                // timed out racing with a pthread_cond_signal. When
+                // pthread_cond_timedwait times out, it needs to grab the mutex
+                // before returning. At timeout time, it may happen that the
+                // signaling thread just grabbed the mutex, but it hasn't called
+                // pthread_cond_signal yet. In this scenario pthread_cond_timedwait
+                // will have to wait for the signaling side to release the mutex.
+                // As result it will return with error timeout, but the predicate
+                // will be set. Since pthread_cond_timedwait timed out, the
+                // predicate value is intended for the next signal. In case of a
+                // object signaling racing with a wait timeout this predicate value
+                // will be picked up by the 'second native wait' (see comments in
+                // BlockThread).
+
+                ptnwdNativeWaitData->iPred = false;
             }
         }
 
-        // Lock the mutex
-        iRet = pthread_mutex_lock(&ptnwdNativeWaitData->mutex);
-        if (0 != iRet)
-        {
-            ERROR("Internal Error: cannot lock mutex\n");
-            palErr = ERROR_INTERNAL_ERROR;
-            *ptwrWakeupReason = WaitFailed;
-            goto TNW_exit;
-        }
-
-        while (FALSE == ptnwdNativeWaitData->iPred)
-        {
-            if (INFINITE == dwTimeout)
-            {
-                iWaitRet = pthread_cond_wait(&ptnwdNativeWaitData->cond,
-                                             &ptnwdNativeWaitData->mutex);
-            }
-            else
-            {
-                iWaitRet = pthread_cond_timedwait(&ptnwdNativeWaitData->cond,
-                                                  &ptnwdNativeWaitData->mutex,
-                                                  &tsAbsTmo);
-            }
-
-            if (ETIMEDOUT == iWaitRet)
-            {
-                _ASSERT_MSG(INFINITE != dwTimeout,
-                            "Got a ETIMEDOUT despite timeout was INFINITE\n");
-                break;
-            }
-            else if (0 != iWaitRet)
-            {
-                ERROR("pthread_cond_%swait returned %d [errno=%d (%s)]\n",
-                       (INFINITE == dwTimeout) ? "" : "timed",
-                       iWaitRet, errno, strerror(errno));
-                palErr = ERROR_INTERNAL_ERROR;
-                break;
-            }
-        }
-
-        // Reset the predicate
-        if (0 == iWaitRet)
-        {
-            // We don't want to reset the predicate if pthread_cond_timedwait
-            // timed out racing with a pthread_cond_signal. When
-            // pthread_cond_timedwait times out, it needs to grab the mutex
-            // before returning. At timeout time, it may happen that the
-            // signaling thread just grabbed the mutex, but it hasn't called
-            // pthread_cond_signal yet. In this scenario pthread_cond_timedwait
-            // will have to wait for the signaling side to release the mutex.
-            // As result it will return with error timeout, but the predicate
-            // will be set. Since pthread_cond_timedwait timed out, the
-            // predicate value is intended for the next signal. In case of a
-            // object signaling racing with a wait timeout this predicate value
-            // will be picked up by the 'second native wait' (see comments in
-            // BlockThread).
-
-            ptnwdNativeWaitData->iPred = FALSE;
-        }
-
-        // Unlock the mutex
-        iRet = pthread_mutex_unlock(&ptnwdNativeWaitData->mutex);
-        if (0 != iRet)
-        {
-            ERROR("Cannot unlock mutex [err=%d]\n", iRet);
-            palErr = ERROR_INTERNAL_ERROR;
-            goto TNW_exit;
-        }
-
-        _ASSERT_MSG(ETIMEDOUT != iRet || INFINITE != dwTimeout,
-                    "Got time out return code with INFINITE timeout\n");
-
-        if (0 == iWaitRet)
-        {
-            *ptwrWakeupReason  = ptnwdNativeWaitData->twrWakeupReason;
+        if (is_ready) {
+            *ptwrWakeupReason = ptnwdNativeWaitData->twrWakeupReason;
             *pdwSignaledObject = ptnwdNativeWaitData->dwObjectIndex;
-        }
-        else if (ETIMEDOUT == iWaitRet)
-        {
+        } else {
             *ptwrWakeupReason = WaitTimeout;
         }
 
-    TNW_exit:
-
-        TRACE("ThreadNativeWait: returning %u [WakeupReason=%u]\n",
-              palErr, *ptwrWakeupReason);
-
-        return palErr;
+        return NO_ERROR;
     }
 
 
@@ -1290,13 +1231,12 @@ namespace CorUnix
     --*/
     PAL_ERROR CPalSynchronizationManager::PrepareForShutdown()
     {
+        auto span = chakra::Span::create("CPalSynchronizationManager::PrepareForShutdown");
         PAL_ERROR palErr = NO_ERROR;
         int32_t lInit;
         CPalSynchronizationManager * pSynchManager = GetInstance();
         CPalThread * pthrCurrent = InternalGetCurrentThread();
-        int iRet;
         ThreadNativeWaitData * ptnwdWorkerThreadNativeData;
-        struct timespec tsAbsTmo = { 0, 0 };
 
         lInit = InterlockedCompareExchange(&s_lInitStatus,
             SynchMgrStatusShuttingDown, SynchMgrStatusRunning);
@@ -1336,59 +1276,20 @@ namespace CorUnix
         ptnwdWorkerThreadNativeData =
             &pSynchManager->m_pthrWorker->synchronizationInfo.m_tnwdNativeData;
 
-        palErr = GetAbsoluteTimeout(WorkerThreadTerminationTimeout, &tsAbsTmo);
-        if (NO_ERROR != palErr)
         {
-            ERROR("Failed to convert timeout to absolute timeout\n");
-            s_lInitStatus = SynchMgrStatusError;
-            goto PFS_exit;
-        }
+            const auto absolute_timeout =
+                std::chrono::system_clock::now() + std::chrono::milliseconds{WorkerThreadTerminationTimeout};
 
-        // Using the worker thread's predicate/condition/mutex
-        // to wait for worker thread to be done
-        iRet = pthread_mutex_lock(&ptnwdWorkerThreadNativeData->mutex);
-        if (0 != iRet)
-        {
-            // pthread calls might fail if the shutdown is called
-            // from a signal handler. In this case just don't wait
-            // for the worker thread
-            ERROR("Cannot lock mutex [err=%d]\n", iRet);
-            palErr = ERROR_INTERNAL_ERROR;
-            s_lInitStatus = SynchMgrStatusError;
-            goto PFS_exit;
-        }
-
-        while (FALSE == ptnwdWorkerThreadNativeData->iPred)
-        {
-            iRet = pthread_cond_timedwait(&ptnwdWorkerThreadNativeData->cond,
-                                          &ptnwdWorkerThreadNativeData->mutex,
-                                          &tsAbsTmo);
-            if (0 != iRet)
-            {
-                if (ETIMEDOUT == iRet)
-                {
-                    WARN("Timed out waiting for worker thread to exit "
-                         "(tmo=%u ms)\n", WorkerThreadTerminationTimeout);
-                }
-                else
-                {
-                    ERROR("pthread_cond_timedwait returned %d [errno=%d (%s)]\n",
-                          iRet, errno, strerror(errno));
-                }
-                break;
+            // Using the worker thread's predicate/condition/mutex
+            // to wait for worker thread to be done
+            std::unique_lock lock{ptnwdWorkerThreadNativeData->mutex};
+            const auto is_ready = ptnwdWorkerThreadNativeData->cond.wait_until(
+                lock, absolute_timeout, [&ptnwdWorkerThreadNativeData] { return ptnwdWorkerThreadNativeData->iPred; });
+            if (is_ready) {
+                ptnwdWorkerThreadNativeData->iPred = false;
+            } else {
+                chakra::Logger::warn("Timed out waiting for worker thread to exit");
             }
-        }
-        if (0 == iRet)
-        {
-            ptnwdWorkerThreadNativeData->iPred = FALSE;
-        }
-        iRet = pthread_mutex_unlock(&ptnwdWorkerThreadNativeData->mutex);
-        if (0 != iRet)
-        {
-            ERROR("Cannot unlock mutex [err=%d]\n", iRet);
-            palErr = ERROR_INTERNAL_ERROR;
-            s_lInitStatus = SynchMgrStatusError;
-            goto PFS_exit;
         }
 
     PFS_exit:
@@ -1409,348 +1310,6 @@ namespace CorUnix
         }
 
         return palErr;
-    }
-
-    /*++
-    Method:
-      CPalSynchronizationManager::ReadCmdFromProcessPipe
-
-    Reads a worker thread cmd from the process pipe. If there is no data
-    to be read on the pipe, it blocks until there is data available or the
-    timeout expires.
-    --*/
-    PAL_ERROR CPalSynchronizationManager::ReadCmdFromProcessPipe(
-        int iPollTimeout,
-        SynchWorkerCmd * pswcWorkerCmd,
-        SharedID * pshridMarshaledData,
-        uint32_t * pdwData)
-    {
-        PAL_ERROR palErr = NO_ERROR;
-        int iRet;
-        uint8_t byVal;
-        SynchWorkerCmd swcWorkerCmd = SynchWorkerCmdNop;
-
-        assert(NULL != pswcWorkerCmd);
-        assert(NULL != pshridMarshaledData);
-        assert(NULL != pdwData);
-
-        iRet = ReadBytesFromProcessPipe(iPollTimeout, &byVal, sizeof(uint8_t));
-
-        if (0 > iRet)
-        {
-            ERROR("Failed polling the process pipe [ret=%d errno=%d (%s)]\n",
-                  iRet, errno, strerror(errno));
-            palErr = ERROR_INTERNAL_ERROR;
-            goto RCFPP_exit;
-        }
-
-        if (iRet != 0)
-        {
-            _ASSERT_MSG(sizeof(uint8_t) == iRet,
-                        "Got %d bytes from process pipe while expecting for %d\n",
-                        iRet, sizeof(uint8_t));
-
-            swcWorkerCmd = static_cast<SynchWorkerCmd>(byVal);
-
-            if(SynchWorkerCmdLast <= swcWorkerCmd)
-            {
-                ERROR("Got unknown worker command code %d from the process "
-                       "pipe!\n", swcWorkerCmd);
-                palErr = ERROR_INTERNAL_ERROR;
-                goto RCFPP_exit;
-            }
-
-            _ASSERT_MSG(SynchWorkerCmdNop == swcWorkerCmd ||
-                        SynchWorkerCmdRemoteSignal == swcWorkerCmd ||
-                        SynchWorkerCmdDelegatedObjectSignaling == swcWorkerCmd ||
-                        SynchWorkerCmdShutdown == swcWorkerCmd,
-                        "Unknown WrkrCmd=%u\n", swcWorkerCmd);
-
-            TRACE("Got cmd %u from process pipe\n", swcWorkerCmd);
-        }
-
-        if (SynchWorkerCmdRemoteSignal == swcWorkerCmd ||
-            SynchWorkerCmdDelegatedObjectSignaling == swcWorkerCmd)
-        {
-            SharedID shridMarshaledId = NULLSharedID;
-
-            TRACE("Received %s cmd\n",
-                  (swcWorkerCmd == SynchWorkerCmdRemoteSignal) ?
-                  "REMOTE SIGNAL" : "DELEGATED OBJECT SIGNALING" );
-
-            iRet = ReadBytesFromProcessPipe(WorkerCmdCompletionTimeout,
-                                            reinterpret_cast<uint8_t*>(&shridMarshaledId),
-                                            sizeof(shridMarshaledId));
-            if (sizeof(shridMarshaledId) != iRet)
-            {
-                ERROR("Unable to read marshaled Shared ID from the "
-                      "process pipe [pipe=%d ret=%d errno=%d (%s)]\n",
-                      m_iProcessPipeRead, iRet, errno, strerror(errno));
-                palErr = ERROR_INTERNAL_ERROR;
-                goto RCFPP_exit;
-            }
-
-            TRACE("Received marshaled shrid=%p\n", (void *)shridMarshaledId);
-
-            *pshridMarshaledData = shridMarshaledId;
-        }
-
-        if (SynchWorkerCmdDelegatedObjectSignaling == swcWorkerCmd)
-        {
-            uint32_t dwData;
-
-            iRet = ReadBytesFromProcessPipe(WorkerCmdCompletionTimeout,
-                                            reinterpret_cast<uint8_t*>(&dwData),
-                                            sizeof(dwData));
-            if (sizeof(dwData) != iRet)
-            {
-                ERROR("Unable to read signal count from the "
-                      "process pipe [pipe=%d ret=%d errno=%d (%s)]\n",
-                      m_iProcessPipeRead, iRet, errno, strerror(errno));
-                palErr = ERROR_INTERNAL_ERROR;
-                goto RCFPP_exit;
-            }
-
-            TRACE("Received signal count %u\n", dwData);
-
-            *pdwData = dwData;
-        }
-
-    RCFPP_exit:
-        if (NO_ERROR == palErr)
-        {
-            *pswcWorkerCmd = swcWorkerCmd;
-        }
-        return palErr;
-    }
-
-    /*++
-    Method:
-      CPalSynchronizationManager::ReadBytesFromProcessPipe
-
-    Reads the specified amount ob bytes from the process pipe. If there is
-    no data to be read on the pipe, it blocks until there is data available
-    or the timeout expires.
-    --*/
-    int CPalSynchronizationManager::ReadBytesFromProcessPipe(
-        int iTimeout,
-        uint8_t * pRecvBuf,
-        int32_t iBytes)
-    {
-#ifndef __APPLE__
-        struct pollfd Poll;
-#endif // !__APPLE__
-        int iRet = -1;
-        int iConsecutiveEintrs = 0;
-        int32_t iBytesRead = 0;
-        uint8_t * pPos = pRecvBuf;
-#if defined(__APPLE__)
-        struct kevent keChanges;
-        struct timespec ts, *pts;
-        int iNChanges;
-#endif // defined(__APPLE__)
-
-        assert(0 <= iBytes);
-
-        do
-        {
-            while (TRUE)
-            {
-                int iErrno = 0;
-#if defined(__APPLE__)
-                // Note: FreeBSD needs to use kqueue/kevent support here, since on this
-                // platform the EOF notification on FIFOs is not surfaced through poll,
-                // and process pipe shutdown relies on this feature.
-                // If a thread is polling a FIFO or a pipe for POLLIN, when the last
-                // write descriptor for that pipe is closed, poll() is supposed to
-                // return with a POLLIN event but no data to be read on the FIFO/pipe,
-                // which means EOF.
-                // On FreeBSD such feature works for pipes but it doesn't for FIFOs.
-                // Using kevent the EOF is instead surfaced correctly.
-
-                if (iBytes > m_keProcessPipeEvent.data)
-                {
-                    if (INFTIM == iTimeout)
-                    {
-                        pts = NULL;
-                    }
-                    else
-                    {
-                        ts.tv_nsec = (iTimeout % tccSecondsToMillieSeconds) *
-                            tccMillieSecondsToNanoSeconds;
-                        ts.tv_sec = iTimeout / tccSecondsToMillieSeconds;
-                        pts = &ts;
-                    }
-
-                    if (0 != (EV_EOF & m_keProcessPipeEvent.flags))
-                    {
-                        TRACE("Refreshing kevent settings\n");
-                        EV_SET(&keChanges, m_iProcessPipeRead, EVFILT_READ,
-                               EV_ADD | EV_CLEAR, 0, 0, 0);
-                        iNChanges = 1;
-                    }
-                    else
-                    {
-                        iNChanges = 0;
-                    }
-
-                    iRet = kevent(m_iKQueue, &keChanges, iNChanges,
-                                  &m_keProcessPipeEvent, 1, pts);
-
-                    if (0 < iRet)
-                    {
-                        assert(1 == iRet);
-                        assert(EVFILT_READ == m_keProcessPipeEvent.filter);
-
-                        if (EV_ERROR & m_keProcessPipeEvent.flags)
-                        {
-                            ERROR("EV_ERROR from kevent [ident=%d filter=%d flags=%x]\n", m_keProcessPipeEvent.ident, m_keProcessPipeEvent.filter, m_keProcessPipeEvent.flags);
-                            iRet = -1;
-                            iErrno = m_keProcessPipeEvent.data;
-                            m_keProcessPipeEvent.data = 0;
-                        }
-                    }
-                    else if (0 > iRet)
-                    {
-                        iErrno = errno;
-                    }
-
-                    TRACE("Woken up from kevent() with ret=%d flags=%#x data=%d "
-                          "[iTimeout=%d]\n", iRet, m_keProcessPipeEvent.flags,
-                          m_keProcessPipeEvent.data, iTimeout);
-                }
-                else
-                {
-                    // There is enough data already available in the buffer,
-                    // just use that.
-                    iRet = 1;
-                }
-
-#else // defined(__APPLE__)
-
-                Poll.fd = m_iProcessPipeRead;
-                Poll.events = POLLIN;
-                Poll.revents = 0;
-
-                iRet = poll(&Poll, 1, iTimeout);
-
-                TRACE("Woken up from poll() with ret=%d [iTimeout=%d]\n",
-                       iRet, iTimeout);
-
-                if (1 == iRet &&
-                    ((POLLERR | POLLHUP | POLLNVAL) & Poll.revents))
-                {
-                    // During PAL shutdown the pipe gets closed and Poll.revents is set to POLLHUP
-                    // (note: no other flags are set). We will also receive an EOF on from the read call.
-                    // Please see the comment for SynchWorkerCmdShutdown in CPalSynchronizationManager::WorkerThread.
-                    if (!PALIsShuttingDown() || (Poll.revents != POLLHUP))
-                    {
-                        ERROR("Unexpected revents=%x while polling pipe %d\n",
-                            Poll.revents, Poll.fd);
-                        iErrno = EINVAL;
-                        iRet = -1;
-                    }
-                }
-                else if (0 > iRet)
-                {
-                    iErrno = errno;
-                }
-
-#endif // defined(__APPLE__)
-
-                if (0 == iRet || 1 == iRet)
-                {
-                    // 0 == wait timed out
-                    // 1 == FIFO has data available
-                    break;
-                }
-                else
-                {
-                    if (1 < iRet)
-                    {
-                        // Unexpected iRet > 1
-                        chakra::Logger::error(std::format("Unexpected return code {} from blocking poll/kevent call\n",
-                                iRet));
-                        goto RBFPP_exit;
-                    }
-
-                    if (EINTR != iErrno)
-                    {
-                        // Unexpected error
-                        chakra::Logger::error(std::format("Unexpected error from blocking poll/kevent call: {} ({})\n",
-                               iErrno, strerror(iErrno)));
-                        goto RBFPP_exit;
-                    }
-
-                    iConsecutiveEintrs++;
-                    TRACE("poll() failed with EINTR; re-polling\n");
-
-                    if (iConsecutiveEintrs >= MaxWorkerConsecutiveEintrs)
-                    {
-                        if (iTimeout != INFTIM)
-                        {
-                            WARN("Receiving too many EINTRs; converting one of them "
-                                 "to a timeout");
-                            iRet = 0;
-                            break;
-                        }
-                        else if (0 == (iConsecutiveEintrs % MaxWorkerConsecutiveEintrs))
-                        {
-                            WARN("Receiving too many EINTRs [%d so far]",
-                                 iConsecutiveEintrs);
-                        }
-                    }
-                }
-            }
-
-            if (0 == iRet)
-            {
-                // Time out
-                break;
-            }
-            else
-            {
-#if defined(__APPLE__)
-                if (0 != (EV_EOF & m_keProcessPipeEvent.flags) && 0 == m_keProcessPipeEvent.data)
-                {
-                    // EOF
-                    TRACE("Received an EOF on process pipe via kevent\n");
-                    goto RBFPP_exit;
-                }
-#endif // defined(__APPLE__)
-
-                iRet = read(m_iProcessPipeRead, pPos, iBytes - iBytesRead);
-
-                if (0 == iRet)
-                {
-                    // Poll returned 1 and read returned zero: this is an EOF,
-                    // i.e. no other process has the pipe still open for write
-                    TRACE("Received an EOF on process pipe via poll\n");
-                    goto RBFPP_exit;
-                }
-                else if (0 > iRet)
-                {
-                    ERROR("Unable to read %d bytes from the the process pipe "
-                          "[pipe=%d ret=%d errno=%d (%s)]\n", iBytes - iBytesRead,
-                          m_iProcessPipeRead, iRet, errno, strerror(errno));
-                    goto RBFPP_exit;
-                }
-
-                TRACE("Read %d bytes from process pipe\n", iRet);
-
-                iBytesRead += iRet;
-                pPos += iRet;
-
-#if defined(__APPLE__)
-                // Update available data count
-                m_keProcessPipeEvent.data -= iRet;
-                assert(0 <= m_keProcessPipeEvent.data);
-#endif // defined(__APPLE__)
-            }
-        } while(iBytesRead < iBytes);
-
-    RBFPP_exit:
-        return (iRet < 0) ? iRet : iBytesRead;
     }
 
     /*++
@@ -1866,43 +1425,16 @@ namespace CorUnix
     PAL_ERROR CPalSynchronizationManager::SignalThreadCondition(
         ThreadNativeWaitData * ptnwdNativeWaitData)
     {
-        PAL_ERROR palErr = NO_ERROR;
-        int iRet;
-
-        // Lock the mutex
-        iRet = pthread_mutex_lock(&ptnwdNativeWaitData->mutex);
-        if (0 != iRet)
         {
-            ERROR("Cannot lock mutex [err=%d]\n", iRet);
-            palErr = ERROR_INTERNAL_ERROR;
-            goto WUT_exit;
+            // set the predicate under the mutex
+            std::unique_lock lock{ptnwdNativeWaitData->mutex};
+            ptnwdNativeWaitData->iPred = true;
         }
 
-        // Set the predicate
-        ptnwdNativeWaitData->iPred = TRUE;
+        // Signal the condition outside the mutex to prevent spurious wakeup
+        ptnwdNativeWaitData->cond.notify_one();
 
-        // Signal the condition
-        iRet = pthread_cond_signal(&ptnwdNativeWaitData->cond);
-        if (0 != iRet)
-        {
-            ERROR("Failed to signal condition: pthread_cond_signal "
-                  "returned %d [errno=%d (%s)]\n", iRet, errno,
-                  strerror(errno));
-            palErr = ERROR_INTERNAL_ERROR;
-            // Continue in order to unlock the mutex anyway
-        }
-
-        // Unlock the mutex
-        iRet = pthread_mutex_unlock(&ptnwdNativeWaitData->mutex);
-        if (0 != iRet)
-        {
-            ERROR("Cannot unlock mutex [err=%d]\n", iRet);
-            palErr = ERROR_INTERNAL_ERROR;
-            goto WUT_exit;
-        }
-
-    WUT_exit:
-        return palErr;
+        return NO_ERROR;
     }
 
 
@@ -2603,11 +2135,8 @@ namespace CorUnix
     {
         TRACE("The Synchronixation Manager hijacked the current thread "
               "for process shutdown or thread termination\n");
-        while (true)
-        {
-            poll(NULL, 0, INFTIM);
-            sched_yield();
-        }
+        auto inf = std::numeric_limits<double>::infinity();
+        std::this_thread::sleep_for(std::chrono::duration<double>(inf));
         chakra::Logger::error("This code should never be executed\n");
     }
 
@@ -2767,17 +2296,15 @@ namespace CorUnix
 
     /////////////////////////////
     //                         //
-    //  _ThreadNativeWaitData  //
+    //  ThreadNativeWaitData  //
     //                         //
     /////////////////////////////
 
-    _ThreadNativeWaitData::~_ThreadNativeWaitData()
+    ThreadNativeWaitData::~ThreadNativeWaitData()
     {
         if (fInitialized)
         {
             fInitialized = false;
-            pthread_cond_destroy(&cond);
-            pthread_mutex_destroy(&mutex);
         }
     }
 
@@ -2834,10 +2361,6 @@ namespace CorUnix
     {
         PAL_ERROR palErr = NO_ERROR;
         uint32_t * pdwWaitState = NULL;
-        int iRet;
-        const int MaxUnavailableResourceRetries = 10;
-        int iEagains;
-
         m_shridWaitAwakened = RawSharedObjectAlloc(sizeof(uint32_t),
                                                    DefaultSharedPool);
         if (NULLSharedID == m_shridWaitAwakened)
@@ -2856,56 +2379,6 @@ namespace CorUnix
 
         VolatileStore<uint32_t>(pdwWaitState, TWS_ACTIVE);
         m_tsThreadState = TS_STARTING;
-
-        iEagains = 0;
-    Mutex_retry:
-        iRet = pthread_mutex_init(&m_tnwdNativeData.mutex, NULL);
-        if (0 != iRet)
-        {
-            ERROR("Failed creating thread synchronization mutex "
-                  "[error=%d (%s)]\n", iRet, strerror(iRet));
-            if (EAGAIN == iRet && MaxUnavailableResourceRetries >= ++iEagains)
-            {
-                poll(NULL, 0, std::min(100,10*iEagains));
-                goto Mutex_retry;
-            }
-            else if (ENOMEM == iRet)
-            {
-                palErr = ERROR_NOT_ENOUGH_MEMORY;
-            }
-            else
-            {
-                palErr = ERROR_INTERNAL_ERROR;
-            }
-            goto IPrC_exit;
-        }
-
-        iEagains = 0;
-    Cond_retry:
-        iRet = pthread_cond_init(&m_tnwdNativeData.cond, NULL);
-        if (0 != iRet)
-        {
-            ERROR("Failed creating thread synchronization condition "
-                  "[error=%d (%s)]\n", iRet, strerror(iRet));
-            if (EAGAIN == iRet && MaxUnavailableResourceRetries >= ++iEagains)
-            {
-                poll(NULL, 0, std::min(100,10*iEagains));
-                goto Cond_retry;
-            }
-            else if (ENOMEM == iRet)
-            {
-                palErr = ERROR_NOT_ENOUGH_MEMORY;
-            }
-            else
-            {
-                palErr = ERROR_INTERNAL_ERROR;
-            }
-            pthread_mutex_destroy(&m_tnwdNativeData.mutex);
-            goto IPrC_exit;
-        }
-
-        m_tnwdNativeData.fInitialized = true;
-
     IPrC_exit:
         if (NO_ERROR != palErr)
         {
@@ -3062,104 +2535,6 @@ namespace CorUnix
 
     /*++
     Method:
-      CPalSynchronizationManager::HasProcessExited
-
-    Tests whether or not a process has exited
-    --*/
-    bool CPalSynchronizationManager::HasProcessExited(
-        uint32_t dwPid,
-        uint32_t * pdwExitCode,
-        bool * pfIsActualExitCode)
-    {
-        pid_t pidWaitRetval;
-        int iStatus;
-        bool fRet = false;
-
-        TRACE("Looking for status of process; trying wait()\n");
-
-        while(1)
-        {
-            /* try to get state of process, using non-blocking call */
-            pidWaitRetval = waitpid(dwPid, &iStatus, WNOHANG);
-
-            if (static_cast<uint32_t>(pidWaitRetval) == dwPid)
-            {
-                /* success; get the exit code */
-                if (WIFEXITED(iStatus))
-                {
-                    *pdwExitCode = WEXITSTATUS(iStatus);
-                    *pfIsActualExitCode = true;
-                    TRACE("Exit code was %d\n", *pdwExitCode);
-                }
-                else
-                {
-                    WARN("Process terminated without exiting; can't get exit "
-                         "code. Assuming EXIT_FAILURE.\n");
-                    *pfIsActualExitCode = true;
-                    *pdwExitCode = EXIT_FAILURE;
-                }
-
-                fRet = true;
-            }
-            else if (0 == pidWaitRetval)
-            {
-                // The process is still running.
-                TRACE("Process %#x is still active.\n", dwPid);
-            }
-            else
-            {
-                // A legitimate cause of failure is EINTR; if this happens we
-                // have to try again. A second legitimate cause is ECHILD, which
-                // happens if we're trying to retrieve the status of a currently-
-                // running process that isn't a child of this process.
-                if(EINTR == errno)
-                {
-                    TRACE("waitpid() failed with EINTR; re-waiting\n");
-                    continue;
-                }
-                else if (ECHILD == errno)
-                {
-                    TRACE("waitpid() failed with ECHILD; calling kill instead\n");
-                    if (kill(dwPid, 0) != 0)
-                    {
-                        if(ESRCH == errno)
-                        {
-                            WARN("kill() failed with ESRCH, i.e. target "
-                                 "process exited and it wasn't a child, "
-                                 "so can't get the exit code, assuming  "
-                                 "it was 0.\n");
-                            *pfIsActualExitCode = false;
-                            *pdwExitCode = 0;
-                        }
-                        else
-                        {
-                            ERROR("kill(pid, 0) failed; errno is %d (%s)\n",
-                                  errno, strerror(errno));
-                            *pfIsActualExitCode = false;
-                            *pdwExitCode = EXIT_FAILURE;
-                        }
-
-                        fRet = true;
-                    }
-                }
-                else
-                {
-                    // Ignoring unexpected waitpid errno and assuming that
-                    // the process is still running
-                    ERROR("waitpid(pid=%u) failed with errno=%d (%s)\n",
-                          dwPid, errno, strerror(errno));
-                }
-            }
-
-            // Break out of the loop in all cases except EINTR.
-            break;
-        }
-
-        return fRet;
-    }
-
-    /*++
-    Method:
       CPalSynchronizationManager::InterlockedAwaken
 
     Tries to change the target wait status to 'active' in an interlocked fashion
@@ -3192,50 +2567,4 @@ namespace CorUnix
         }
         return false;
     }
-
-    /*++
-    Method:
-      CPalSynchronizationManager::GetAbsoluteTimeout
-
-    Converts a relative timeout to an absolute one, reelatively to the
-    current time.
-    --*/
-    PAL_ERROR CPalSynchronizationManager::GetAbsoluteTimeout(uint32_t dwTimeout,
-                                                 struct timespec * ptsAbsTmo)
-    {
-        PAL_ERROR palErr = NO_ERROR;
-        int iRet;
-
-#if defined(__linux__)
-        // Not every platform implements a (working) clock_gettime
-        iRet = clock_gettime(CLOCK_REALTIME, ptsAbsTmo);
-#else
-        // Not every platform implements a (working) gettimeofday
-        struct timeval tv;
-        iRet = gettimeofday(&tv, NULL);
-        if (0 == iRet)
-        {
-            ptsAbsTmo->tv_sec  = tv.tv_sec;
-            ptsAbsTmo->tv_nsec = tv.tv_usec * tccMicroSecondsToNanoSeconds;
-        }
-#endif // defined(__linux__)
-
-        if (0 == iRet)
-        {
-            ptsAbsTmo->tv_sec  += dwTimeout / tccSecondsToMillieSeconds;
-            ptsAbsTmo->tv_nsec += (dwTimeout % tccSecondsToMillieSeconds) * tccMillieSecondsToNanoSeconds;
-            while (ptsAbsTmo->tv_nsec >= tccSecondsToNanoSeconds)
-            {
-                ptsAbsTmo->tv_sec  += 1;
-                ptsAbsTmo->tv_nsec -= tccSecondsToNanoSeconds;
-            }
-        }
-        else
-        {
-            palErr = ERROR_INTERNAL_ERROR;
-        }
-
-        return palErr;
-    }
-
 }

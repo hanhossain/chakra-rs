@@ -28,8 +28,6 @@ Abstract:
 #include "pal/threadinfo.hpp"
 #include "pal/threadsusp.hpp"
 
-#include "pal/palinternal.h"
-
 #include "pal/dbgmsg.h"
 #include "pal/init.h"
 #include "pal/process.h"

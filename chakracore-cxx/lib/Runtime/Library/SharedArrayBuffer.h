@@ -6,6 +6,7 @@
 //----------------------------------------------------------------------------
 
 #pragma once
+#include <atomic>
 #include <mutex>
 
 namespace Js
@@ -25,7 +26,7 @@ namespace Js
         bool isWebAssembly = false;
     private:
         // Addref/release counter for current buffer, this is needed as the current buffer will be shared among different workers
-        long refCount;
+        std::atomic<long> ref_count_;
 
     public:
         long AddRef();
@@ -46,7 +47,7 @@ namespace Js
         void Cleanup();
 
         SharedContents(uint8_t* b, uint32_t l, uint32_t m)
-            : buffer(b), bufferLength(l), maxBufferLength(m), refCount(1), indexToWaiterList(nullptr)
+            : buffer(b), bufferLength(l), maxBufferLength(m), ref_count_(1), indexToWaiterList(nullptr)
 #if DBG
             , allowedAgents(nullptr)
 #endif

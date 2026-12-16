@@ -206,45 +206,6 @@ extern errno_t _ui64tow_s(unsigned long long inValue, char16_t* outBuffer, size_
 #define MOVEFILE_REPLACE_EXISTING      0x00000001
 #define MOVEFILE_COPY_ALLOWED          0x00000002
 
-typedef struct _WIN32_FIND_DATAW {
-    uint32_t dwFileAttributes;
-    FILETIME ftCreationTime;
-    FILETIME ftLastAccessTime;
-    FILETIME ftLastWriteTime;
-    uint32_t nFileSizeHigh;
-    uint32_t nFileSizeLow;
-    uint32_t dwReserved0;
-    uint32_t dwReserved1;
-    char16_t cFileName[ MAX_PATH_FNAME ];
-    char16_t cAlternateFileName[ 14 ];
-} WIN32_FIND_DATAW, *LPWIN32_FIND_DATAW;
-
-typedef enum _GET_FILEEX_INFO_LEVELS {
-  GetFileExInfoStandard
-} GET_FILEEX_INFO_LEVELS;
-
-typedef struct _WIN32_FILE_ATTRIBUTE_DATA {
-    uint32_t      dwFileAttributes;
-    FILETIME   ftCreationTime;
-    FILETIME   ftLastAccessTime;
-    FILETIME   ftLastWriteTime;
-    uint32_t      nFileSizeHigh;
-    uint32_t      nFileSizeLow;
-} *LPWIN32_FILE_ATTRIBUTE_DATA;
-
-typedef void * LPOVERLAPPED;  // diff from winbase.h
-
-typedef struct _SYSTEMTIME {
-    uint16_t wYear;
-    uint16_t wMonth;
-    uint16_t wDayOfWeek;
-    uint16_t wDay;
-    uint16_t wHour;
-    uint16_t wMinute;
-    uint16_t wSecond;
-    uint16_t wMilliseconds;
-} SYSTEMTIME, *LPSYSTEMTIME;
-
 #define FILE_TYPE_UNKNOWN         0x0000
 #define FILE_TYPE_DISK            0x0001
 #define FILE_TYPE_CHAR            0x0002
@@ -940,20 +901,11 @@ GetTickCount(
 unsigned long
 GetTickCount64();
 
-BOOL
-QueryPerformanceCounter(
-     LARGE_INTEGER *lpPerformanceCount
-    );
+bool QueryPerformanceCounter(LARGE_INTEGER *lpPerformanceCount);
 
-BOOL
-QueryPerformanceFrequency(
+bool QueryPerformanceFrequency(
      LARGE_INTEGER *lpFrequency
     );
-
-BOOL
-QueryThreadCycleTime(
-     HANDLE ThreadHandle,
-     unsigned long * CycleTime);
 
 #ifndef FEATURE_PAL_SXS
 
@@ -1057,71 +1009,6 @@ BitScanReverse64(
     }
 
     return bRet;
-}
-
-/*++
-Function:
-InterlockedIncrement
-
-The InterlockedIncrement function increments (increases by one) the
-value of the specified variable and checks the resulting value. The
-function prevents more than one thread from using the same variable
-simultaneously.
-
-Parameters
-
-lpAddend
-[in/out] Pointer to the variable to increment.
-
-Return Values
-
-The return value is the resulting incremented value.
-
---*/
-EXTERN_C
-inline
-int32_t
-InterlockedIncrement(
-      int32_t volatile *lpAddend)
-{
-    return __sync_add_and_fetch(lpAddend, 1);
-}
-
-EXTERN_C
-inline
-long
-InterlockedIncrement16(
-      short volatile *lpAddend)
-{
-    return __sync_add_and_fetch(lpAddend, 1);
-}
-
-/*++
-Function:
-InterlockedDecrement
-
-The InterlockedDecrement function decrements (decreases by one) the
-value of the specified variable and checks the resulting value. The
-function prevents more than one thread from using the same variable
-simultaneously.
-
-Parameters
-
-lpAddend
-[in/out] Pointer to the variable to decrement.
-
-Return Values
-
-The return value is the resulting decremented value.
-
---*/
-EXTERN_C
-inline
-int32_t
-InterlockedDecrement(
-      int32_t volatile *lpAddend)
-{
-    return __sync_sub_and_fetch(lpAddend, 1);
 }
 
 /*++

@@ -20,7 +20,6 @@ Abstract:
 --*/
 
 
-#include "pal/palinternal.h"
 #include "pal/dbgmsg.h"
 #include "pal/init.h"
 #include "pal/critsect.h"

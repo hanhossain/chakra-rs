@@ -195,8 +195,8 @@ CPalObjectBase::AddReference(
 {
     int32_t lRefCount;
 
-    assert(m_lRefCount > 0);
-    lRefCount = InterlockedIncrement(&m_lRefCount);
+    assert(ref_count_ > 0);
+    lRefCount = ref_count_.fetch_add(1) + 1;
 
     LOGEXIT("CPalObjectBase::AddReference returns %d\n", lRefCount);
 
@@ -225,7 +225,7 @@ CPalObjectBase::ReleaseReference(
 
     AcquireObjectDestructionLock(pthr);
 
-    assert(m_lRefCount > 0);
+    assert(ref_count_ > 0);
 
     //
     // Even though object destruction takes place under a lock
@@ -233,7 +233,7 @@ CPalObjectBase::ReleaseReference(
     // operates lock free
     //
 
-    lRefCount = InterlockedDecrement(&m_lRefCount);
+    lRefCount = ref_count_.fetch_sub(1) - 1;
 
     if (0 == lRefCount)
     {

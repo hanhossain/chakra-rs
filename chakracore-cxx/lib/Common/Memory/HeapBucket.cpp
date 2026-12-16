@@ -13,7 +13,6 @@ HeapBucket::HeapBucket() :
 {
 #if defined(RECYCLER_SLOW_CHECK_ENABLED)
     heapBlockCount = 0;
-    newHeapBlockCount = 0;
 #endif
 
 #if defined(RECYCLER_SLOW_CHECK_ENABLED)
@@ -72,12 +71,12 @@ HeapBucketT<TBlockType>::~HeapBucketT()
     DeleteHeapBlockList(this->fullBlockList);
 
 #if defined(RECYCLER_SLOW_CHECK_ENABLED)
-    Assert(this->heapBlockCount + this->newHeapBlockCount == 0);
+    Assert(this->heapBlockCount + new_heap_block_count_.load() == 0);
 #endif
     RECYCLER_SLOW_CHECK(Assert(this->emptyHeapBlockCount == HeapBlockList::Count(this->emptyBlockList)));
     DeleteEmptyHeapBlockList(this->emptyBlockList);
 #if defined(RECYCLER_SLOW_CHECK_ENABLED)
-    Assert(this->heapBlockCount + this->newHeapBlockCount + this->emptyHeapBlockCount == 0);
+    Assert(this->heapBlockCount + new_heap_block_count_.load() + this->emptyHeapBlockCount == 0);
 #endif
 }
 };
@@ -559,7 +558,7 @@ HeapBucketT<TBlockType>::CreateHeapBlock(Recycler * recycler)
     // Add it to head of heap block list so we will keep track of the block
     this->heapInfo->AppendNewHeapBlock(heapBlock, this);
 #if defined(RECYCLER_SLOW_CHECK_ENABLED)
-    ::InterlockedIncrement(&this->newHeapBlockCount);
+    new_heap_block_count_.fetch_add(1);
 #endif
     return heapBlock;
 }
@@ -1029,7 +1028,7 @@ HeapBucketT<TBlockType>::MergeNewHeapBlock(TBlockType * heapBlock)
     heapBlock->SetNextBlock(this->heapBlockList);
     this->heapBlockList = heapBlock;
 #if defined(RECYCLER_SLOW_CHECK_ENABLED)
-    ::InterlockedDecrement(&this->newHeapBlockCount);
+    new_heap_block_count_.fetch_sub(1);
     this->heapBlockCount++;
 #endif
 }
@@ -1112,35 +1111,6 @@ HeapBucketT<TBlockType>::Check(bool checkCount)
     smallHeapBlockCount += HeapInfo::Check(false, false, this->nextAllocableBlockHead);
     Assert(!checkCount || this->heapBlockCount == smallHeapBlockCount || (this->heapBlockCount >= 65535 && allocatingDuringConcurrentSweep));
     return smallHeapBlockCount;
-}
-#endif
-
-#if ENABLE_MEM_STATS
-template <typename TBlockType>
-void
-HeapBucketT<TBlockType>::AggregateBucketStats()
-{
-    HeapBucket::AggregateBucketStats();  // call super
-
-    auto allocatorHead = &this->allocatorHead;
-    auto allocatorCurr = allocatorHead;
-
-    do
-    {
-        TBlockType* allocatorHeapBlock = allocatorCurr->GetHeapBlock();
-        if (allocatorHeapBlock)
-        {
-            allocatorHeapBlock->AggregateBlockStats(this->memStats, true, allocatorCurr->freeObjectList, allocatorCurr->endAddress != 0);
-        }
-        allocatorCurr = allocatorCurr->GetNext();
-    } while (allocatorCurr != allocatorHead);
-
-    auto blockStatsAggregator = [this](TBlockType* heapBlock) {
-        heapBlock->AggregateBlockStats(this->memStats);
-    };
-
-    HeapBlockList::ForEach(fullBlockList, blockStatsAggregator);
-    HeapBlockList::ForEach(heapBlockList, blockStatsAggregator);
 }
 #endif
 
@@ -1239,9 +1209,6 @@ HeapBucketGroup<TBlockAttributes>::Initialize(HeapInfo * heapInfo, uint sizeCat)
     smallNormalWithBarrierHeapBucket.Initialize(heapInfo, sizeCat);
     smallFinalizableWithBarrierHeapBucket.Initialize(heapInfo, sizeCat);
     finalizableHeapBucket.Initialize(heapInfo, sizeCat);
-#ifdef RECYCLER_VISITED_HOST
-    recyclerVisitedHostHeapBucket.Initialize(heapInfo, sizeCat);
-#endif
 }
 
 template <class TBlockAttributes>
@@ -1256,9 +1223,6 @@ HeapBucketGroup<TBlockAttributes>::ResetMarks(ResetMarkFlags flags)
     // Although we pass in premarkFreeObjects, the finalizable heap bucket ignores
     // this parameter and never pre-marks free objects
     finalizableHeapBucket.ResetMarks(flags);
-#ifdef RECYCLER_VISITED_HOST
-    recyclerVisitedHostHeapBucket.ResetMarks(flags);
-#endif
 }
 
 template <class TBlockAttributes>
@@ -1300,9 +1264,6 @@ void
 HeapBucketGroup<TBlockAttributes>::SweepFinalizableObjects(RecyclerSweep& recyclerSweep)
 {
     finalizableHeapBucket.Sweep(recyclerSweep);
-#ifdef RECYCLER_VISITED_HOST
-    recyclerVisitedHostHeapBucket.Sweep(recyclerSweep);
-#endif
     smallFinalizableWithBarrierHeapBucket.Sweep(recyclerSweep);
 }
 
@@ -1311,9 +1272,6 @@ void
 HeapBucketGroup<TBlockAttributes>::DisposeObjects()
 {
     finalizableHeapBucket.DisposeObjects();
-#ifdef RECYCLER_VISITED_HOST
-    recyclerVisitedHostHeapBucket.DisposeObjects();
-#endif
     smallFinalizableWithBarrierHeapBucket.DisposeObjects();
 }
 
@@ -1322,9 +1280,6 @@ void
 HeapBucketGroup<TBlockAttributes>::TransferDisposedObjects()
 {
     finalizableHeapBucket.TransferDisposedObjects();
-#ifdef RECYCLER_VISITED_HOST
-    recyclerVisitedHostHeapBucket.TransferDisposedObjects();
-#endif
     smallFinalizableWithBarrierHeapBucket.TransferDisposedObjects();
 }
 
@@ -1337,9 +1292,6 @@ HeapBucketGroup<TBlockAttributes>::EnumerateObjects(ObjectInfoBits infoBits, voi
     smallNormalWithBarrierHeapBucket.EnumerateObjects(infoBits, CallBackFunction);
     smallFinalizableWithBarrierHeapBucket.EnumerateObjects(infoBits, CallBackFunction);
     finalizableHeapBucket.EnumerateObjects(infoBits, CallBackFunction);
-#ifdef RECYCLER_VISITED_HOST
-    recyclerVisitedHostHeapBucket.EnumerateObjects(infoBits, CallBackFunction);
-#endif
 }
 
 template <class TBlockAttributes>
@@ -1347,9 +1299,6 @@ void
 HeapBucketGroup<TBlockAttributes>::FinalizeAllObjects()
 {
     finalizableHeapBucket.FinalizeAllObjects();
-#ifdef RECYCLER_VISITED_HOST
-    recyclerVisitedHostHeapBucket.FinalizeAllObjects();
-#endif
     smallFinalizableWithBarrierHeapBucket.FinalizeAllObjects();
 }
 
@@ -1361,9 +1310,6 @@ HeapBucketGroup<TBlockAttributes>::Rescan(Recycler * recycler, RescanFlags flags
         leafHeapBucket.Rescan(recycler, flags) +
         smallNormalWithBarrierHeapBucket.Rescan(recycler, flags) +
         smallFinalizableWithBarrierHeapBucket.Rescan(recycler, flags) +
-#ifdef RECYCLER_VISITED_HOST
-        recyclerVisitedHostHeapBucket.Rescan(recycler, flags) +
-#endif
         finalizableHeapBucket.Rescan(recycler, flags);
 }
 
@@ -1376,9 +1322,6 @@ HeapBucketGroup<TBlockAttributes>::PrepareSweep()
     smallNormalWithBarrierHeapBucket.PrepareSweep();
     smallFinalizableWithBarrierHeapBucket.PrepareSweep();
     finalizableHeapBucket.PrepareSweep();
-#ifdef RECYCLER_VISITED_HOST
-    recyclerVisitedHostHeapBucket.PrepareSweep();
-#endif
 }
 
 template <class TBlockAttributes>
@@ -1401,9 +1344,6 @@ HeapBucketGroup<TBlockAttributes>::SweepPartialReusePages(RecyclerSweep& recycle
     smallFinalizableWithBarrierHeapBucket.SweepPartialReusePages(recyclerSweep);
 
     finalizableHeapBucket.SweepPartialReusePages(recyclerSweep);
-#ifdef RECYCLER_VISITED_HOST
-    recyclerVisitedHostHeapBucket.SweepPartialReusePages(recyclerSweep);
-#endif
 }
 
 template <class TBlockAttributes>
@@ -1414,9 +1354,6 @@ HeapBucketGroup<TBlockAttributes>::FinishPartialCollect(RecyclerSweep * recycler
     smallNormalWithBarrierHeapBucket.FinishPartialCollect(recyclerSweep);
     smallFinalizableWithBarrierHeapBucket.FinishPartialCollect(recyclerSweep);
     finalizableHeapBucket.FinishPartialCollect(recyclerSweep);
-#ifdef RECYCLER_VISITED_HOST
-    recyclerVisitedHostHeapBucket.FinishPartialCollect(recyclerSweep);
-#endif
 
     // Leaf heap block always do a full sweep instead of partial sweep
     // (since touching the page doesn't affect rescan)
@@ -1439,9 +1376,6 @@ HeapBucketGroup<TBlockAttributes>::SweepPendingObjects(RecyclerSweep& recyclerSw
     smallFinalizableWithBarrierHeapBucket.SweepPendingObjects(recyclerSweep);
 
     finalizableHeapBucket.SweepPendingObjects(recyclerSweep);
-#ifdef RECYCLER_VISITED_HOST
-    recyclerVisitedHostHeapBucket.SweepPendingObjects(recyclerSweep);
-#endif
 }
 
 template <class TBlockAttributes>
@@ -1453,9 +1387,6 @@ HeapBucketGroup<TBlockAttributes>::TransferPendingEmptyHeapBlocks(RecyclerSweep&
     recyclerSweep.TransferPendingEmptyHeapBlocks(&smallNormalWithBarrierHeapBucket);
     recyclerSweep.TransferPendingEmptyHeapBlocks(&smallFinalizableWithBarrierHeapBucket);
     recyclerSweep.TransferPendingEmptyHeapBlocks(&finalizableHeapBucket);
-#ifdef RECYCLER_VISITED_HOST
-    recyclerSweep.TransferPendingEmptyHeapBlocks(&recyclerVisitedHostHeapBucket);
-#endif
 }
 
 #if DBG || defined(RECYCLER_SLOW_CHECK_ENABLED)
@@ -1465,9 +1396,6 @@ HeapBucketGroup<TBlockAttributes>::GetNonEmptyHeapBlockCount(bool checkCount) co
 {
     return heapBucket.GetNonEmptyHeapBlockCount(checkCount) +
         finalizableHeapBucket.GetNonEmptyHeapBlockCount(checkCount) +
-#ifdef RECYCLER_VISITED_HOST
-        recyclerVisitedHostHeapBucket.GetNonEmptyHeapBlockCount(checkCount) +
-#endif
         smallNormalWithBarrierHeapBucket.GetNonEmptyHeapBlockCount(checkCount) +
         smallFinalizableWithBarrierHeapBucket.GetNonEmptyHeapBlockCount(checkCount) +
         leafHeapBucket.GetNonEmptyHeapBlockCount(checkCount);
@@ -1479,9 +1407,6 @@ HeapBucketGroup<TBlockAttributes>::GetEmptyHeapBlockCount() const
 {
     return heapBucket.GetEmptyHeapBlockCount() +
         finalizableHeapBucket.GetEmptyHeapBlockCount() +
-#ifdef RECYCLER_VISITED_HOST
-        recyclerVisitedHostHeapBucket.GetEmptyHeapBlockCount() +
-#endif
         smallNormalWithBarrierHeapBucket.GetEmptyHeapBlockCount() +
         smallFinalizableWithBarrierHeapBucket.GetEmptyHeapBlockCount() +
         leafHeapBucket.GetEmptyHeapBlockCount();
@@ -1494,9 +1419,6 @@ size_t
 HeapBucketGroup<TBlockAttributes>::Check()
 {
     return heapBucket.Check() + finalizableHeapBucket.Check() + leafHeapBucket.Check()
-#ifdef RECYCLER_VISITED_HOST
-        + recyclerVisitedHostHeapBucket.Check()
-#endif
         + smallNormalWithBarrierHeapBucket.Check() + smallFinalizableWithBarrierHeapBucket.Check()
         ;
 }
@@ -1508,9 +1430,6 @@ HeapBucketGroup<TBlockAttributes>::Verify()
 {
     heapBucket.Verify();
     finalizableHeapBucket.Verify();
-#ifdef RECYCLER_VISITED_HOST
-    recyclerVisitedHostHeapBucket.Verify();
-#endif
     leafHeapBucket.Verify();
     smallNormalWithBarrierHeapBucket.Verify();
     smallFinalizableWithBarrierHeapBucket.Verify();
@@ -1523,9 +1442,6 @@ HeapBucketGroup<TBlockAttributes>::VerifyMark()
 {
     heapBucket.VerifyMark();
     finalizableHeapBucket.VerifyMark();
-#ifdef RECYCLER_VISITED_HOST
-    recyclerVisitedHostHeapBucket.VerifyMark();
-#endif
     leafHeapBucket.VerifyMark();
     smallNormalWithBarrierHeapBucket.VerifyMark();
     smallFinalizableWithBarrierHeapBucket.VerifyMark();
@@ -1539,9 +1455,6 @@ HeapBucketGroup<TBlockAttributes>::AllocatorsAreEmpty()
 {
     return heapBucket.AllocatorsAreEmpty()
         && finalizableHeapBucket.AllocatorsAreEmpty()
-#ifdef RECYCLER_VISITED_HOST
-        && recyclerVisitedHostHeapBucket.AllocatorsAreEmpty()
-#endif
         && leafHeapBucket.AllocatorsAreEmpty()
         && smallNormalWithBarrierHeapBucket.AllocatorsAreEmpty()
         && smallFinalizableWithBarrierHeapBucket.AllocatorsAreEmpty();

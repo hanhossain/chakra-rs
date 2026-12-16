@@ -22,7 +22,6 @@ Revision History:
 --*/
 
 #include <string>
-#include "pal/palinternal.h"
 #include "pal/dbgmsg.h"
 #include "pal/cruntime.h"
 #include "pal/thread.hpp"

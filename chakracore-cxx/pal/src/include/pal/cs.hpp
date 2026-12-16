@@ -45,12 +45,6 @@ namespace CorUnix
     bool InternalTryEnterCriticalSection(
         CPalThread * pThread,
         PCRITICAL_SECTION pCriticalSection);
-
-#ifdef _DEBUG
-    void PALCS_ReportStatisticalData(void);
-    void PALCS_DumpCSList();
-#endif // _DEBUG
-    
 }
 
 #endif // _PAL_CS_HPP

@@ -159,7 +159,6 @@ is still alive).
 #include <string>
 #include <format>
 
-#include "pal/palinternal.h"
 #include "pal/dbgmsg.h"
 #include "pal/shmemory.h"
 #include "pal/critsect.h"
@@ -226,6 +225,7 @@ enum SHM_POOL_SIZES
     SPS_LAST
 };
 /* Block size associated to each SPS identifier */
+static constexpr size_t MAX_LONGPATH = 1024;  /* max. length of full pathname */
 static const int block_sizes[SPS_LAST] = {16,32,64,roundup((MAX_LONGPATH+1)*2, sizeof(int64_t))};
 
 /*

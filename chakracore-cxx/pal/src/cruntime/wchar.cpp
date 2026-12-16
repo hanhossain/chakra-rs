@@ -20,7 +20,6 @@ Abstract:
 --*/
 
 #include <string>
-#include "pal/palinternal.h"
 #include "pal/cruntime.h"
 #include "pal/dbgmsg.h"
 #include "pal/unicode_data.h"
@@ -29,6 +28,10 @@ Abstract:
 #include "pal/threadsusp.hpp"
 #include "chakra/Logger.h"
 #include "rust/cxx.h"
+
+#ifdef __APPLE__
+#include <CoreServices/CoreServices.h>
+#endif
 
 #include <errno.h>
 #include <limits.h>
@@ -740,91 +743,3 @@ _ui64tow( unsigned long value , char16_t * string , int radix )
     LOGEXIT( "_ui64tow returning %p (%S).\n", lpString , lpString );
     return lpString;
 }
-
-#if defined(__APPLE__)
-/*--
-Function:
-  PAL_iswblank
-
-Returns TRUE if c is a Win32 "blank" character.
---*/
-int
-PAL_iswblank(char16_t c)
-{
-    int ret;
-    static CFCharacterSetRef sSpaceAndNewlineSet;
-
-    if (sSpaceAndNewlineSet == NULL)
-    {
-        sSpaceAndNewlineSet = CFCharacterSetGetPredefined(
-                                            kCFCharacterSetWhitespaceAndNewline);
-    }
-    switch (c)
-    {
-        case 0x0085:
-        case 0x1680:
-        case 0x202f:
-        case 0xfeff:
-            // These are blank characters on Windows, but are not part
-            // of the SpaceAndNewline character set in Core Foundation.
-            ret = TRUE;
-            break;
-        case 0x2028:
-        case 0x2029:
-            // These are not blank characters on Windows, but are part
-            // of the SpaceAndNewline character set in Core Foundation.
-            ret = FALSE;
-            break;
-        default:
-            ret = CFCharacterSetIsCharacterMember(sSpaceAndNewlineSet, c);
-            break;
-    }
-    return ret;
-}
-
-/*--
-Function:
-  PAL_iswcntrl
-
-Returns TRUE if c is a control character.
---*/
-int
-PAL_iswcntrl(char16_t c)
-{
-    int ret;
-    static CFCharacterSetRef sControlSet;
-
-    if (sControlSet == NULL)
-    {
-        sControlSet = CFCharacterSetGetPredefined(kCFCharacterSetControl);
-    }
-    ret = CFCharacterSetIsCharacterMember(sControlSet, c);
-    return ret;
-}
-
-/*--
-Function:
-  PAL_iswpunct
-
-Returns TRUE if c is a punctuation character.
---*/
-int
-PAL_iswpunct(char16_t c)
-{
-    int ret;
-    static CFCharacterSetRef sPunctuationSet = NULL;
-    static CFCharacterSetRef sSymbolSet = NULL;
-
-    if (sPunctuationSet == NULL)
-    {
-        sPunctuationSet = CFCharacterSetGetPredefined(kCFCharacterSetPunctuation);
-    }
-    if (sSymbolSet == NULL)
-    {
-        sSymbolSet = CFCharacterSetGetPredefined(kCFCharacterSetSymbol);
-    }
-    ret = CFCharacterSetIsCharacterMember(sPunctuationSet, c) ||
-          CFCharacterSetIsCharacterMember(sSymbolSet, c);
-    return ret;
-}
-#endif  // defined(__APPLE__)

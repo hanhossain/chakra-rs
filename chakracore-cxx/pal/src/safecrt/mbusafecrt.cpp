@@ -13,12 +13,13 @@
 *       data for MBUSafeCRT declared in mbusafecrt.h and mbusafecrt_internal.h.
 ****/
 
-#include "pal/palinternal.h"
 #include <string.h>
 #include <errno.h>
 #include <limits.h>
 
 #include "mbusafecrt_internal.h"
+
+#include <cstdio>
 
 /* global data */
 tSafeCRT_AssertFuncPtr sMBUSafeCRTAssertFunc = NULL;

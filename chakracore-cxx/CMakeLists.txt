@@ -181,6 +181,12 @@ add_compile_options(
     -fwrapv # Treat signed integer overflow as two's complement
 )
 
+# compile time profiling
+option(CHAKRA_ENABLE_TIME_TRACE "Enable clang -ftime-trace" OFF)
+if (CHAKRA_ENABLE_TIME_TRACE AND CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+    add_compile_options(-ftime-trace)
+endif ()
+
 # Only disable RTTI in release builds so that TrackAlloc works for debug and test builds
 # Also disable RTTI when building a shared library
 # TODO: why does the shared library break with rtti disabled?

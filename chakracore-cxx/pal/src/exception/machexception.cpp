@@ -23,7 +23,7 @@ Abstract:
 SET_DEFAULT_DEBUG_CHANNEL(EXCEPT); // some headers have code with asserts, so do this first
 
 #include "pal/thread.hpp"
-#include "pal/palinternal.h"
+
 #if defined(__APPLE__)
 #include "machexception.h"
 #include "pal/critsect.h"
@@ -46,6 +46,7 @@ SET_DEFAULT_DEBUG_CHANNEL(EXCEPT); // some headers have code with asserts, so do
 #include <sys/mman.h>
 #include "chakra/Logger.h"
 #include <format>
+#include <print>
 
 using namespace CorUnix;
 
@@ -587,7 +588,7 @@ HijackFaultingThread(
         if ((stackOverflowHandlerStack == MAP_FAILED) || mprotect(stackOverflowHandlerStack, VIRTUAL_PAGE_SIZE, PROT_NONE) != 0)
         {
             // We are out of memory or we've failed to protect the guard page, so resort to just printing a stack overflow message and abort
-            write(STDERR_FILENO, StackOverflowMessage, sizeof(StackOverflowMessage) - 1);
+            std::println(stderr, "Process is terminated due to StackOverflowException.");
             abort();
         }
 

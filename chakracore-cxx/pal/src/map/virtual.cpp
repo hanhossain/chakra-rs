@@ -51,11 +51,6 @@ SET_DEFAULT_DEBUG_CHANNEL(VIRTUAL);
 // TODO (hanhossain): remove more-pal-file
 CRITICAL_SECTION virtual_critsec __attribute__((init_priority(200)));
 
-#ifdef DEBUG
-Volatile<int> attempt1 = 0;
-Volatile<int> attempt2 = 0;
-#endif
-
 // The first node in our list of allocated blocks.
 // TODO (hanhossain): remove more-pal-file
 static PCMI pVirtualMemoryLastFound;
@@ -1315,20 +1310,8 @@ VirtualAlloc(
             }
 
             address = addr64;
-#ifdef DEBUG
-            InterlockedIncrement(&attempt2);
-#endif
         }
-#ifdef DEBUG
-        else
-        {
-            InterlockedIncrement(&attempt1);
-        }
-#endif
 
-#ifdef DEBUG
-        TRACE("VirtualAlloc 64K alignment attempts: %d : %d \n", attempt1.RawValue(), attempt2.RawValue());
-#endif
         if (flAllocationType == 0) return address;
         lpAddress = address;
     }

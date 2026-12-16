@@ -3800,20 +3800,6 @@ BOOL Recycler::FinishConcurrentCollectWrapped(CollectionFlags flags) {
     return collected;
 }
 
-/**
- *  Compute ft1 - ft2, return result as a unsigned long
- */
-unsigned long DiffFileTimes(LPFILETIME ft1, LPFILETIME ft2) {
-    ULARGE_INTEGER ul1;
-    ULARGE_INTEGER ul2;
-    ul1.HighPart = ft1->dwHighDateTime;
-    ul1.LowPart = ft1->dwLowDateTime;
-    ul2.HighPart = ft2->dwHighDateTime;
-    ul2.LowPart = ft2->dwLowDateTime;
-    unsigned long result = ul1.QuadPart - ul2.QuadPart;
-    return result;
-}
-
 BOOL Recycler::WaitForConcurrentThread(uint32_t waitTime, RecyclerWaitReason caller) {
     Assert(this->IsConcurrentState() || this->collectionState == CollectionStateParallelMark);
 
@@ -4178,10 +4164,6 @@ void Recycler::FinishCollection() {
     if (!this->IsMarkState()) {
         this->VerifyFinalize();
     }
-#endif
-
-#if ENABLE_MEM_STATS
-    autoHeap.ReportMemStats(this);
 #endif
 
     RECORD_TIMESTAMP(currentCollectionEndTime);
@@ -5600,14 +5582,6 @@ size_t RecyclerHeapObjectInfo::GetSize() const {
 }
 
 template char *Recycler::AllocWithAttributesInlined<static_cast<Memory::ObjectInfoBits>(32), false>(size_t);
-#ifdef RECYCLER_VISITED_HOST
-template char *
-Recycler::AllocZeroWithAttributesInlined<RecyclerVisitedHostTracedFinalizableBits, /* nothrow = */ true>(size_t);
-template char *
-Recycler::AllocZeroWithAttributesInlined<RecyclerVisitedHostFinalizableBits, /* nothrow = */ true>(size_t);
-template char *Recycler::AllocZeroWithAttributesInlined<RecyclerVisitedHostTracedBits, /* nothrow = */ true>(size_t);
-template char *Recycler::AllocZeroWithAttributesInlined<LeafBit, /* nothrow = */ true>(size_t);
-#endif
 } // namespace Memory
 
 template _Ret_notnull_ void *operator new<Memory::Recycler>(size_t byteSize, Memory::Recycler *alloc,

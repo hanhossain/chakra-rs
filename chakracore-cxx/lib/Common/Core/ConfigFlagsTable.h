@@ -96,9 +96,6 @@ namespace Js
         DisableVTuneSourceLineInfoFlag,
         DisplayMemStatsFlag,
         DumpFlag,
-        #ifdef DUMP_FRAGMENTATION_STATS
-        DumpFragmentationStatsFlag,
-        #endif
         DumpIRAddressesFlag,
         DumpLineNoInColorFlag,
         #ifdef RECYCLER_DUMP_OBJECT_GRAPH
@@ -1287,10 +1284,6 @@ namespace Js
         // TODO (hanhossain): remove flag
         Boolean DisplayMemStats;
         Phases Dump;
-        #ifdef DUMP_FRAGMENTATION_STATS
-        // TODO (hanhossain): remove flag
-            Boolean DumpFragmentationStats;
-        #endif
         // TODO (hanhossain): remove flag
         Boolean DumpIRAddresses;
         // TODO (hanhossain): remove flag

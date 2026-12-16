@@ -39,7 +39,7 @@ HeapBlockMap32::MarkInternal(L2MapChunk * chunk, void * candidate)
     }
 
 #if DBG
-    InterlockedIncrement16((short *)&chunk->pageMarkCount[GetLevel2Id(candidate)]);
+    chunk->page_mark_count_[GetLevel2Id(candidate)].fetch_add(1);
 #endif
 
     return false;
@@ -129,36 +129,10 @@ HeapBlockMap32::Mark(void * candidate, MarkContext * markContext)
     case HeapBlock::HeapBlockType::SmallFinalizableBlockWithBarrierType:
         ((SmallFinalizableHeapBlock*)chunk->map[id2])->ProcessMarkedObject<doSpecialMark>(candidate, markContext);
         break;
-#ifdef RECYCLER_VISITED_HOST
-    case HeapBlock::HeapBlockType::SmallRecyclerVisitedHostBlockType:
-        {
-            void * realCandidate = ((SmallFinalizableHeapBlock*)chunk->map[id2])->GetRealAddressFromInterior(candidate);
-            if (MarkInteriorInternal<interlocked, false>(markContext, chunk, candidate, realCandidate))
-            {
-                break;
-            }
-
-            ((SmallRecyclerVisitedHostHeapBlock*)chunk->map[id2])->ProcessMarkedObject<doSpecialMark>(realCandidate, markContext);
-        }
-        break;
-#endif
     case HeapBlock::HeapBlockType::MediumFinalizableBlockType:
     case HeapBlock::HeapBlockType::MediumFinalizableBlockWithBarrierType:
         ((MediumFinalizableHeapBlock*)chunk->map[id2])->ProcessMarkedObject<doSpecialMark>(candidate, markContext);
         break;
-#ifdef RECYCLER_VISITED_HOST
-    case HeapBlock::HeapBlockType::MediumRecyclerVisitedHostBlockType:
-        {
-            void * realCandidate = ((MediumFinalizableHeapBlock*)chunk->map[id2])->GetRealAddressFromInterior(candidate);
-            if (MarkInteriorInternal<interlocked, false>(markContext, chunk, candidate, realCandidate))
-            {
-                break;
-            }
-
-            ((MediumRecyclerVisitedHostHeapBlock*)chunk->map[id2])->ProcessMarkedObject<doSpecialMark>(realCandidate, markContext);
-        }
-        break;
-#endif
     case HeapBlock::HeapBlockType::LargeBlockType:
         ((LargeHeapBlock*)chunk->map[id2])->Mark<doSpecialMark>(candidate, markContext);
         break;
@@ -379,30 +353,6 @@ HeapBlockMap32::MarkInterior(void * candidate, MarkContext * markContext)
             ((MediumFinalizableHeapBlock*)chunk->map[id2])->ProcessMarkedObject<doSpecialMark>(realCandidate, markContext);
         }
         break;
-#ifdef RECYCLER_VISITED_HOST
-    case HeapBlock::HeapBlockType::SmallRecyclerVisitedHostBlockType:
-        {
-            void * realCandidate = ((SmallFinalizableHeapBlock*)chunk->map[id2])->GetRealAddressFromInterior(candidate);
-            if (MarkInteriorInternal<interlocked, false>(markContext, chunk, candidate, realCandidate))
-            {
-                break;
-            }
-
-            ((SmallRecyclerVisitedHostHeapBlock*)chunk->map[id2])->ProcessMarkedObject<doSpecialMark>(realCandidate, markContext);
-        }
-        break;
-    case HeapBlock::HeapBlockType::MediumRecyclerVisitedHostBlockType:
-        {
-            void * realCandidate = ((MediumFinalizableHeapBlock*)chunk->map[id2])->GetRealAddressFromInterior(candidate);
-            if (MarkInteriorInternal<interlocked, false>(markContext, chunk, candidate, realCandidate))
-            {
-                break;
-            }
-
-            ((MediumRecyclerVisitedHostHeapBlock*)chunk->map[id2])->ProcessMarkedObject<doSpecialMark>(realCandidate, markContext);
-        }
-        break;
-#endif
     case HeapBlock::HeapBlockType::LargeBlockType:
         {
             void * realCandidate = ((LargeHeapBlock*)chunk->map[id2])->GetRealAddressFromInterior(candidate);

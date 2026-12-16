@@ -22,7 +22,6 @@ Abstract:
 
 --*/
 
-#include "pal/palinternal.h"
 #include "pal/dbgmsg.h"
 #include "pal/misc.h"
 #include "chakra/Logger.h"
@@ -72,83 +71,6 @@ BOOL TIMEInitialize(void)
 
 /*++
 Function:
-  GetSystemTime
-
-The GetSystemTime function retrieves the current system date and
-time. The system time is expressed in Coordinated Universal Time
-(UTC).
-
-Parameters
-
-lpSystemTime
-       [out] Pointer to a SYSTEMTIME structure to receive the current system date and time.
-
-Return Values
-
-This function does not return a value.
-
---*/
-void
-GetSystemTime(
-           LPSYSTEMTIME lpSystemTime)
-{
-    time_t tt;
-    struct tm ut;
-    struct tm *utPtr;
-    struct timeval timeval;
-    int timeofday_retval;
-
-    tt = time(NULL);
-
-    /* We can't get millisecond resolution from time(), so we get it from
-       gettimeofday() */
-    timeofday_retval = gettimeofday(&timeval,NULL);
-
-    utPtr = &ut;
-    if (gmtime_r(&tt, utPtr) == NULL)
-    {
-        chakra::Logger::error(std::format("gmtime() failed; errno is {} ({})\n", errno, strerror(errno)));
-        goto EXIT;
-    }
-
-    lpSystemTime->wYear = 1900 + utPtr->tm_year;
-    lpSystemTime->wMonth = utPtr->tm_mon + 1;
-    lpSystemTime->wDayOfWeek = utPtr->tm_wday;
-    lpSystemTime->wDay = utPtr->tm_mday;
-    lpSystemTime->wHour = utPtr->tm_hour;
-    lpSystemTime->wMinute = utPtr->tm_min;
-    lpSystemTime->wSecond = utPtr->tm_sec;
-
-    if(-1 == timeofday_retval)
-    {
-        chakra::Logger::error(std::format("gettimeofday() failed; errno is {} ({})\n",
-               errno, strerror(errno)));
-        lpSystemTime->wMilliseconds = 0;
-    }
-    else
-    {
-        int old_seconds;
-        int new_seconds;
-
-        lpSystemTime->wMilliseconds = timeval.tv_usec/tccMillieSecondsToMicroSeconds;
-
-        old_seconds = utPtr->tm_sec;
-        new_seconds = timeval.tv_sec%60;
-
-        /* just in case we reached the next second in the interval between
-           time() and gettimeofday() */
-        if( old_seconds!=new_seconds )
-        {
-            TRACE("crossed seconds boundary; setting milliseconds to 999\n");
-            lpSystemTime->wMilliseconds = 999;
-        }
-    }
-EXIT:
-    LOGEXIT("GetSystemTime returns void\n");
-}
-
-/*++
-Function:
   GetTickCount
 
 The GetTickCount function retrieves the number of milliseconds that
@@ -182,85 +104,19 @@ GetTickCount(
     return retval;
 }
 
-BOOL
-QueryPerformanceCounter(
-     LARGE_INTEGER *lpPerformanceCount
-    )
-{
-    BOOL retval = TRUE;
-
-    do
-#if defined(__linux__)
-    {
-        struct timespec ts;
-        if (clock_gettime(CLOCK_MONOTONIC, &ts) != 0)
-        {
-            chakra::Logger::error(std::format("clock_gettime(CLOCK_MONOTONIC) failed; errno is {} ({})\n", errno, strerror(errno)));
-            retval = FALSE;
-            break;
-        }
-        lpPerformanceCount->QuadPart =
-            ts.tv_sec * static_cast<long>(tccSecondsToNanoSeconds) + ts.tv_nsec;
-    }
-#else
-    {
-        lpPerformanceCount->QuadPart = static_cast<long>(mach_absolute_time());
-    }
-#endif // defined(__linux__)
-    while (false);
-
-    LOGEXIT("QueryPerformanceCounter\n");
-    return retval;
+bool QueryPerformanceCounter(LARGE_INTEGER *lpPerformanceCount) {
+    const auto now = std::chrono::steady_clock::now().time_since_epoch();
+    lpPerformanceCount->QuadPart = std::chrono::duration_cast<std::chrono::nanoseconds>(now).count();
+    return true;
 }
 
-BOOL
-QueryPerformanceFrequency(
+bool QueryPerformanceFrequency(
      LARGE_INTEGER *lpFrequency
     )
 {
-    BOOL retval = TRUE;
-
-    lpFrequency->QuadPart = static_cast<long>(tccSecondsToNanoSeconds);
-
-    LOGEXIT("QueryPerformanceFrequency\n");
-    return retval;
-}
-
-/*++
-Function:
-  QueryThreadCycleTime
-
-Puts the execution time (in nanoseconds) for the thread pointed to by ThreadHandle, into the unsigned long
-pointed to by CycleTime. ThreadHandle must refer to the current thread. Returns TRUE on success, FALSE on
-failure.
---*/
-
-BOOL
-QueryThreadCycleTime(
-     HANDLE ThreadHandle,
-     unsigned long * CycleTime
-    )
-{
-
-    ULONG64 calcTime;
-    FILETIME kernelTime, userTime;
-    BOOL retval = TRUE;
-
-    if(!GetThreadTimesInternal(ThreadHandle, &kernelTime, &userTime))
-    {
-        chakra::Logger::error("Could not get cycle time for current thread");
-        retval = FALSE;
-        goto EXIT;
-    }
-
-    calcTime = (static_cast<ULONG64>(kernelTime.dwHighDateTime) << 32);
-    calcTime += static_cast<ULONG64>(kernelTime.dwLowDateTime);
-    calcTime += (static_cast<ULONG64>(userTime.dwHighDateTime) << 32);
-    calcTime += static_cast<ULONG64>(userTime.dwLowDateTime);
-    *CycleTime = calcTime;
-
-EXIT:
-    return retval;
+    constexpr long nanosecondsPerSecond = 1000000000;
+    lpFrequency->QuadPart = nanosecondsPerSecond;
+    return true;
 }
 
 /*++

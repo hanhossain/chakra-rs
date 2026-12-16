@@ -140,72 +140,11 @@ namespace CorUnix
     {
         VALIDATEOBJECT(m_psdSynchData);
 
-        bool fRetVal = false;
-        
         assert(InternalGetCurrentThread() == m_pthrOwner);
         assert(NULL != pfCanWaitWithoutBlocking);
         assert(NULL != pfAbandoned);
 
-        fRetVal = m_psdSynchData->CanWaiterWaitWithoutBlocking(m_pthrOwner, pfAbandoned);
-
-        if(!fRetVal && otiProcess == m_psdSynchData->GetObjectTypeId())
-        {
-            // Note: if the target object is a process, here we need to check 
-            // whether or not it has already exited. In fact, since currently 
-            // we do not monitor a process status as long as there is no 
-            // thread waiting on it, in general if the process already exited 
-            // the process object is likely not to be signaled yet, therefore 
-            // the above CanWaiterWaitWithoutBlocking call probably returned 
-            // false, and, without the check below, that would cause the 
-            // current thread to eventually go to sleep for a short time 
-            // (until the worker thread notifies that the waited process has
-            // indeed exited), while it would not be necessary.
-            // As side effect that would cause a WaitForSingleObject with zero 
-            // timeout to always return WAIT_TIMEOUT, even though the target 
-            // process already exited. WaitForSingleObject with zero timeout 
-            // is a common way to probe whether or not a process has already 
-            // exited, and it is supposed to return WAIT_OBJECT_0 if the 
-            // process exited, and WAIT_TIMEOUT if it is still active.
-            // In order to support this feature we need to check at this time 
-            // whether or not the process has already exited.
-           
-            CProcProcessLocalData * pProcLocalData = GetProcessLocalData();
-            uint32_t dwExitCode = 0;
-            bool fIsActualExitCode = false;
-
-            _ASSERT_MSG(NULL != pProcLocalData, 
-                        "Process synch data pointer is missing\n");
-            
-            if (NULL != pProcLocalData && 
-                CPalSynchronizationManager::HasProcessExited(pProcLocalData->dwProcessId, 
-                                                             &dwExitCode, 
-                                                             &fIsActualExitCode))
-            {
-                TRACE("Process pid=%u exited with %s exitcode=%u\n",
-                      pProcLocalData->dwProcessId, 
-                      fIsActualExitCode ? "actual" : "guessed",
-                      dwExitCode);
-
-                // Store the exit code in the process local data
-                if (fIsActualExitCode)
-                {
-                    pProcLocalData->dwExitCode = dwExitCode;
-                }
-
-                // Set process status to PS_DONE
-                pProcLocalData->ps = PS_DONE;
-
-                // Set signal count
-                m_psdSynchData->SetSignalCount(1);
-
-                // Releasing all local waiters 
-                // (see comments in DoMonitorProcesses)
-                m_psdSynchData->ReleaseAllLocalWaiters(m_pthrOwner);
-                
-                fRetVal = true;
-            }
-        }
-
+        bool fRetVal = m_psdSynchData->CanWaiterWaitWithoutBlocking(m_pthrOwner, pfAbandoned);
         *pfCanWaitWithoutBlocking = fRetVal;
         return NO_ERROR;
     }
@@ -557,18 +496,22 @@ namespace CorUnix
     //              //
     //////////////////
 
+    int32_t CSynchData::AddRef() {
+        return ref_count_.fetch_add(1) + 1;
+    }
+
     /*++
     Method:
       CSynchData::Release
 
-    Decremnt the reference count of the target synchdata and retrurns 
+    Decremnt the reference count of the target synchdata and retrurns
     it to the appropriate cache if the reference count reaches zero.
     --*/
     int32_t CSynchData::Release(CPalThread * pthrCurrent)
     {
         VALIDATEOBJECT(this);
         
-        int32_t lCount = InterlockedDecrement(&m_lRefCount);
+        int32_t lCount = ref_count_.fetch_sub(1) - 1;
 
         _ASSERT_MSG(0 <= lCount,
                     "CSynchData %p with negative reference count [%d]\n", 

@@ -38,6 +38,7 @@ Abstract:
 #include "threadsusp.hpp"
 #include <errno.h>
 #include <functional>
+#include <cstring>
 
 namespace CorUnix
 {
@@ -90,12 +91,6 @@ namespace CorUnix
         CPalThread *pNewThread,
         HANDLE *phThread
         );
-
-    BOOL
-    GetThreadTimesInternal(
-         HANDLE hThread,
-         LPFILETIME lpKernelTime,
-         LPFILETIME lpUserTime);
 
 #ifdef FEATURE_PAL_SXS
 #if defined(__APPLE__)
@@ -252,7 +247,7 @@ namespace CorUnix
         // the freeing of the enclosing thread object has completed.
         //
 
-        int32_t m_lRefCount;
+        std::atomic_int32_t ref_count_;
 
         //
         // The IPalObject for this thread. The thread will release its reference
@@ -340,7 +335,7 @@ namespace CorUnix
             m_fExitCodeSet(FALSE),
             m_fLockInitialized(FALSE),
             m_fIsDummy(FALSE),
-            m_lRefCount(1),
+            ref_count_(1),
             m_pThreadObject(NULL),
             m_threadId(0),
             m_dwLwpId(0),

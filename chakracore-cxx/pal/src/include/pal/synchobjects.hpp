@@ -28,6 +28,8 @@ Abstract:
 #include "volatile.h"
 
 #include <pthread.h>
+#include <condition_variable>
+#include <mutex>
 
 #define SharedID SHMPTR
 #define SharedPoolId size_t
@@ -85,26 +87,19 @@ namespace CorUnix
                             pthrOwner(NULL) {}
     } ThreadWaitInfo;
 
-    typedef struct _ThreadNativeWaitData 
-    {
-        pthread_mutex_t     mutex;
-        pthread_cond_t      cond;  
-        int                 iPred;
+    struct ThreadNativeWaitData {
+        std::mutex mutex;
+        std::condition_variable cond;
+        bool iPred;
 
-        uint32_t               dwObjectIndex;
-        ThreadWakeupReason  twrWakeupReason;
-        bool                fInitialized;
+        uint32_t dwObjectIndex;
+        ThreadWakeupReason twrWakeupReason;
+        bool fInitialized;
 
-        _ThreadNativeWaitData() : 
-            iPred(0),
-            dwObjectIndex(0),
-            twrWakeupReason(WaitSucceeded), 
-            fInitialized(false)
-        {
-        }
+        ThreadNativeWaitData() : iPred(false), dwObjectIndex(0), twrWakeupReason(WaitSucceeded), fInitialized(false) {}
 
-        ~_ThreadNativeWaitData();
-    } ThreadNativeWaitData;
+        ~ThreadNativeWaitData();
+    };
 
     class CThreadSynchronizationInfo : public CThreadInfoInitializer
     {

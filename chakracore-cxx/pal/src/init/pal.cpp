@@ -28,7 +28,6 @@ Abstract:
 #include "pal/file.hpp"
 #include "pal/map.hpp"
 #include "../objmgr/shmobjectmanager.hpp"
-#include "pal/palinternal.h"
 #include "pal/dbgmsg.h"
 #include "pal/shmemory.h"
 #include "pal/process.h"
@@ -81,7 +80,6 @@ SET_DEFAULT_DEBUG_CHANNEL(PAL);
 
 Volatile<int32_t> init_count __attribute__((init_priority(200))) = 0;
 Volatile<BOOL> shutdown_intent __attribute__((init_priority(200))) = 0;
-Volatile<int32_t> g_chakraCoreInitialized __attribute__((init_priority(200))) = 0;
 static BOOL g_fThreadDataAvailable = FALSE;
 static pthread_mutex_t init_critsec_mutex = PTHREAD_MUTEX_INITIALIZER;
 
@@ -382,12 +380,6 @@ PAL_InitializeChakraCore()
     {
         ERROR("Unable to initialize virtual memory support\n");
         return ERROR_GEN_FAILURE;
-    }
-
-    // Check for a repeated call (this is a no-op).
-    if (InterlockedIncrement(&g_chakraCoreInitialized) > 1)
-    {
-        return ERROR_SUCCESS;
     }
 
     return ERROR_SUCCESS;

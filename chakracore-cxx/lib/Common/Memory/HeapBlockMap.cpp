@@ -281,9 +281,8 @@ HeapBlockMap32::ResetMarks()
 #endif
 
 #if DBG
-        for (uint j = 0; j < L2Count; j++)
-        {
-            chunk->pageMarkCount[j] = 0;
+        for (auto &page_mark : chunk->page_mark_count_) {
+            page_mark.store(0);
         }
 #endif
     }
@@ -299,8 +298,7 @@ HeapBlockMap32::GetPageMarkCount(void * address) const
     Assert(l2map != nullptr);
 
     uint id2 = GetLevel2Id(address);
-
-    return l2map->pageMarkCount[id2];
+    return l2map->page_mark_count_[id2].load();
 }
 
 void
@@ -318,7 +316,7 @@ HeapBlockMap32::SetPageMarkCount(void * address, ushort markCount)
     // Not true right now, will be true...
     Assert(l2map->GetPageMarkBitVector(id2)->Count() == markCount);
 
-    l2map->pageMarkCount[id2] = markCount;
+    l2map->page_mark_count_[id2].store(markCount);
 }
 
 template void HeapBlockMap32::VerifyMarkCountForPages<SmallAllocationBlockAttributes::BitVectorCount>(void* address, uint pageCount);
@@ -339,7 +337,7 @@ HeapBlockMap32::VerifyMarkCountForPages(void * address, uint pageCount)
     for (uint i = id2; i < pageCount + id2; i++)
     {
         uint markCountForPage = l2map->GetPageMarkBitVector(i)->Count();
-        Assert(markCountForPage == l2map->pageMarkCount[i]);
+        Assert(markCountForPage == l2map->page_mark_count_[i].load());
     }
 }
 #endif
@@ -356,9 +354,8 @@ HeapBlockMap32::L2MapChunk::L2MapChunk()
 #endif
 
 #if DBG
-    for (uint i = 0; i < L2Count; i++)
-    {
-        Assert(pageMarkCount[i] == 0);
+    for (const auto &page_mark : page_mark_count_) {
+        Assert(page_mark.load() == 0);
     }
 #endif
 }
@@ -621,20 +618,12 @@ HeapBlockMap32::RescanPage(void * dirtyPage, bool* anyObjectsMarkedOnPage, Recyc
         case HeapBlock::HeapBlockType::SmallFinalizableBlockType:
         case HeapBlock::HeapBlockType::SmallFinalizableBlockWithBarrierType:
             return RescanHeapBlock<SmallFinalizableHeapBlock>(dirtyPage, blockType, chunk, id2, anyObjectsMarkedOnPage, recycler);
-#ifdef RECYCLER_VISITED_HOST
-        case HeapBlock::HeapBlockType::SmallRecyclerVisitedHostBlockType:
-            return RescanHeapBlock<SmallRecyclerVisitedHostHeapBlock>(dirtyPage, blockType, chunk, id2, anyObjectsMarkedOnPage, recycler);
-#endif
         case HeapBlock::HeapBlockType::MediumNormalBlockType:
         case HeapBlock::HeapBlockType::MediumNormalBlockWithBarrierType:
             return RescanHeapBlock<MediumNormalHeapBlock>(dirtyPage, blockType, chunk, id2, anyObjectsMarkedOnPage, recycler);
         case HeapBlock::HeapBlockType::MediumFinalizableBlockType:
         case HeapBlock::HeapBlockType::MediumFinalizableBlockWithBarrierType:
             return RescanHeapBlock<MediumFinalizableHeapBlock>(dirtyPage, blockType, chunk, id2, anyObjectsMarkedOnPage, recycler);
-#ifdef RECYCLER_VISITED_HOST
-        case HeapBlock::HeapBlockType::MediumRecyclerVisitedHostBlockType:
-            return RescanHeapBlock<MediumRecyclerVisitedHostHeapBlock>(dirtyPage, blockType, chunk, id2, anyObjectsMarkedOnPage, recycler);
-#endif
         default:
             // Shouldn't be here -- leaf blocks aren't rescanned, and large blocks are handled separately
             Assert(false);
@@ -705,24 +694,6 @@ HeapBlockMap32::GetHeapBlockForRescan(HeapBlockMap32::L2MapChunk* chunk, uint id
 {
     return static_cast<MediumFinalizableHeapBlock*>(chunk->map[id2]);
 }
-
-#ifdef RECYCLER_VISITED_HOST
-template <>
-SmallRecyclerVisitedHostHeapBlock*
-HeapBlockMap32::GetHeapBlockForRescan(HeapBlockMap32::L2MapChunk* chunk, uint id2) const
-{
-    return (SmallRecyclerVisitedHostHeapBlock*) chunk->map[id2];
-}
-#endif
-
-#ifdef RECYCLER_VISITED_HOST
-template <>
-MediumRecyclerVisitedHostHeapBlock*
-HeapBlockMap32::GetHeapBlockForRescan(HeapBlockMap32::L2MapChunk* chunk, uint id2) const
-{
-    return (MediumRecyclerVisitedHostHeapBlock*)chunk->map[id2];
-}
-#endif
 
 uint
 HeapBlockMap32::Rescan(Recycler * recycler, bool resetWriteWatch)
@@ -835,15 +806,6 @@ HeapBlockMap32::OOMRescan(Recycler * recycler)
                                     return;
                                 }
                                 break;
-#ifdef RECYCLER_VISITED_HOST
-                            case HeapBlock::HeapBlockType::SmallRecyclerVisitedHostBlockType:
-                                if (!RescanHeapBlockOnOOM<SmallRecyclerVisitedHostHeapBlock>((SmallRecyclerVisitedHostHeapBlock*) heapBlock, pageAddress, blockType, chunk->blockInfo[id2].bucketIndex, chunk, recycler))
-                                {
-                                    return;
-                                }
-                                break;
-#endif
-
                             case HeapBlock::HeapBlockType::MediumNormalBlockType:
                             case HeapBlock::HeapBlockType::MediumNormalBlockWithBarrierType:
                                 if (!RescanHeapBlockOnOOM<MediumNormalHeapBlock>(static_cast<MediumNormalHeapBlock*>(heapBlock), pageAddress, blockType, chunk->blockInfo[id2].bucketIndex, chunk, recycler))
@@ -859,15 +821,6 @@ HeapBlockMap32::OOMRescan(Recycler * recycler)
                                     return;
                                 }
                                 break;
-#ifdef RECYCLER_VISITED_HOST
-                            case HeapBlock::HeapBlockType::MediumRecyclerVisitedHostBlockType:
-                                if (!RescanHeapBlockOnOOM<MediumRecyclerVisitedHostHeapBlock>((MediumRecyclerVisitedHostHeapBlock*) heapBlock, pageAddress, blockType, chunk->blockInfo[id2].bucketIndex, chunk, recycler))
-                                {
-                                    return;
-                                }
-                                break;
-#endif
-
                             default:
                                 // Shouldn't be here -- leaf blocks aren't rescanned, and large blocks are handled separately
                                 Assert(false);

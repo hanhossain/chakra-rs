@@ -46,17 +46,6 @@ namespace CorUnix
         char unix_filename[MAXPATHLEN];
         BOOL inheritable;
     };
-
-    /*++
-    InternalOpen
-    Wraps open
-    --*/
-    int
-    InternalOpen(
-        const char *szFilename,
-        int nFlags,
-        ...
-        );
 }
 
 #endif /* _PAL_FILE_HPP_ */

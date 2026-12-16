@@ -24,8 +24,6 @@ Revision History:
 
 --*/
 
-#include "pal/palinternal.h"
-
 #include <sched.h>
 #include <errno.h>
 #include <unistd.h>

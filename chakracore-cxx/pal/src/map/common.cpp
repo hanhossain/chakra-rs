@@ -19,7 +19,6 @@ Abstract:
 
 --*/
 
-#include "pal/palinternal.h"
 #include "pal/dbgmsg.h"
 
 #include "common.h"
