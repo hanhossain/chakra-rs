@@ -215,20 +215,3 @@ fn plural_rules_js(#[case] variant: Variant) {
     };
     common::run_test_variant(test, variant, COMMON_TAGS);
 }
-
-#[rstest]
-#[case::interpreted(Variant::Interpreted)]
-#[case::dynapogo(Variant::Dynapogo)]
-#[case::disable_jit(Variant::DisableJit)]
-#[ignore]
-#[timeout(std::time::Duration::from_secs(900))]
-fn tainting_prevention_tests_js(#[case] variant: Variant) {
-    let test = common::Test {
-        directory: DIRECTORY,
-        source_path: "TaintingPreventionTests.js",
-        host_args: vec!["summary"],
-        tags: HashSet::from(["Intl", "exclude_noicu", "Slow"]),
-        ..Default::default()
-    };
-    common::run_test_variant(test, variant, COMMON_TAGS);
-}
