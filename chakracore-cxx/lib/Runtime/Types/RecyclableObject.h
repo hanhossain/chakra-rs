@@ -7,6 +7,7 @@
 #include "Common/Common.h"
 #include "Common/vtinfo.h"
 #include "Types/TypeId.h"
+#include "Library/DescriptorFlags.h"
 
 #include <cstdint>
 
