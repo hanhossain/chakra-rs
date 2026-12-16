@@ -3,14 +3,14 @@
 // Licensed under the MIT license. See LICENSE.txt file in the project root for full license information.
 //-------------------------------------------------------------------------------------------------------
 #pragma once
-#include "Core/FinalizableObject.h"
 #include "Common/Common.h"
 #include "Common/vtinfo.h"
-#include "Types/TypeId.h"
+#include "Core/FinalizableObject.h"
 #include "Library/DescriptorFlags.h"
-#include "Types/EnumeratorFlags.h"
 #include "Library/JavascriptHint.h"
 #include "Library/TagConstants.h"
+#include "Types/EnumeratorFlags.h"
+#include "Types/TypeId.h"
 
 #include <cstdint>
 
@@ -350,7 +350,9 @@ public:
 
     void Dispose(bool isShutdown) override {}
 
-    void Mark(Memory::Recycler *recycler) override { AssertMsg(false, "Mark called on object that isn't TrackableObject"); }
+    void Mark(Memory::Recycler *recycler) override {
+        AssertMsg(false, "Mark called on object that isn't TrackableObject");
+    }
 
     static uint32_t GetOffsetOfType() { return offsetof(RecyclableObject, type); }
 
