@@ -1013,34 +1013,6 @@ BitScanReverse64(
 
 /*++
 Function:
-InterlockedDecrement
-
-The InterlockedDecrement function decrements (decreases by one) the
-value of the specified variable and checks the resulting value. The
-function prevents more than one thread from using the same variable
-simultaneously.
-
-Parameters
-
-lpAddend
-[in/out] Pointer to the variable to decrement.
-
-Return Values
-
-The return value is the resulting decremented value.
-
---*/
-EXTERN_C
-inline
-int32_t
-InterlockedDecrement(
-      int32_t volatile *lpAddend)
-{
-    return __sync_sub_and_fetch(lpAddend, 1);
-}
-
-/*++
-Function:
 InterlockedExchange
 
 The InterlockedExchange function atomically exchanges a pair of
