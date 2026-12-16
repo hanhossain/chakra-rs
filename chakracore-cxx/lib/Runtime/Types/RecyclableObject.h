@@ -3,11 +3,18 @@
 // Licensed under the MIT license. See LICENSE.txt file in the project root for full license information.
 //-------------------------------------------------------------------------------------------------------
 #pragma once
+#include "Core/FinalizableObject.h"
+#include "Common/vtinfo.h"
+
+#include <cstdint>
 
 namespace Js {
 class PropertyValueInfo;
+class DynamicType;
+class ScriptContext;
+class Type;
 
-enum SideEffects : byte {
+enum SideEffects : uint8_t {
     SideEffects_None = 0,
     SideEffects_MathFunc = 0x1,
     SideEffects_ValueOf = 0x2,
