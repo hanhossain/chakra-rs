@@ -232,22 +232,20 @@ namespace Js {
     class RecyclableObject : public FinalizableObject
     {
         friend class JavascriptOperators;
-#if DBG
-    public:
-        DECLARE_VALIDATE_VTABLE_REGISTERED_NOBASE(RecyclableObject);
-#endif
-#if DBG
     protected:
+        RecyclableObject(VirtualTableInfoCtorEnum v) : type(nullptr) {}
+#if DBG
         RecyclableObject(DynamicType * type, ScriptContext * scriptContext);
 #endif
-    protected:
-        typename WriteBarrierFieldTypeTraits<Type *>::Type type;
-        DEFINE_VTABLE_CTOR_NOBASE(RecyclableObject);
+        Type * type;
 
         virtual RecyclableObject* GetPrototypeSpecial();
 
     public:
         RecyclableObject(Type * type);
+
+        static constexpr bool RegisterVTable = true;
+
         ScriptContext* GetScriptContext() const;
         TypeId GetTypeId() const;
         RecyclableObject* GetPrototype() const;
