@@ -1,4 +1,8 @@
+use crate::jsrt::JsError::JsErrorArgumentNotObject;
 use crate::jsrt::{JsContext, JsError, JsRefGuard, JsString};
+use crate::runtime::types::recyclable_object::{
+    RecyclableObject, VarIs_RecyclableObject, VarTo_RecyclableObject,
+};
 pub use bridge::{
     CVoid, JsErrorCode, JsModuleHostInfoKind, JsParseScriptAttributes, JsRuntimeAttributes,
     JsValueType,
@@ -48,11 +52,21 @@ impl JsValueRef {
     }
 
     pub fn get_context(&self) -> Result<JsContext, JsError> {
+        let recyclable_object = self.as_recyclable_object()?;
         let mut context = std::ptr::null_mut();
         unsafe {
-            bridge::JsGetContextOfObject(*self, &raw mut context).as_result()?;
+            bridge::JsGetContextOfObject(recyclable_object, &raw mut context).as_result()?;
         }
         Ok(JsContext(context))
+    }
+
+    fn as_recyclable_object(&self) -> Result<&RecyclableObject, JsError> {
+        if !VarIs_RecyclableObject(&self) {
+            return Err(JsErrorArgumentNotObject);
+        }
+
+        let obj = VarTo_RecyclableObject(&self);
+        Ok(obj)
     }
 }
 
@@ -190,6 +204,8 @@ pub(super) mod bridge {
 
     extern "C++" {
         type JsrtContext = crate::jsrt::context::JsrtContext;
+        #[namespace = "Js"]
+        type RecyclableObject = crate::runtime::types::recyclable_object::RecyclableObject;
     }
 
     extern "C++" {
@@ -205,7 +221,7 @@ pub(super) mod bridge {
         ) -> JsErrorCode;
         unsafe fn JsSetCurrentContext(context: *mut JsrtContext) -> JsErrorCode;
         unsafe fn JsGetContextOfObject(
-            object: JsValueRef,
+            object: &RecyclableObject,
             context: *mut *mut JsrtContext,
         ) -> JsErrorCode;
         unsafe fn JsCreateString(content: &str, value: *mut JsValueRef) -> JsErrorCode;

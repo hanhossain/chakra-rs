@@ -666,6 +666,10 @@ class JsrtRuntime;
 
 class JsrtContext;
 
+namespace Js {
+class RecyclableObject;
+}
+
 namespace chakracore::jsrt {
     JsErrorCode GlobalRustWrapper(rust::Fn<JsErrorCode(void *)> callback, void *context);
 
@@ -743,14 +747,13 @@ JsErrorCode JsRelease(const JsRef &ref);
     /// <summary>
     ///     Gets the script context that the object belongs to.
     /// </summary>
-    /// <param name="object">The object to get the context from.</param>
     /// <param name="context">The context the object belongs to.</param>
     /// <returns>
     ///     The code <c>JsNoError</c> if the operation succeeded, a failure code otherwise.
     /// </returns>
     JsErrorCode 
         JsGetContextOfObject(
-            _In_ JsValueRef object,
+            _In_ const Js::RecyclableObject &object,
             _Out_ JsrtContext **context);
 
     /// <summary>
