@@ -19,8 +19,6 @@
 #include "PlatformAgnostic/ChakraICU.h"
 #include "chakra/strings.h"
 
-using namespace PlatformAgnostic::ICUHelpers;
-
 #define INTL_TRACE(fmt, ...) Output::Trace(Js::IntlPhase, u"%S(): " fmt "\n", __func__, __VA_ARGS__)
 
 #define ICU_ASSERT(e, expr)                                                   \
@@ -788,7 +786,7 @@ DEFINE_ISXLOCALEAVAILABLE(PR, uloc)
 
         if (kind == LocaleDataKind::Collation)
         {
-            ScopedUEnumeration collations(ucol_getKeywordValuesForLocale("collation", localeID, false, &status));
+            PlatformAgnostic::ICUHelpers::ScopedUEnumeration collations(ucol_getKeywordValuesForLocale("collation", localeID, false, &status));
             int collationsCount = uenum_count(collations, &status);
 
             // we expect collationsCount to have at least "standard" and "search" in it
@@ -825,7 +823,7 @@ DEFINE_ISXLOCALEAVAILABLE(PR, uloc)
         }
         else if (kind == LocaleDataKind::CaseFirst)
         {
-            ScopedUCollator collator(ucol_open(localeID, &status));
+            PlatformAgnostic::ICUHelpers::ScopedUCollator collator(ucol_open(localeID, &status));
             UColAttributeValue kf = ucol_getAttribute(collator, UCOL_CASE_FIRST, &status);
             ICU_ASSERT(status, true);
             ret = library->CreateArray(3);
@@ -855,7 +853,7 @@ DEFINE_ISXLOCALEAVAILABLE(PR, uloc)
         }
         else if (kind == LocaleDataKind::Numeric)
         {
-            ScopedUCollator collator(ucol_open(localeID, &status));
+            PlatformAgnostic::ICUHelpers::ScopedUCollator collator(ucol_open(localeID, &status));
             UColAttributeValue kn = ucol_getAttribute(collator, UCOL_NUMERIC_COLLATION, &status);
             ICU_ASSERT(status, true);
             ret = library->CreateArray(2);
@@ -876,7 +874,7 @@ DEFINE_ISXLOCALEAVAILABLE(PR, uloc)
         }
         else if (kind == LocaleDataKind::Calendar)
         {
-            ScopedUEnumeration calendars(ucal_getKeywordValuesForLocale("calendar", localeID, false, &status));
+            PlatformAgnostic::ICUHelpers::ScopedUEnumeration calendars(ucal_getKeywordValuesForLocale("calendar", localeID, false, &status));
             ret = library->CreateArray(uenum_count(calendars, &status));
             ICU_ASSERT(status, true);
 
@@ -908,7 +906,7 @@ DEFINE_ISXLOCALEAVAILABLE(PR, uloc)
             // the Intl spec provides a list of required numbering systems to support in #table-numbering-system-digits
             // For now, assume that all of those numbering systems are supported, and just get the default using unumsys_open
             // unumsys_open will also ensure that "native", "traditio", and "finance" are not returned, as per #sec-intl.datetimeformat-internal-slots
-            ScopedUNumberingSystem numsys(unumsys_open(localeID, &status));
+            PlatformAgnostic::ICUHelpers::ScopedUNumberingSystem numsys(unumsys_open(localeID, &status));
             ICU_ASSERT(status, true);
             auto numsysName = chakra::to_u16string(unumsys_getName(numsys));
 
@@ -1258,26 +1256,26 @@ DEFINE_ISXLOCALEAVAILABLE(PR, uloc)
 
         const char16_t *leftNormalized = nullptr;
         charcount_t leftNormalizedLength = 0;
-        if (UnicodeText::IsNormalizedString(UnicodeText::NormalizationForm::C, left->GetSz(), left->GetLength()))
+        if (PlatformAgnostic::UnicodeText::IsNormalizedString(PlatformAgnostic::UnicodeText::NormalizationForm::C, left->GetSz(), left->GetLength()))
         {
             leftNormalized = left->GetSz();
             leftNormalizedLength = left ->GetLength();
         }
         else
         {
-            leftNormalized = left->GetNormalizedString(UnicodeText::NormalizationForm::C, tempAllocator, leftNormalizedLength);
+            leftNormalized = left->GetNormalizedString(PlatformAgnostic::UnicodeText::NormalizationForm::C, tempAllocator, leftNormalizedLength);
         }
 
         const char16_t *rightNormalized = nullptr;
         charcount_t rightNormalizedLength = 0;
-        if (UnicodeText::IsNormalizedString(UnicodeText::NormalizationForm::C, right->GetSz(), right->GetLength()))
+        if (PlatformAgnostic::UnicodeText::IsNormalizedString(PlatformAgnostic::UnicodeText::NormalizationForm::C, right->GetSz(), right->GetLength()))
         {
             rightNormalized = right->GetSz();
             rightNormalizedLength = right->GetLength();
         }
         else
         {
-            rightNormalized = right->GetNormalizedString(UnicodeText::NormalizationForm::C, tempAllocator, rightNormalizedLength);
+            rightNormalized = right->GetNormalizedString(PlatformAgnostic::UnicodeText::NormalizationForm::C, tempAllocator, rightNormalizedLength);
         }
 
         static_assert(UCOL_LESS == -1 && UCOL_EQUAL == 0 && UCOL_GREATER == 1, "ucol_strcoll should return values compatible with localeCompare");
@@ -1312,7 +1310,7 @@ DEFINE_ISXLOCALEAVAILABLE(PR, uloc)
         const char16_t *currencyCode = UnsafeVarTo<JavascriptString>(args.Values[1])->GetSz();
 
         UErrorCode status = U_ZERO_ERROR;
-        ScopedUNumberFormat fmt(unum_open(UNUM_CURRENCY, nullptr, 0, nullptr, nullptr, &status));
+        PlatformAgnostic::ICUHelpers::ScopedUNumberFormat fmt(unum_open(UNUM_CURRENCY, nullptr, 0, nullptr, nullptr, &status));
         unum_setTextAttribute(fmt, UNUM_CURRENCY_CODE, reinterpret_cast<const UChar *>(currencyCode), -1, &status);
         ICU_ASSERT(status, true);
 
@@ -1526,7 +1524,7 @@ DEFINE_ISXLOCALEAVAILABLE(PR, uloc)
 
 #if defined(ICU_VERSION) && ICU_VERSION >= 61
         UErrorCode status = U_ZERO_ERROR;
-        ScopedUFieldPositionIterator fpi(ufieldpositer_open(&status));
+        PlatformAgnostic::ICUHelpers::ScopedUFieldPositionIterator fpi(ufieldpositer_open(&status));
 
         EnsureBuffer([&](UChar *buf, int bufLen, UErrorCode *status)
         {
@@ -1688,7 +1686,7 @@ DEFINE_ISXLOCALEAVAILABLE(PR, uloc)
         }
 
         // The rest of this function most closely corresponds to ECMA 402 #sec-partitiondatetimepattern
-        ScopedUFieldPositionIterator fpi(ufieldpositer_open(&status));
+        PlatformAgnostic::ICUHelpers::ScopedUFieldPositionIterator fpi(ufieldpositer_open(&status));
         ICU_ASSERT(status, true);
         EnsureBuffer([&](UChar *buf, int bufLen, UErrorCode *status)
         {
@@ -1809,7 +1807,7 @@ DEFINE_ISXLOCALEAVAILABLE(PR, uloc)
 
         INTL_TRACE("Converted input langtag '%s' to base locale ID '%S' for pattern generation", langtag->GetSz(), baseLocaleID);
 
-        ScopedUDateTimePatternGenerator dtpg(udatpg_open(baseLocaleID, &status));
+        PlatformAgnostic::ICUHelpers::ScopedUDateTimePatternGenerator dtpg(udatpg_open(baseLocaleID, &status));
         ICU_ASSERT(status, true);
 
         char16_t *formatted = nullptr;
@@ -1852,7 +1850,7 @@ DEFINE_ISXLOCALEAVAILABLE(PR, uloc)
 
         // TODO(jahorto): Is this the list of timeZones that we want? How is this different from
         // the other two enum values or ucal_openTimeZones?
-        ScopedUEnumeration available(ucal_openTimeZoneIDEnumeration(UCAL_ZONE_TYPE_ANY, nullptr, nullptr, &status));
+        PlatformAgnostic::ICUHelpers::ScopedUEnumeration available(ucal_openTimeZoneIDEnumeration(UCAL_ZONE_TYPE_ANY, nullptr, nullptr, &status));
         int availableLength = uenum_count(available, &status);
         ICU_ASSERT(status, availableLength > 0);
 
@@ -1962,7 +1960,7 @@ DEFINE_ISXLOCALEAVAILABLE(PR, uloc)
         FinalizableUPluralRules *pr = GetOrCreateCachedUPluralRules(state, scriptContext);
 
         UErrorCode status = U_ZERO_ERROR;
-        ScopedUEnumeration keywords(uplrules_getKeywords(*pr, &status));
+        PlatformAgnostic::ICUHelpers::ScopedUEnumeration keywords(uplrules_getKeywords(*pr, &status));
         ICU_ASSERT(status, true);
 
         ForEachUEnumeration16(keywords, [&](int index, const char16_t *kw, charcount_t kwLength)

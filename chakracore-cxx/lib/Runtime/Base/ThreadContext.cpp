@@ -177,7 +177,7 @@ void ThreadContext::ShutdownThreads() {
     }
 }
 
-DateTime::HiResTimer *ThreadContext::GetHiResTimer() { return &hTimer; }
+PlatformAgnostic::DateTime::HiResTimer *ThreadContext::GetHiResTimer() { return &hTimer; }
 ArenaAllocator *ThreadContext::GetThreadAlloc() { return &threadAlloc; }
 std::recursive_mutex &ThreadContext::GetMutex() { return s_csThreadContext; }
 ThreadContext::ThreadContext(AllocationPolicyManager * allocationPolicyManager, JsUtil::ThreadService::ThreadServiceCallback threadServiceCallback, bool enableExperimentalFeatures) :

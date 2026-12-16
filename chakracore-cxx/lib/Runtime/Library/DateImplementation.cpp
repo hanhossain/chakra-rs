@@ -319,7 +319,7 @@ namespace Js {
     }
 
     JavascriptString*
-    DateImplementation::GetDateDefaultString(DateTime::YMD *pymd, TZD *ptzd,DateTimeFlag noDateTime,ScriptContext* scriptContext)
+    DateImplementation::GetDateDefaultString(PlatformAgnostic::DateTime::YMD *pymd, TZD *ptzd,DateTimeFlag noDateTime,ScriptContext* scriptContext)
     {
         return GetDateDefaultString<CompoundString>(pymd, ptzd, noDateTime, scriptContext,
             [=](CharCount capacity) -> CompoundString*
@@ -329,7 +329,7 @@ namespace Js {
     }
 
     JavascriptString*
-    DateImplementation::GetDateGmtString(DateTime::YMD *pymd,ScriptContext* scriptContext)
+    DateImplementation::GetDateGmtString(PlatformAgnostic::DateTime::YMD *pymd,ScriptContext* scriptContext)
     {
         // toUTCString() or toGMTString() will return for example:
         //  "Thu, 02 Feb 2012 09:02:03 GMT" for versions IE11 or above
@@ -382,7 +382,7 @@ namespace Js {
     double
     DateImplementation::GetDateData(DateData dd, bool fUtc, ScriptContext* scriptContext)
     {
-        DateTime::YMD *pymd;
+        PlatformAgnostic::DateTime::YMD *pymd;
         double value = 0;
 
         if (JavascriptNumber::IsNan(m_tvUtc))
@@ -1491,8 +1491,8 @@ LError:
         double rgdbl[5];
 
         double tv = 0;
-        DateTime::YMD *pymd = NULL;
-        DateTime::YMD emptyYMD = {0};
+        PlatformAgnostic::DateTime::YMD *pymd = NULL;
+        PlatformAgnostic::DateTime::YMD emptyYMD = {0};
         uint count = 0;
 
         uint cvarMax;

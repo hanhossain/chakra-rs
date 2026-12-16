@@ -23,8 +23,6 @@
 
 #define BuiltInFunctionsScriptId 0
 
-using namespace PlatformAgnostic;
-
 class NativeCodeGenerator;
 class BackgroundParser;
 class BGParseManager;
@@ -600,15 +598,15 @@ private:
     NativeCodeGenerator *nativeCodeGen;
 #endif
 
-    DateTime::DaylightTimeHelper daylightTimeHelper;
-    DateTime::Utility dateTimeUtility;
+    PlatformAgnostic::DateTime::DaylightTimeHelper daylightTimeHelper;
+    PlatformAgnostic::DateTime::Utility dateTimeUtility;
 
 public:
-    inline const char16_t *GetStandardName(size_t *nameLength, DateTime::YMD *ymd = NULL) {
+    inline const char16_t *GetStandardName(size_t *nameLength, PlatformAgnostic::DateTime::YMD *ymd = NULL) {
         return dateTimeUtility.GetStandardName(nameLength, ymd);
     }
 
-    inline const char16_t *GetDaylightName(size_t *nameLength, DateTime::YMD *ymd = NULL) {
+    inline const char16_t *GetDaylightName(size_t *nameLength, PlatformAgnostic::DateTime::YMD *ymd = NULL) {
         return dateTimeUtility.GetDaylightName(nameLength, ymd);
     }
 
@@ -698,9 +696,9 @@ private:
     TProperty *CreateAndCacheSymbolOrPropertyString(const PropertyRecord *propertyRecord);
 
 public:
-    DateTime::DaylightTimeHelper *GetDaylightTimeHelper() { return &daylightTimeHelper; }
+    PlatformAgnostic::DateTime::DaylightTimeHelper *GetDaylightTimeHelper() { return &daylightTimeHelper; }
 
-    DateTime::Utility *GetDateUtility() { return &dateTimeUtility; }
+    PlatformAgnostic::DateTime::Utility *GetDateUtility() { return &dateTimeUtility; }
 
     bool IsClosed() const override { return isClosed; }
 

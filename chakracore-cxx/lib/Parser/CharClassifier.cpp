@@ -194,8 +194,6 @@ bool Js::CharClassifier::BigCharIsIdContinueDefault(codepoint_t ch, const Js::Ch
 
 CharTypes Js::CharClassifier::GetBigCharTypeES5(codepoint_t codepoint, const Js::CharClassifier *instance)
 {
-    using namespace PlatformAgnostic::UnicodeText;
-
     if (codepoint > 0xFFFF)
     {
         return CharTypes::_C_ERR;
@@ -206,12 +204,12 @@ CharTypes Js::CharClassifier::GetBigCharTypeES5(codepoint_t codepoint, const Js:
         return _C_NWL;
     }
 
-    auto charType = GetLegacyCharacterClassificationType(static_cast<char16_t>(codepoint));
-    if (charType == CharacterClassificationType::Letter)
+    auto charType = PlatformAgnostic::UnicodeText::GetLegacyCharacterClassificationType(static_cast<char16_t>(codepoint));
+    if (charType == PlatformAgnostic::UnicodeText::CharacterClassificationType::Letter)
     {
         return CharTypes::_C_LET;
     }
-    else if (charType == CharacterClassificationType::Whitespace)
+    else if (charType == PlatformAgnostic::UnicodeText::CharacterClassificationType::Whitespace)
     {
         return CharTypes::_C_WSP;
     }
@@ -221,7 +219,6 @@ CharTypes Js::CharClassifier::GetBigCharTypeES5(codepoint_t codepoint, const Js:
 
 PlatformAgnostic::UnicodeText::CharacterTypeFlags Js::CharClassifier::GetBigCharFlagsES5(codepoint_t ch, const Js::CharClassifier *instance)
 {
-    using namespace PlatformAgnostic::UnicodeText;
     //In ES5 the unicode <ZWNJ> and <ZWJ> could be identifier parts
     if (ch == 0x200c || ch == 0x200d)
     {
@@ -231,7 +228,7 @@ PlatformAgnostic::UnicodeText::CharacterTypeFlags Js::CharClassifier::GetBigChar
     // Make sure that the codepoint fits within the char16_t range
     if (ch > 0xFFFF)
     {
-        return UnknownChar;
+        return PlatformAgnostic::UnicodeText::UnknownChar;
     }
 
     return PlatformAgnostic::UnicodeText::GetLegacyCharacterTypeFlags(static_cast<char16_t>(ch));
@@ -245,29 +242,27 @@ PlatformAgnostic::UnicodeText::CharacterTypeFlags Js::CharClassifier::GetBigChar
 
 CharTypes Js::CharClassifier::GetBigCharTypeES6(codepoint_t ch, const Js::CharClassifier *instance)
 {
-    using namespace PlatformAgnostic::UnicodeText;
-
     Assert(ch > 0x7F);
     if (ch == 0xFEFF)
     {
         return CharTypes::_C_WSP;
     }
 
-    UnicodeGeneralCategoryClass categoryClass = PlatformAgnostic::UnicodeText::GetGeneralCategoryClass(ch);
+    PlatformAgnostic::UnicodeText::UnicodeGeneralCategoryClass categoryClass = PlatformAgnostic::UnicodeText::GetGeneralCategoryClass(ch);
 
     switch(categoryClass)
     {
-        case UnicodeGeneralCategoryClass::CategoryClassLetter:
+        case PlatformAgnostic::UnicodeText::UnicodeGeneralCategoryClass::CategoryClassLetter:
             return CharTypes::_C_LET;
-        case UnicodeGeneralCategoryClass::CategoryClassDigit:
+        case PlatformAgnostic::UnicodeText::UnicodeGeneralCategoryClass::CategoryClassDigit:
             return CharTypes::_C_DIG;
-        case UnicodeGeneralCategoryClass::CategoryClassLineSeparator:
-        case UnicodeGeneralCategoryClass::CategoryClassParagraphSeparator:
+        case PlatformAgnostic::UnicodeText::UnicodeGeneralCategoryClass::CategoryClassLineSeparator:
+        case PlatformAgnostic::UnicodeText::UnicodeGeneralCategoryClass::CategoryClassParagraphSeparator:
             return CharTypes::_C_NWL;
-        case UnicodeGeneralCategoryClass::CategoryClassSpaceSeparator:
-        case UnicodeGeneralCategoryClass::CategoryClassSpacingCombiningMark:
-        case UnicodeGeneralCategoryClass::CategoryClassNonSpacingMark:
-        case UnicodeGeneralCategoryClass::CategoryClassConnectorPunctuation:
+        case PlatformAgnostic::UnicodeText::UnicodeGeneralCategoryClass::CategoryClassSpaceSeparator:
+        case PlatformAgnostic::UnicodeText::UnicodeGeneralCategoryClass::CategoryClassSpacingCombiningMark:
+        case PlatformAgnostic::UnicodeText::UnicodeGeneralCategoryClass::CategoryClassNonSpacingMark:
+        case PlatformAgnostic::UnicodeText::UnicodeGeneralCategoryClass::CategoryClassConnectorPunctuation:
             return CharTypes::_C_WSP;
         default:
             break;
@@ -292,38 +287,37 @@ These are also known simply as Identifier Characters, because they are a superse
 
 PlatformAgnostic::UnicodeText::CharacterTypeFlags Js::CharClassifier::GetBigCharFlagsES6(codepoint_t ch, const Js::CharClassifier *instance)
 {
-    using namespace PlatformAgnostic::UnicodeText;
     Assert(ch > 0x7F);
 
-    UnicodeGeneralCategoryClass categoryClass = PlatformAgnostic::UnicodeText::GetGeneralCategoryClass(ch);
+    PlatformAgnostic::UnicodeText::UnicodeGeneralCategoryClass categoryClass = PlatformAgnostic::UnicodeText::GetGeneralCategoryClass(ch);
 
     switch(categoryClass)
     {
-        case UnicodeGeneralCategoryClass::CategoryClassLetter:
-            return BigCharIsIdStartES6(ch, instance) ? CharacterTypeFlags::LetterCharGroup : CharacterTypeFlags::UnknownChar;
+        case PlatformAgnostic::UnicodeText::UnicodeGeneralCategoryClass::CategoryClassLetter:
+            return BigCharIsIdStartES6(ch, instance) ? PlatformAgnostic::UnicodeText::CharacterTypeFlags::LetterCharGroup : PlatformAgnostic::UnicodeText::CharacterTypeFlags::UnknownChar;
 
-        case UnicodeGeneralCategoryClass::CategoryClassSpacingCombiningMark:
-            return BigCharIsIdContinueES6(ch, instance) ? CharacterTypeFlags::IdChar : CharacterTypeFlags::SpaceChar;
+        case PlatformAgnostic::UnicodeText::UnicodeGeneralCategoryClass::CategoryClassSpacingCombiningMark:
+            return BigCharIsIdContinueES6(ch, instance) ? PlatformAgnostic::UnicodeText::CharacterTypeFlags::IdChar : PlatformAgnostic::UnicodeText::CharacterTypeFlags::SpaceChar;
 
-        case UnicodeGeneralCategoryClass::CategoryClassNonSpacingMark:
-        case UnicodeGeneralCategoryClass::CategoryClassConnectorPunctuation:
-            return BigCharIsIdContinueES6(ch, instance) ? CharacterTypeFlags::IdChar : CharacterTypeFlags::UnknownChar;
+        case PlatformAgnostic::UnicodeText::UnicodeGeneralCategoryClass::CategoryClassNonSpacingMark:
+        case PlatformAgnostic::UnicodeText::UnicodeGeneralCategoryClass::CategoryClassConnectorPunctuation:
+            return BigCharIsIdContinueES6(ch, instance) ? PlatformAgnostic::UnicodeText::CharacterTypeFlags::IdChar : PlatformAgnostic::UnicodeText::CharacterTypeFlags::UnknownChar;
 
-        case UnicodeGeneralCategoryClass::CategoryClassDigit:
-            return BigCharIsIdContinueES6(ch, instance) ? CharacterTypeFlags::DecimalCharGroup : CharacterTypeFlags::DecimalChar;
+        case PlatformAgnostic::UnicodeText::UnicodeGeneralCategoryClass::CategoryClassDigit:
+            return BigCharIsIdContinueES6(ch, instance) ? PlatformAgnostic::UnicodeText::CharacterTypeFlags::DecimalCharGroup : PlatformAgnostic::UnicodeText::CharacterTypeFlags::DecimalChar;
 
-        case UnicodeGeneralCategoryClass::CategoryClassLineSeparator:
-            return CharacterTypeFlags::LineFeedChar;
+        case PlatformAgnostic::UnicodeText::UnicodeGeneralCategoryClass::CategoryClassLineSeparator:
+            return PlatformAgnostic::UnicodeText::CharacterTypeFlags::LineFeedChar;
 
-        case UnicodeGeneralCategoryClass::CategoryClassParagraphSeparator:
-        case UnicodeGeneralCategoryClass::CategoryClassSpaceSeparator:
-            return CharacterTypeFlags::SpaceChar;
+        case PlatformAgnostic::UnicodeText::UnicodeGeneralCategoryClass::CategoryClassParagraphSeparator:
+        case PlatformAgnostic::UnicodeText::UnicodeGeneralCategoryClass::CategoryClassSpaceSeparator:
+            return PlatformAgnostic::UnicodeText::CharacterTypeFlags::SpaceChar;
 
         default:
             break;
     }
 
-    return CharacterTypeFlags::UnknownChar;
+    return PlatformAgnostic::UnicodeText::CharacterTypeFlags::UnknownChar;
 }
 
 bool Js::CharClassifier::BigCharIsWhitespaceES6(codepoint_t ch, const CharClassifier *instance)
@@ -360,9 +354,8 @@ bool Js::CharClassifier::BigCharIsIdContinueES6(codepoint_t codePoint, const Cha
 template <bool isBigChar>
 bool Js::CharClassifier::IsWhiteSpaceFast(codepoint_t ch) const
 {
-    using namespace PlatformAgnostic::UnicodeText;
     Assert(isBigChar ? ch > 0x7F : ch < 0x80);
-    return isBigChar ? this->bigCharIsWhitespaceFunc(ch, this) : (charFlags[ch] & CharacterTypeFlags::SpaceChar) != 0;
+    return isBigChar ? this->bigCharIsWhitespaceFunc(ch, this) : (PlatformAgnostic::UnicodeText::charFlags[ch] & PlatformAgnostic::UnicodeText::CharacterTypeFlags::SpaceChar) != 0;
 }
 
 bool Js::CharClassifier::IsBiDirectionalChar(codepoint_t ch) const
@@ -391,16 +384,14 @@ bool Js::CharClassifier::IsBiDirectionalChar(codepoint_t ch) const
 template<bool isBigChar>
 bool Js::CharClassifier::IsIdStartFast(codepoint_t ch) const
 {
-    using namespace PlatformAgnostic::UnicodeText;
     Assert(isBigChar ? ch > 0x7F : ch < 0x80);
-    return isBigChar ? this->bigCharIsIdStartFunc(ch, this) : (charFlags[ch] & CharacterTypeFlags::IdLeadChar) != 0;
+    return isBigChar ? this->bigCharIsIdStartFunc(ch, this) : (PlatformAgnostic::UnicodeText::charFlags[ch] & PlatformAgnostic::UnicodeText::CharacterTypeFlags::IdLeadChar) != 0;
 }
 template<bool isBigChar>
 bool Js::CharClassifier::IsIdContinueFast(codepoint_t ch) const
 {
-    using namespace PlatformAgnostic::UnicodeText;
     Assert(isBigChar ? ch > 0x7F : ch < 0x80);
-    return isBigChar ? this->bigCharIsIdContinueFunc(ch, this) : (charFlags[ch] & CharacterTypeFlags::IdChar) != 0;
+    return isBigChar ? this->bigCharIsIdContinueFunc(ch, this) : (PlatformAgnostic::UnicodeText::charFlags[ch] & PlatformAgnostic::UnicodeText::CharacterTypeFlags::IdChar) != 0;
 }
 
 Js::CharClassifier::CharClassifier(void)

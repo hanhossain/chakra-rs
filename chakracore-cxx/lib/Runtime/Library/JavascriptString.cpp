@@ -1309,8 +1309,6 @@ case_2:
 
     Var JavascriptString::EntryLocaleCompare(RecyclableObject* function, CallInfo callInfo, ...)
     {
-        using namespace PlatformAgnostic;
-
         PROBE_STACK(function->GetScriptContext(), Js::Constants::MinStackDefault);
 
         ARGUMENTS(args, callInfo);
@@ -1368,7 +1366,7 @@ case_2:
         const char16_t* pThatStr = pThat->GetString();
         int thatStrCount = pThat->GetLength();
 
-        int result = UnicodeText::LogicalStringCompare(pThisStr, thisStrCount, pThatStr, thatStrCount);
+        int result = PlatformAgnostic::UnicodeText::LogicalStringCompare(pThisStr, thisStrCount, pThatStr, thatStrCount);
 
         // LogicalStringCompare will return -2 if CompareStringEx fails.
         if (result == -2)
@@ -1421,8 +1419,6 @@ case_2:
 
     Var JavascriptString::EntryNormalize(RecyclableObject* function, CallInfo callInfo, ...)
     {
-        using namespace PlatformAgnostic;
-
         PROBE_STACK(function->GetScriptContext(), Js::Constants::MinStackDefault);
 
         ARGUMENTS(args, callInfo);
@@ -1433,7 +1429,7 @@ case_2:
         JavascriptString *pThis = nullptr;
         GetThisStringArgument(args, scriptContext, u"String.prototype.normalize", &pThis);
 
-        UnicodeText::NormalizationForm form = UnicodeText::NormalizationForm::C;
+        PlatformAgnostic::UnicodeText::NormalizationForm form = PlatformAgnostic::UnicodeText::NormalizationForm::C;
 
         if (args.Info.Count >= 2 && !(JavascriptOperators::IsUndefinedObject(args.Values[1])))
         {
@@ -1445,15 +1441,15 @@ case_2:
 
             if (formStr->BufferEquals(u"NFD", 3))
             {
-                form = UnicodeText::NormalizationForm::D;
+                form = PlatformAgnostic::UnicodeText::NormalizationForm::D;
             }
             else if (formStr->BufferEquals(u"NFKC", 4))
             {
-                form = UnicodeText::NormalizationForm::KC;
+                form = PlatformAgnostic::UnicodeText::NormalizationForm::KC;
             }
             else if (formStr->BufferEquals(u"NFKD", 4))
             {
-                form = UnicodeText::NormalizationForm::KD;
+                form = PlatformAgnostic::UnicodeText::NormalizationForm::KD;
             }
             else if (!formStr->BufferEquals(u"NFC", 3))
             {
@@ -1461,7 +1457,7 @@ case_2:
             }
         }
 
-        if (UnicodeText::IsNormalizedString(form, pThis->GetSz(), pThis->GetLength()))
+        if (PlatformAgnostic::UnicodeText::IsNormalizedString(form, pThis->GetSz(), pThis->GetLength()))
         {
             return pThis;
         }
@@ -2229,14 +2225,13 @@ case_2:
     template<bool toUpper, bool useInvariant>
     JavascriptString* JavascriptString::ToCaseCore(JavascriptString* pThis)
     {
-        using namespace PlatformAgnostic::UnicodeText;
         if (pThis->GetLength() == 0)
         {
             return pThis;
         }
 
         ScriptContext* scriptContext = pThis->type->GetScriptContext();
-        ApiError error = ApiError::NoError;
+        PlatformAgnostic::UnicodeText::ApiError error = PlatformAgnostic::UnicodeText::ApiError::NoError;
         charcount_t pThisLength = pThis->GetLength();
 
         if (useInvariant)
@@ -2304,7 +2299,7 @@ case_2:
         char16_t *guessBuffer = RecyclerNewArrayLeaf(scriptContext->GetRecycler(), char16_t, guessBufferLength);
 
         charcount_t requiredStringLength = ChangeStringLinguisticCase<toUpper, useInvariant>(pThis->GetSz(), pThis->GetLength(), guessBuffer, guessBufferLength, &error);
-        if (error == ApiError::OutOfMemory)
+        if (error == PlatformAgnostic::UnicodeText::ApiError::OutOfMemory)
         {
             Throw::OutOfMemory();
         }
@@ -2313,7 +2308,7 @@ case_2:
         // never result in a zero-length string.
         AssertOrFailFast(requiredStringLength > 0 && IsValidCharCount(requiredStringLength));
 
-        if (error == ApiError::NoError)
+        if (error == PlatformAgnostic::UnicodeText::ApiError::NoError)
         {
             if (requiredStringLength == 1)
             {
@@ -2326,14 +2321,14 @@ case_2:
                 return JavascriptString::NewWithBuffer(guessBuffer, requiredStringLength, scriptContext);
             }
         }
-        AssertOrFailFast(error == ApiError::InsufficientBuffer);
+        AssertOrFailFast(error == PlatformAgnostic::UnicodeText::ApiError::InsufficientBuffer);
 
         AssertOrFailFast(requiredStringLength > 1);
 
         charcount_t bufferLength = UInt32Math::Add(requiredStringLength, 1);
         char16_t* buffer = RecyclerNewArrayLeaf(scriptContext->GetRecycler(), char16_t, bufferLength);
         charcount_t actualStringLength = ChangeStringLinguisticCase<toUpper, useInvariant>(pThis->GetSz(), pThis->GetLength(), buffer, bufferLength, &error);
-        AssertOrFailFast(actualStringLength == requiredStringLength && error == ApiError::NoError);
+        AssertOrFailFast(actualStringLength == requiredStringLength && error == PlatformAgnostic::UnicodeText::ApiError::NoError);
         return JavascriptString::NewWithBuffer(buffer, actualStringLength, scriptContext);
     }
 
@@ -3643,8 +3638,6 @@ case_2:
 
     char16_t* JavascriptString::GetNormalizedString(PlatformAgnostic::UnicodeText::NormalizationForm form, ArenaAllocator* tempAllocator, charcount_t& sizeOfNormalizedStringWithoutNullTerminator)
     {
-        using namespace PlatformAgnostic;
-
         ScriptContext* scriptContext = this->GetScriptContext();
         if (this->GetLength() == 0)
         {
@@ -3662,17 +3655,17 @@ case_2:
         //  - When creating the JS string, use the positive return value and copy the buffer across.
         // Design choice for "guesses" comes from data Windows collected; and in most cases the loop will not iterate more than 2 times.
 
-        Assert(!UnicodeText::IsNormalizedString(form, this->GetSz(), this->GetLength()));
+        Assert(!PlatformAgnostic::UnicodeText::IsNormalizedString(form, this->GetSz(), this->GetLength()));
 
         //Get the first size estimate
-        UnicodeText::ApiError error;
-        int32_t sizeEstimate = UnicodeText::NormalizeString(form, this->GetSz(), this->GetLength() + 1, nullptr, 0, &error);
+        PlatformAgnostic::UnicodeText::ApiError error;
+        int32_t sizeEstimate = PlatformAgnostic::UnicodeText::NormalizeString(form, this->GetSz(), this->GetLength() + 1, nullptr, 0, &error);
         char16_t *tmpBuffer = nullptr;
         //Loop while the size estimate is bigger than 0
-        while (error == UnicodeText::ApiError::InsufficientBuffer)
+        while (error == PlatformAgnostic::UnicodeText::ApiError::InsufficientBuffer)
         {
             tmpBuffer = AnewArray(tempAllocator, char16_t, sizeEstimate);
-            sizeEstimate = UnicodeText::NormalizeString(form, this->GetSz(), this->GetLength() + 1, tmpBuffer, sizeEstimate, &error);
+            sizeEstimate = PlatformAgnostic::UnicodeText::NormalizeString(form, this->GetSz(), this->GetLength() + 1, tmpBuffer, sizeEstimate, &error);
 
             // Success, sizeEstimate is the exact size including the null terminator
             if (sizeEstimate > 0)
@@ -3688,16 +3681,16 @@ case_2:
 
         switch (error)
         {
-            case UnicodeText::ApiError::InvalidParameter:
+            case PlatformAgnostic::UnicodeText::ApiError::InvalidParameter:
                 //some invalid parameter, coding error
                 AssertMsg(false, "Invalid Parameter- check pointers passed to NormalizeString");
                 JavascriptError::ThrowRangeError(scriptContext, JSERR_FailedToNormalize);
                 break;
-            case UnicodeText::ApiError::InvalidUnicodeText:
+            case PlatformAgnostic::UnicodeText::ApiError::InvalidUnicodeText:
                 //the value returned is the negative index of an invalid unicode character
                 JavascriptError::ThrowRangeErrorVar(scriptContext, JSERR_InvalidUnicodeCharacter, sizeEstimate);
                 break;
-            case UnicodeText::ApiError::NoError:
+            case PlatformAgnostic::UnicodeText::ApiError::NoError:
                 //The actual size of the output string is zero.
                 //Theoretically only empty input string should produce this, which is handled above, thus the code path should not be hit.
                 AssertMsg(false, "This code path should not be hit, empty string case is handled above. Perhaps a false error (sizeEstimate <= 0; but lastError == 0; ERROR_SUCCESS and NO_ERRROR == 0)");

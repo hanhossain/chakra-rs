@@ -6,12 +6,8 @@
 #include "Library/EngineInterfaceObject.h"
 #include "Library/IntlEngineInterfaceExtensionObject.h"
 
-using namespace PlatformAgnostic;
-
 namespace Js
 {
-    ;
-
     Var JavascriptNumber::ToVarNoCheck(double value, ScriptContext* scriptContext)
     {
         return JavascriptNumber::NewInlined(value, scriptContext);
@@ -999,7 +995,7 @@ namespace Js
         const size_t szLength = dblStr->GetLength();
 
         pszRes = szRes;
-        count = Numbers::Utility::NumberToDefaultLocaleString(szValue, szLength, pszRes, bufSize);
+        count = PlatformAgnostic::Numbers::Utility::NumberToDefaultLocaleString(szValue, szLength, pszRes, bufSize);
 
         if( count == 0 )
         {
@@ -1011,7 +1007,7 @@ namespace Js
             {
                 pszRes = pszToBeFreed = HeapNewArray(char16_t, count);
 
-                count = Numbers::Utility::NumberToDefaultLocaleString(szValue, szLength, pszRes, count);
+                count = PlatformAgnostic::Numbers::Utility::NumberToDefaultLocaleString(szValue, szLength, pszRes, count);
 
                 if ( count == 0 )
                 {

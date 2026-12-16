@@ -8301,9 +8301,9 @@ Case0:
             if (length > 1)
             {
                 uint32_t sepSize = 0;
-                char16_t szSeparator[Arrays::SeparatorBufferSize];
+                char16_t szSeparator[PlatformAgnostic::Arrays::SeparatorBufferSize];
 
-                bool hasLocaleSeparator = Arrays::GetLocaleSeparator(szSeparator, &sepSize, Arrays::SeparatorBufferSize);
+                bool hasLocaleSeparator = PlatformAgnostic::Arrays::GetLocaleSeparator(szSeparator, &sepSize, PlatformAgnostic::Arrays::SeparatorBufferSize);
 
                 JavascriptString* separator = nullptr;
 

@@ -8,7 +8,6 @@
 namespace PlatformAgnostic::DateTime {
 struct YMD;
 }
-using namespace PlatformAgnostic;
 
 namespace Js
 {
@@ -38,7 +37,7 @@ namespace Js
         static int GetDayMinAndUpdateYear(int day, int &year);
         static bool FLeap(int year);
 
-        static void GetYmdFromTv(double tv, DateTime::YMD *pymd);
+        static void GetYmdFromTv(double tv, PlatformAgnostic::DateTime::YMD *pymd);
         static void GetYearFromTv(double tv, int &year, int &yearType);
     };
 
