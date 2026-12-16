@@ -4,7 +4,9 @@
 //-------------------------------------------------------------------------------------------------------
 #pragma once
 #include "Core/FinalizableObject.h"
+#include "Common/Common.h"
 #include "Common/vtinfo.h"
+#include "Types/TypeId.h"
 
 #include <cstdint>
 
@@ -13,6 +15,15 @@ class PropertyValueInfo;
 class DynamicType;
 class ScriptContext;
 class Type;
+class RecyclableObject;
+struct CallInfo;
+class JavascriptLibrary;
+class JavascriptString;
+
+using Var = void *;
+using JavascriptMethod = Var (*)(RecyclableObject *, CallInfo, ...);
+using PropertyIndex = uint16_t;
+using BigPropertyIndex = int32_t;
 
 enum SideEffects : uint8_t {
     SideEffects_None = 0,
@@ -92,7 +103,7 @@ public:
     RecyclableObject *GetPrototype() const;
     JavascriptMethod GetEntryPoint() const;
     JavascriptLibrary *GetLibrary() const;
-    Recycler *GetRecycler() const;
+    Memory::Recycler *GetRecycler() const;
     void SetIsPrototype();
 
     // Is this object known to have only writable data properties
