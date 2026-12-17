@@ -120,7 +120,7 @@ namespace Js
 
         uint GetLocalExportSlotIndexByExportName(PropertyId exportNameId);
         uint GetLocalExportSlotIndexByLocalName(PropertyId localNameId);
-        typename WriteBarrierFieldTypeTraits<Var>::Type* GetLocalExportSlots() const { return localExportSlots; }
+        Js::Var *GetLocalExportSlots() const { return localExportSlots; }
         uint GetLocalExportSlotCount() const { return localSlotCount; }
         uint GetModuleId() const { return moduleId; }
         uint GetLocalExportCount() const { return localExportCount; }
@@ -171,7 +171,7 @@ namespace Js
         typename WriteBarrierFieldTypeTraits<void*>::Type hostDefined;
         typename WriteBarrierFieldTypeTraits<Var>::Type normalizedSpecifier;
         typename WriteBarrierFieldTypeTraits<Var>::Type errorObject;
-        typename WriteBarrierFieldTypeTraits<typename WriteBarrierFieldTypeTraits<Var>::Type*>::Type localExportSlots;
+        Js::Var *localExportSlots;
         typename WriteBarrierFieldTypeTraits<uint>::Type localSlotCount;
 
         // module export allows aliasing, like export {foo as foo1, foo2, foo3}.

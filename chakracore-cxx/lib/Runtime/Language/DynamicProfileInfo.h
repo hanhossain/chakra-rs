@@ -4,6 +4,8 @@
 //-------------------------------------------------------------------------------------------------------
 #pragma once
 
+#include "Library/ImplicitCallFlags.h"
+
 // DisableJit-TODO
 #if ENABLE_PROFILE_INFO
 

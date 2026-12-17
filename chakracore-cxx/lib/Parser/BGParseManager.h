@@ -39,6 +39,7 @@ namespace Js
     struct Utf8SourceInfo;
     typedef void * Var;
     class JavascriptFunction;
+    class SRCINFO;
 }
 
 
@@ -62,7 +63,7 @@ public:
         Js::ScriptContext* scriptContextUI,
         uint32_t cookie,
         LPCUTF8 pszSrc,
-        SRCINFO const * pSrcInfo,
+        Js::SRCINFO const * pSrcInfo,
         Js::FunctionBody** ppFunc,
         CompileScriptException* pse,
         size_t& srcLength,
@@ -114,7 +115,7 @@ public:
     int32_t DeserializeParseResults(
         Js::ScriptContext* scriptContextUI,
         LPCUTF8 pszSrc,
-        SRCINFO const * pSrcInfo,
+        Js::SRCINFO const * pSrcInfo,
         Js::Utf8SourceInfo* utf8SourceInfo,
         Js::FunctionBody** functionBodyReturn,
         size_t& srcLength,

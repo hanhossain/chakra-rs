@@ -162,10 +162,7 @@ namespace Js
 
         static ArrayBuffer* NewFromDetachedState(DetachedStateBase* state, JavascriptLibrary *library);
 
-        BOOL GetDiagTypeString(StringBuilder<ArenaAllocator>* stringBuilder, ScriptContext* requestContext) override;
-        BOOL GetDiagValueString(StringBuilder<ArenaAllocator>* stringBuilder, ScriptContext* requestContext) override;
-
-        ArrayBufferDetachedStateBase* DetachAndGetState(bool queueForDelayFree = true);
+        ArrayBufferDetachedStateBase * DetachAndGetState(bool queueForDelayFree = true);
         uint32_t GetByteLength() const override;
         uint8_t * GetBuffer() const override;
         RefCountedBuffer *GetBufferContent() { return bufferContent;  }

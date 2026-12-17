@@ -6,765 +6,672 @@
 
 DEFINE_VALIDATE_HAS_VTABLE_CTOR(Js::RecyclableObject);
 
-namespace Js
-{
-    void PropertyValueInfo::SetCacheInfo(PropertyValueInfo* info, InlineCache *const inlineCache)
-    {
-        Assert(info);
-        Assert(inlineCache);
+namespace Js {
+void PropertyValueInfo::SetCacheInfo(PropertyValueInfo *info, InlineCache *const inlineCache) {
+    Assert(info);
+    Assert(inlineCache);
 
-        info->functionBody = nullptr;
-        info->inlineCache = inlineCache;
-        info->polymorphicInlineCache = nullptr;
-        info->inlineCacheIndex = Js::Constants::NoInlineCacheIndex;
-        info->allowResizingPolymorphicInlineCache = false;
+    info->functionBody = nullptr;
+    info->inlineCache = inlineCache;
+    info->polymorphicInlineCache = nullptr;
+    info->inlineCacheIndex = Js::Constants::NoInlineCacheIndex;
+    info->allowResizingPolymorphicInlineCache = false;
+}
+
+void PropertyValueInfo::SetCacheInfo(_Out_ PropertyValueInfo *info, _In_opt_ RecyclableObject *prop,
+                                     _In_opt_ PropertyRecordUsageCache *const propertyRecordUsageCache,
+                                     _In_ PolymorphicInlineCache *const polymorphicInlineCache, bool allowResizing) {
+    Assert(info);
+
+    // Make sure the given prop and usage cache match
+    Assert(prop == nullptr && propertyRecordUsageCache == nullptr ||
+           VarIs<JavascriptSymbol>(prop) &&
+               UnsafeVarTo<JavascriptSymbol>(prop)->GetPropertyRecordUsageCache() == propertyRecordUsageCache ||
+           VarIs<PropertyString>(prop) &&
+               UnsafeVarTo<PropertyString>(prop)->GetPropertyRecordUsageCache() == propertyRecordUsageCache);
+
+    info->prop = prop;
+    info->propertyRecordUsageCache = propertyRecordUsageCache;
+    SetCacheInfo(info, polymorphicInlineCache, allowResizing);
+    if (propertyRecordUsageCache && propertyRecordUsageCache->ShouldDisableWriteCache()) {
+        info->ClearInfoFlag(CacheInfoFlag::enableStoreFieldCacheFlag);
     }
+}
 
-    void PropertyValueInfo::SetCacheInfo(
-        _Out_ PropertyValueInfo* info,
-        _In_opt_ RecyclableObject * prop,
-        _In_opt_ PropertyRecordUsageCache *const propertyRecordUsageCache,
-        _In_ PolymorphicInlineCache *const polymorphicInlineCache,
-        bool allowResizing)
-    {
-        Assert(info);
+void PropertyValueInfo::SetCacheInfo(_Out_ PropertyValueInfo *info,
+                                     _In_ PolymorphicInlineCache *const polymorphicInlineCache, bool allowResizing) {
+    Assert(info);
+    Assert(polymorphicInlineCache);
 
-        // Make sure the given prop and usage cache match
-        Assert(
-            prop == nullptr && propertyRecordUsageCache == nullptr ||
-            VarIs<JavascriptSymbol>(prop) && UnsafeVarTo<JavascriptSymbol>(prop)->GetPropertyRecordUsageCache() == propertyRecordUsageCache ||
-            VarIs<PropertyString>(prop) && UnsafeVarTo<PropertyString>(prop)->GetPropertyRecordUsageCache() == propertyRecordUsageCache);
+    info->functionBody = nullptr;
+    info->inlineCache = nullptr;
+    info->polymorphicInlineCache = polymorphicInlineCache;
+    info->inlineCacheIndex = Js::Constants::NoInlineCacheIndex;
+    info->allowResizingPolymorphicInlineCache = allowResizing;
+}
 
-        info->prop = prop;
-        info->propertyRecordUsageCache = propertyRecordUsageCache;
-        SetCacheInfo(info, polymorphicInlineCache, allowResizing);
-        if (propertyRecordUsageCache && propertyRecordUsageCache->ShouldDisableWriteCache())
-        {
-            info->ClearInfoFlag(CacheInfoFlag::enableStoreFieldCacheFlag);
-        }
-    }
+void PropertyValueInfo::SetCacheInfo(PropertyValueInfo *info, FunctionBody *const functionBody,
+                                     InlineCache *const inlineCache, const InlineCacheIndex inlineCacheIndex,
+                                     const bool allowResizingPolymorphicInlineCache) {
+    Assert(info);
+    Assert(functionBody);
+    Assert(inlineCache);
+    Assert(inlineCacheIndex < functionBody->GetInlineCacheCount());
 
-    void PropertyValueInfo::SetCacheInfo(_Out_ PropertyValueInfo* info, _In_ PolymorphicInlineCache *const polymorphicInlineCache, bool allowResizing)
-    {
-        Assert(info);
-        Assert(polymorphicInlineCache);
+    info->functionBody = functionBody;
+    info->inlineCache = inlineCache;
+    info->polymorphicInlineCache = nullptr;
+    info->inlineCacheIndex = inlineCacheIndex;
+    info->allowResizingPolymorphicInlineCache = allowResizingPolymorphicInlineCache;
+}
 
+void PropertyValueInfo::SetCacheInfo(PropertyValueInfo *info, FunctionBody *const functionBody,
+                                     PolymorphicInlineCache *const polymorphicInlineCache,
+                                     const InlineCacheIndex inlineCacheIndex,
+                                     const bool allowResizingPolymorphicInlineCache) {
+    Assert(info);
+    Assert(functionBody);
+    Assert(polymorphicInlineCache);
+    Assert(inlineCacheIndex < functionBody->GetInlineCacheCount());
+
+    info->functionBody = functionBody;
+    info->inlineCache = nullptr;
+    info->polymorphicInlineCache = polymorphicInlineCache;
+    info->inlineCacheIndex = inlineCacheIndex;
+    info->allowResizingPolymorphicInlineCache = allowResizingPolymorphicInlineCache;
+}
+
+void PropertyValueInfo::ClearCacheInfo(PropertyValueInfo *info) {
+    if (info != NULL) {
         info->functionBody = nullptr;
         info->inlineCache = nullptr;
-        info->polymorphicInlineCache = polymorphicInlineCache;
-        info->inlineCacheIndex = Js::Constants::NoInlineCacheIndex;
-        info->allowResizingPolymorphicInlineCache = allowResizing;
-    }
-
-    void PropertyValueInfo::SetCacheInfo(
-        PropertyValueInfo* info,
-        FunctionBody *const functionBody,
-        InlineCache *const inlineCache,
-        const InlineCacheIndex inlineCacheIndex,
-        const bool allowResizingPolymorphicInlineCache)
-    {
-        Assert(info);
-        Assert(functionBody);
-        Assert(inlineCache);
-        Assert(inlineCacheIndex < functionBody->GetInlineCacheCount());
-
-        info->functionBody = functionBody;
-        info->inlineCache = inlineCache;
         info->polymorphicInlineCache = nullptr;
-        info->inlineCacheIndex = inlineCacheIndex;
-        info->allowResizingPolymorphicInlineCache = allowResizingPolymorphicInlineCache;
+        info->prop = nullptr;
+        info->propertyRecordUsageCache = nullptr;
+        info->inlineCacheIndex = Constants::NoInlineCacheIndex;
+        info->allowResizingPolymorphicInlineCache = true;
     }
-
-    void PropertyValueInfo::SetCacheInfo(
-        PropertyValueInfo* info,
-        FunctionBody *const functionBody,
-        PolymorphicInlineCache *const polymorphicInlineCache,
-        const InlineCacheIndex inlineCacheIndex,
-        const bool allowResizingPolymorphicInlineCache)
-    {
-        Assert(info);
-        Assert(functionBody);
-        Assert(polymorphicInlineCache);
-        Assert(inlineCacheIndex < functionBody->GetInlineCacheCount());
-
-        info->functionBody = functionBody;
-        info->inlineCache = nullptr;
-        info->polymorphicInlineCache = polymorphicInlineCache;
-        info->inlineCacheIndex = inlineCacheIndex;
-        info->allowResizingPolymorphicInlineCache = allowResizingPolymorphicInlineCache;
-    }
-
-    void PropertyValueInfo::ClearCacheInfo(PropertyValueInfo* info)
-    {
-        if (info != NULL)
-        {
-            info->functionBody = nullptr;
-            info->inlineCache = nullptr;
-            info->polymorphicInlineCache = nullptr;
-            info->prop = nullptr;
-            info->propertyRecordUsageCache = nullptr;
-            info->inlineCacheIndex = Constants::NoInlineCacheIndex;
-            info->allowResizingPolymorphicInlineCache = true;
-        }
-    }
+}
 
 #if DBG
-    // Used only by the GlobalObject, because it's typeHandler can't be fully initialized
-    // with the globalobject which is currently being created.
-    RecyclableObject::RecyclableObject(DynamicType * type, ScriptContext * scriptContext) : type(type)
-    {
-        Assert(type->GetTypeId() == TypeIds_GlobalObject);
-    }
+// Used only by the GlobalObject, because it's typeHandler can't be fully initialized
+// with the globalobject which is currently being created.
+RecyclableObject::RecyclableObject(DynamicType *type, ScriptContext *scriptContext) : type(type) {
+    Assert(type->GetTypeId() == TypeIds_GlobalObject);
+}
 #endif
 
-    RecyclableObject::RecyclableObject(Type * type) : type(type)
-    {
+RecyclableObject::RecyclableObject(Type *type) : type(type) {}
+
+const ScriptContext &RecyclableObject::get_script_context() const {
+    return *this->GetLibrary()->GetScriptContext();
+}
+
+RecyclableObject *RecyclableObject::GetPrototype() const {
+    Type *type = GetType();
+    if (!type->HasSpecialPrototype()) {
+        return type->GetPrototype();
+    }
+    return const_cast<RecyclableObject *>(this)->GetPrototypeSpecial();
+}
+
+RecyclableObject *RecyclableObject::GetPrototypeSpecial() {
+    AssertMsg(GetType()->GetTypeId() == TypeIds_Null, "Do not use this function.");
+    return nullptr;
+}
+
+JavascriptMethod RecyclableObject::GetEntryPoint() const { return this->GetType()->GetEntryPoint(); }
+
+Recycler *RecyclableObject::GetRecycler() const { return this->GetLibrary()->GetRecycler(); }
+
+void RecyclableObject::SetIsPrototype() {
+    if (DynamicType::Is(this->GetTypeId())) {
+        DynamicObject *dynamicThis = UnsafeVarTo<DynamicObject>(this);
+        dynamicThis->SetIsPrototype(); // Call the DynamicObject::SetIsPrototype
+    }
+}
+
+bool RecyclableObject::HasOnlyWritableDataProperties() {
+    if (DynamicType::Is(this->GetTypeId())) {
+        DynamicObject *obj = UnsafeVarTo<DynamicObject>(this);
+        return obj->GetTypeHandler()->GetHasOnlyWritableDataProperties() &&
+            (!obj->HasObjectArray() || obj->GetObjectArrayOrFlagsAsArray()->HasOnlyWritableDataProperties()) &&
+            (!VarIs<CustomExternalWrapperObject>(obj) ||
+             UnsafeVarTo<CustomExternalWrapperObject>(obj)->IsInitialized());
     }
 
-    RecyclableObject* RecyclableObject::GetPrototype() const
-    {
-        Type* type = GetType();
-        if (!type->HasSpecialPrototype())
-        {
-            return type->GetPrototype();
-        }
-        return const_cast<RecyclableObject*>(this)->GetPrototypeSpecial();
+    return true;
+}
+
+bool RecyclableObject::HasAnySpecialProperties() {
+    if (DynamicType::Is(this->GetTypeId())) {
+        DynamicObject *obj = UnsafeVarTo<DynamicObject>(this);
+        return obj->GetTypeHandler()->GetHasSpecialProperties() ||
+            (obj->HasObjectArray() && obj->GetObjectArrayOrFlagsAsArray()->HasAnySpecialProperties()) ||
+            (VarIs<CustomExternalWrapperObject>(obj) &&
+             !UnsafeVarTo<CustomExternalWrapperObject>(obj)->IsInitialized());
     }
 
-    RecyclableObject* RecyclableObject::GetPrototypeSpecial()
-    {
-        AssertMsg(GetType()->GetTypeId() == TypeIds_Null, "Do not use this function.");
-        return nullptr;
-    }
+    return true;
+}
 
-    JavascriptMethod RecyclableObject::GetEntryPoint() const
-    {
-        return this->GetType()->GetEntryPoint();
-    }
-
-    Recycler* RecyclableObject::GetRecycler() const
-    {
-        return this->GetLibrary()->GetRecycler();
-    }
-
-    void RecyclableObject::SetIsPrototype()
-    {
-        if (DynamicType::Is(this->GetTypeId()))
-        {
-            DynamicObject* dynamicThis = UnsafeVarTo<DynamicObject>(this);
-            dynamicThis->SetIsPrototype();      // Call the DynamicObject::SetIsPrototype
-        }
-    }
-
-    bool RecyclableObject::HasOnlyWritableDataProperties()
-    {
-        if (DynamicType::Is(this->GetTypeId()))
-        {
-            DynamicObject* obj = UnsafeVarTo<DynamicObject>(this);
-            return obj->GetTypeHandler()->GetHasOnlyWritableDataProperties() &&
-                (!obj->HasObjectArray() || obj->GetObjectArrayOrFlagsAsArray()->HasOnlyWritableDataProperties())
-                && (!VarIs<CustomExternalWrapperObject>(obj) || UnsafeVarTo<CustomExternalWrapperObject>(obj)->IsInitialized())
-                ;
-        }
-
-        return true;
-    }
-
-    bool RecyclableObject::HasAnySpecialProperties()
-    {
-        if (DynamicType::Is(this->GetTypeId()))
-        {
-            DynamicObject* obj = UnsafeVarTo<DynamicObject>(this);
-            return obj->GetTypeHandler()->GetHasSpecialProperties() ||
-                (obj->HasObjectArray() && obj->GetObjectArrayOrFlagsAsArray()->HasAnySpecialProperties())
-                || (VarIs<CustomExternalWrapperObject>(obj) && !UnsafeVarTo<CustomExternalWrapperObject>(obj)->IsInitialized())
-                ;
-        }
-
-        return true;
-    }
-
-    void RecyclableObject::ClearWritableDataOnlyDetectionBit()
-    {
-        if (DynamicType::Is(this->GetTypeId()))
-        {
-            DynamicObject* obj = UnsafeVarTo<DynamicObject>(this);
-            obj->GetTypeHandler()->ClearWritableDataOnlyDetectionBit();
-            if (obj->HasObjectArray())
-            {
-                obj->GetObjectArrayOrFlagsAsArray()->ClearWritableDataOnlyDetectionBit();
-            }
+void RecyclableObject::ClearWritableDataOnlyDetectionBit() {
+    if (DynamicType::Is(this->GetTypeId())) {
+        DynamicObject *obj = UnsafeVarTo<DynamicObject>(this);
+        obj->GetTypeHandler()->ClearWritableDataOnlyDetectionBit();
+        if (obj->HasObjectArray()) {
+            obj->GetObjectArrayOrFlagsAsArray()->ClearWritableDataOnlyDetectionBit();
         }
     }
+}
 
-    bool RecyclableObject::IsWritableDataOnlyDetectionBitSet()
-    {
-        if (DynamicType::Is(this->GetTypeId()))
-        {
-            DynamicObject* obj = UnsafeVarTo<DynamicObject>(this);
-            return obj->GetTypeHandler()->IsWritableDataOnlyDetectionBitSet() ||
-                (obj->HasObjectArray() && obj->GetObjectArrayOrFlagsAsArray()->IsWritableDataOnlyDetectionBitSet());
-        }
-
-        return false;
+bool RecyclableObject::IsWritableDataOnlyDetectionBitSet() {
+    if (DynamicType::Is(this->GetTypeId())) {
+        DynamicObject *obj = UnsafeVarTo<DynamicObject>(this);
+        return obj->GetTypeHandler()->IsWritableDataOnlyDetectionBitSet() ||
+            (obj->HasObjectArray() && obj->GetObjectArrayOrFlagsAsArray()->IsWritableDataOnlyDetectionBitSet());
     }
 
-    RecyclableObject* RecyclableObject::GetProxiedObjectForHeapEnum()
-    {
-        Assert(this->GetScriptContext()->IsHeapEnumInProgress());
-        return NULL;
+    return false;
+}
+
+RecyclableObject *RecyclableObject::GetProxiedObjectForHeapEnum() {
+    Assert(this->GetScriptContext()->IsHeapEnumInProgress());
+    return NULL;
+}
+
+BOOL RecyclableObject::SkipsPrototype() const {
+    Assert(this->DbgSkipsPrototype() == this->GetType()->SkipsPrototype());
+    return this->GetType()->SkipsPrototype();
+}
+
+RecyclableObject *RecyclableObject::CloneToScriptContext(ScriptContext *requestContext) {
+    switch (JavascriptOperators::GetTypeId(this)) {
+    case TypeIds_Undefined:
+        return requestContext->GetLibrary()->GetUndefined();
+    case TypeIds_Null:
+        return requestContext->GetLibrary()->GetNull();
+    case TypeIds_Number:
+        return VarTo<RecyclableObject>(JavascriptNumber::CloneToScriptContext(this, requestContext));
+    default:
+        AssertMsg(FALSE, "shouldn't clone for other types");
+        Js::JavascriptError::ThrowError(requestContext, VBSERR_InternalError);
+    }
+}
+
+BOOL RecyclableObject::SetPropertyWithAttributes(PropertyId propertyId, Var value, PropertyAttributes attributes,
+                                                 PropertyValueInfo *info, PropertyOperationFlags flags,
+                                                 SideEffects possibleSideEffects) {
+    // TODO: It appears as though this is never called. Some types (such as JavascriptNumber) don't override this, but
+    // they also don't expect properties to be set on them. Need to review this and see if we can make this pure virtual
+    // or Assert(false) here. In any case, this should be SetProperty, not InitProperty.
+    Assert(false);
+
+    bool isForce = (flags & PropertyOperation_Force) != 0;
+    [[maybe_unused]] bool throwIfNotExtensible = (flags & PropertyOperation_ThrowIfNotExtensible) != 0;
+    if (!isForce) {
+        // throwIfNotExtensible is only relevant to DynamicObjects
+        Assert(!throwIfNotExtensible);
     }
 
-    BOOL RecyclableObject::SkipsPrototype() const
-    {
-        Assert(this->DbgSkipsPrototype() == this->GetType()->SkipsPrototype());
-        return this->GetType()->SkipsPrototype();
+    return this->InitProperty(propertyId, value, flags) && this->SetAttributes(propertyId, attributes);
+}
+
+void RecyclableObject::ThrowIfCannotDefineProperty(PropertyId propId, const PropertyDescriptor &descriptor) {
+    // Do nothing
+}
+
+int32_t RecyclableObject::QueryObjectInterface(REFIID riid, void **ppvObj) {
+    Assert(!this->GetScriptContext()->GetThreadContext()->IsScriptActive());
+    return E_NOINTERFACE;
+}
+
+RecyclableObject *RecyclableObject::GetUnwrappedObject() {
+    if (VarIs<UnscopablesWrapperObject>(this)) {
+        return UnsafeVarTo<UnscopablesWrapperObject>(this)->GetWrappedObject();
     }
+    return this;
+}
 
-    RecyclableObject * RecyclableObject::CloneToScriptContext(ScriptContext* requestContext)
-    {
-        switch (JavascriptOperators::GetTypeId(this))
-        {
-        case TypeIds_Undefined:
-            return requestContext->GetLibrary()->GetUndefined();
-        case TypeIds_Null:
-            return requestContext->GetLibrary()->GetNull();
-        case TypeIds_Number:
-            return VarTo<RecyclableObject>(JavascriptNumber::CloneToScriptContext(this, requestContext));
-        default:
-            AssertMsg(FALSE, "shouldn't clone for other types");
-            Js::JavascriptError::ThrowError(requestContext, VBSERR_InternalError);
-        }
-    }
+RecyclableObject *RecyclableObject::GetThisAndUnwrappedInstance(Var *thisVar) const {
+    *thisVar = this->GetLibrary()->GetUndefined();
+    return (RecyclableObject *)this;
+}
 
-    BOOL RecyclableObject::SetPropertyWithAttributes(PropertyId propertyId, Var value, PropertyAttributes attributes, PropertyValueInfo* info, PropertyOperationFlags flags, SideEffects possibleSideEffects)
-    {
-        // TODO: It appears as though this is never called. Some types (such as JavascriptNumber) don't override this, but they
-        // also don't expect properties to be set on them. Need to review this and see if we can make this pure virtual or
-        // Assert(false) here. In any case, this should be SetProperty, not InitProperty.
-        Assert(false);
+// In order to avoid a branch, every object has an entry point if it gets called like a
+// function - however, if it can't be called like a function, it's set to DefaultEntryPoint
+// which will emit an error.
+Var RecyclableObject::DefaultEntryPoint(RecyclableObject *function, CallInfo callInfo, ...) {
+    ARGUMENTS(args, callInfo);
+    TypeId typeId = function->GetTypeId();
+    rtErrors err = typeId == TypeIds_Undefined || typeId == TypeIds_Null ? JSERR_NeedObject : JSERR_NeedFunction;
+    JavascriptError::ThrowTypeError(function->GetScriptContext(), err
+                                    /* TODO-ERROR: args.Info.Count > 0? args[0] : nullptr); */);
+}
 
-        bool isForce = (flags & PropertyOperation_Force) != 0;
-        [[maybe_unused]] bool throwIfNotExtensible = (flags & PropertyOperation_ThrowIfNotExtensible) != 0;
-        if (!isForce)
-        {
-            // throwIfNotExtensible is only relevant to DynamicObjects
-            Assert(!throwIfNotExtensible);
-        }
+PropertyId RecyclableObject::GetPropertyId(PropertyIndex index) { return Constants::NoProperty; }
 
-        return
-            this->InitProperty(propertyId, value, flags) &&
-            this->SetAttributes(propertyId, attributes);
-    }
+PropertyId RecyclableObject::GetPropertyId(BigPropertyIndex index) { return Constants::NoProperty; }
 
-    void RecyclableObject::ThrowIfCannotDefineProperty(PropertyId propId, const PropertyDescriptor& descriptor)
-    {
-        // Do nothing
-    }
+PropertyIndex RecyclableObject::GetPropertyIndex(PropertyId propertyId) { return Constants::NoSlot; }
 
-    int32_t RecyclableObject::QueryObjectInterface(REFIID riid, void **ppvObj)
-    {
-        Assert(!this->GetScriptContext()->GetThreadContext()->IsScriptActive());
-        return E_NOINTERFACE;
-    }
+PropertyQueryFlags RecyclableObject::HasPropertyQuery(PropertyId propertyId, _Inout_opt_ PropertyValueInfo *info) {
+    return PropertyQueryFlags::Property_NotFound;
+}
 
-    RecyclableObject* RecyclableObject::GetUnwrappedObject()
-    {
-        if (VarIs<UnscopablesWrapperObject>(this))
-        {
-            return UnsafeVarTo<UnscopablesWrapperObject>(this)->GetWrappedObject();
-        }
-        return this;
-    }
+BOOL RecyclableObject::HasOwnProperty(PropertyId propertyId) { return false; }
 
-    RecyclableObject* RecyclableObject::GetThisAndUnwrappedInstance(Var* thisVar) const
-    {
-         *thisVar = this->GetLibrary()->GetUndefined();
-        return (RecyclableObject*)this;
-    }
+BOOL RecyclableObject::HasOwnPropertyNoHostObject(PropertyId propertyId) { return HasOwnProperty(propertyId); }
 
-    // In order to avoid a branch, every object has an entry point if it gets called like a
-    // function - however, if it can't be called like a function, it's set to DefaultEntryPoint
-    // which will emit an error.
-    Var RecyclableObject::DefaultEntryPoint(RecyclableObject* function, CallInfo callInfo, ...)
-    {
-        ARGUMENTS(args, callInfo);
-        TypeId typeId = function->GetTypeId();
-        rtErrors err = typeId == TypeIds_Undefined || typeId == TypeIds_Null ? JSERR_NeedObject : JSERR_NeedFunction;
-        JavascriptError::ThrowTypeError(function->GetScriptContext(), err
-            /* TODO-ERROR: args.Info.Count > 0? args[0] : nullptr); */);
-    }
+PropertyQueryFlags RecyclableObject::GetPropertyQuery(Var originalInstance, PropertyId propertyId, Var *value,
+                                                      PropertyValueInfo *info, ScriptContext *requestContext) {
+    return PropertyQueryFlags::Property_NotFound;
+}
 
-    PropertyQueryFlags RecyclableObject::HasPropertyQuery(PropertyId propertyId, _Inout_opt_ PropertyValueInfo* info)
-    {
-        return PropertyQueryFlags::Property_NotFound;
-    }
+PropertyQueryFlags RecyclableObject::GetPropertyQuery(Var originalInstance, JavascriptString *propertyNameString,
+                                                      Var *value, PropertyValueInfo *info,
+                                                      ScriptContext *requestContext) {
+    return PropertyQueryFlags::Property_NotFound;
+}
 
-    BOOL RecyclableObject::HasOwnProperty(PropertyId propertyId)
-    {
-        return false;
-    }
+BOOL RecyclableObject::GetInternalProperty(Var originalInstance, PropertyId propertyId, Var *value,
+                                           PropertyValueInfo *info, ScriptContext *requestContext) {
+    return false;
+}
 
-    BOOL RecyclableObject::HasOwnPropertyNoHostObject(PropertyId propertyId)
-    {
-        return HasOwnProperty(propertyId);
-    }
+PropertyQueryFlags RecyclableObject::GetPropertyReferenceQuery(Var originalInstance, PropertyId propertyId, Var *value,
+                                                               PropertyValueInfo *info, ScriptContext *requestContext) {
+    return PropertyQueryFlags::Property_NotFound;
+}
 
-    PropertyQueryFlags RecyclableObject::GetPropertyQuery(Var originalInstance, PropertyId propertyId, Var* value, PropertyValueInfo* info, ScriptContext* requestContext)
-    {
-        return PropertyQueryFlags::Property_NotFound;
-    }
+BOOL RecyclableObject::SetProperty(PropertyId propertyId, Var value, PropertyOperationFlags flags,
+                                   PropertyValueInfo *info) {
+    return false;
+}
 
-    PropertyQueryFlags RecyclableObject::GetPropertyQuery(Var originalInstance, JavascriptString* propertyNameString, Var* value, PropertyValueInfo* info, ScriptContext* requestContext)
-    {
-        return PropertyQueryFlags::Property_NotFound;
-    }
+BOOL RecyclableObject::SetProperty(JavascriptString *propertyNameString, Var value, PropertyOperationFlags flags,
+                                   PropertyValueInfo *info) {
+    return false;
+}
 
-    BOOL RecyclableObject::GetInternalProperty(Var originalInstance, PropertyId propertyId, Var* value, PropertyValueInfo* info, ScriptContext* requestContext)
-    {
-        return false;
-    }
+BOOL RecyclableObject::SetInternalProperty(PropertyId propertyId, Var value, PropertyOperationFlags flags,
+                                           PropertyValueInfo *info) {
+    return false;
+}
 
-    PropertyQueryFlags RecyclableObject::GetPropertyReferenceQuery(Var originalInstance, PropertyId propertyId, Var* value, PropertyValueInfo* info, ScriptContext* requestContext)
-    {
-        return PropertyQueryFlags::Property_NotFound;
-    }
+BOOL RecyclableObject::InitProperty(PropertyId propertyId, Var value, PropertyOperationFlags flags,
+                                    PropertyValueInfo *info) {
+    return false;
+}
 
-    BOOL RecyclableObject::SetProperty(PropertyId propertyId, Var value, PropertyOperationFlags flags, PropertyValueInfo* info)
-    {
-        return false;
-    }
+BOOL RecyclableObject::InitPropertyInEval(PropertyId propertyId, Var value, PropertyOperationFlags flags,
+                                          PropertyValueInfo *info) {
+    return false;
+}
 
-    BOOL RecyclableObject::SetProperty(JavascriptString* propertyNameString, Var value, PropertyOperationFlags flags, PropertyValueInfo* info)
-    {
-        return false;
-    }
+BOOL RecyclableObject::InitPropertyScoped(PropertyId propertyId, Var value) { return false; }
 
-    BOOL RecyclableObject::SetInternalProperty(PropertyId propertyId, Var value, PropertyOperationFlags flags, PropertyValueInfo* info)
-    {
-        return false;
-    }
+BOOL RecyclableObject::InitFuncScoped(PropertyId propertyId, Var value) { return false; }
 
-    BOOL RecyclableObject::InitProperty(PropertyId propertyId, Var value, PropertyOperationFlags flags, PropertyValueInfo* info)
-    {
-        return false;
-    }
+BOOL RecyclableObject::EnsureProperty(PropertyId propertyId) { return false; }
 
-    BOOL RecyclableObject::InitPropertyInEval(PropertyId propertyId, Var value, PropertyOperationFlags flags, PropertyValueInfo* info)
-    {
-        return false;
-    }
+BOOL RecyclableObject::EnsureNoRedeclProperty(PropertyId propertyId) { return false; }
 
-    BOOL RecyclableObject::InitPropertyScoped(PropertyId propertyId, Var value)
-    {
-        return false;
-    }
+BOOL RecyclableObject::DeleteProperty(PropertyId propertyId, PropertyOperationFlags flags) { return true; }
 
-    BOOL RecyclableObject::InitFuncScoped(PropertyId propertyId, Var value)
-    {
-        return false;
-    }
-
-    BOOL RecyclableObject::EnsureProperty(PropertyId propertyId)
-    {
-        return false;
-    }
-
-    BOOL RecyclableObject::EnsureNoRedeclProperty(PropertyId propertyId)
-    {
-        return false;
-    }
-
-    BOOL RecyclableObject::DeleteProperty(PropertyId propertyId, PropertyOperationFlags flags)
-    {
-        return true;
-    }
-
-    BOOL RecyclableObject::DeleteProperty(JavascriptString *propertyNameString, PropertyOperationFlags flags)
-    {
-        return true;
-    }
+BOOL RecyclableObject::DeleteProperty(JavascriptString *propertyNameString, PropertyOperationFlags flags) {
+    return true;
+}
 
 #if ENABLE_FIXED_FIELDS
-    BOOL RecyclableObject::IsFixedProperty(PropertyId propertyId)
-    {
-        return false;
-    }
+BOOL RecyclableObject::IsFixedProperty(PropertyId propertyId) { return false; }
 #endif
 
-    PropertyQueryFlags RecyclableObject::HasItemQuery(uint32_t index)
-    {
-        return PropertyQueryFlags::Property_NotFound;
+PropertyQueryFlags RecyclableObject::HasItemQuery(uint32_t index) { return PropertyQueryFlags::Property_NotFound; }
+
+BOOL RecyclableObject::HasOwnItem(uint32_t index) { return false; }
+
+PropertyQueryFlags RecyclableObject::GetItemQuery(Var originalInstance, uint32_t index, Var *value,
+                                                  ScriptContext *requestContext) {
+    return PropertyQueryFlags::Property_NotFound;
+}
+
+PropertyQueryFlags RecyclableObject::GetItemReferenceQuery(Var originalInstance, uint32_t index, Var *value,
+                                                           ScriptContext *requestContext) {
+    return PropertyQueryFlags::Property_NotFound;
+}
+
+BOOL RecyclableObject::SetItem(uint32_t index, Var value, PropertyOperationFlags flags) { return false; }
+
+BOOL RecyclableObject::DeleteItem(uint32_t index, PropertyOperationFlags flags) { return true; }
+
+BOOL RecyclableObject::GetEnumerator(JavascriptStaticEnumerator *enumerator, EnumeratorFlags flags,
+                                     ScriptContext *requestContext, EnumeratorCache *enumeratorCache) {
+    return false;
+}
+
+BOOL RecyclableObject::ToPrimitive(JavascriptHint hint, Var *value, ScriptContext *scriptContext) {
+    *value = NULL;
+    return false;
+}
+
+BOOL RecyclableObject::SetAccessors(PropertyId propertyId, Var getter, Var setter, PropertyOperationFlags flags) {
+    return false;
+}
+
+_Check_return_ _Success_(return) BOOL RecyclableObject::GetAccessors(PropertyId propertyId,
+                                                                     _Outptr_result_maybenull_ Var *getter,
+                                                                     _Outptr_result_maybenull_ Var *setter,
+                                                                     ScriptContext *requestContext) {
+    return false;
+}
+
+BOOL RecyclableObject::StrictEquals(Var aRight, BOOL *value, ScriptContext *requestContext) {
+    *value = false;
+    // StrictEquals is handled in JavascriptOperators::StrictEqual
+    Throw::InternalError();
+}
+
+#pragma fenv_access(on)
+
+BOOL RecyclableObject::Equals(Var aRight, BOOL *value, ScriptContext *requestContext) {
+    Var aLeft = this;
+    if (aLeft == aRight) {
+        *value = TRUE;
+        return TRUE;
     }
 
-    BOOL RecyclableObject::HasOwnItem(uint32_t index)
-    {
-        return false;
+    double dblLeft, dblRight;
+    TypeId leftType = this->GetTypeId();
+    TypeId rightType = JavascriptOperators::GetTypeId(aRight);
+    int redoCount = 0;
+
+Redo:
+    if (redoCount == 2) {
+        goto ReturnFalse;
     }
 
-    PropertyQueryFlags RecyclableObject::GetItemQuery(Var originalInstance, uint32_t index, Var* value, ScriptContext * requestContext)
-    {
-        return PropertyQueryFlags::Property_NotFound;
-    }
-
-    PropertyQueryFlags RecyclableObject::GetItemReferenceQuery(Var originalInstance, uint32_t index, Var* value, ScriptContext * requestContext)
-    {
-        return PropertyQueryFlags::Property_NotFound;
-    }
-
-    BOOL RecyclableObject::SetItem(uint32_t index, Var value, PropertyOperationFlags flags)
-    {
-        return false;
-    }
-
-    BOOL RecyclableObject::DeleteItem(uint32_t index, PropertyOperationFlags flags)
-    {
-        return true;
-    }
-
-    BOOL RecyclableObject::GetEnumerator(JavascriptStaticEnumerator * enumerator, EnumeratorFlags flags, ScriptContext* requestContext, EnumeratorCache * enumeratorCache)
-    {
-        return false;
-    }
-
-    BOOL RecyclableObject::ToPrimitive(JavascriptHint hint, Var* value, ScriptContext * scriptContext)
-    {
-        *value = NULL;
-        return false;
-    }
-
-    BOOL RecyclableObject::SetAccessors(PropertyId propertyId, Var getter, Var setter, PropertyOperationFlags flags)
-    {
-        return false;
-    }
-
-    _Check_return_ _Success_(return) BOOL RecyclableObject::GetAccessors(PropertyId propertyId, _Outptr_result_maybenull_ Var* getter, _Outptr_result_maybenull_ Var* setter, ScriptContext * requestContext)
-    {
-        return false;
-    }
-
-    BOOL RecyclableObject::StrictEquals(Var aRight, BOOL* value, ScriptContext * requestContext)
-    {
-        *value = false;
-        //StrictEquals is handled in JavascriptOperators::StrictEqual
-        Throw::InternalError();
-    }
-
-#pragma fenv_access (on)
-    BOOL RecyclableObject::Equals(Var aRight, BOOL* value, ScriptContext * requestContext)
-    {
-        Var aLeft = this;
-        if (aLeft == aRight)
-        {
-            *value = TRUE;
-            return TRUE;
-        }
-
-        double dblLeft, dblRight;
-        TypeId leftType = this->GetTypeId();
-        TypeId rightType = JavascriptOperators::GetTypeId(aRight);
-        int redoCount = 0;
-
-    Redo:
-        if (redoCount == 2)
-        {
+    switch (leftType) {
+    case TypeIds_Undefined:
+    case TypeIds_Null:
+        switch (rightType) {
+        case TypeIds_Integer:
+        case TypeIds_Number:
+        case TypeIds_Symbol:
             goto ReturnFalse;
-        }
-
-        switch (leftType)
-        {
         case TypeIds_Undefined:
         case TypeIds_Null:
-            switch (rightType)
-            {
-            case TypeIds_Integer:
-            case TypeIds_Number:
-            case TypeIds_Symbol:
-                goto ReturnFalse;
-            case TypeIds_Undefined:
-            case TypeIds_Null:
-                goto ReturnTrue;
-            default:
-                // Falsy objects are == null and == undefined.
-                *value = VarTo<RecyclableObject>(aRight)->GetType()->IsFalsy();
-                return TRUE;
-            }
+            goto ReturnTrue;
+        default:
+            // Falsy objects are == null and == undefined.
+            *value = VarTo<RecyclableObject>(aRight)->GetType()->IsFalsy();
+            return TRUE;
+        }
+    case TypeIds_Integer:
+        switch (rightType) {
+        case TypeIds_Undefined:
+        case TypeIds_Null:
+        case TypeIds_Symbol:
+            goto ReturnFalse;
         case TypeIds_Integer:
-            switch (rightType)
-            {
-            case TypeIds_Undefined:
-            case TypeIds_Null:
-            case TypeIds_Symbol:
-                goto ReturnFalse;
-            case TypeIds_Integer:
-                // We already did a check to see if aLeft == aRight above, but we need to check again in case there was a redo.
-                *value = aLeft == aRight;
-                return TRUE;
-            case TypeIds_Int64Number:
+            // We already did a check to see if aLeft == aRight above, but we need to check again in case there was a
+            // redo.
+            *value = aLeft == aRight;
+            return TRUE;
+        case TypeIds_Int64Number:
             {
                 int leftValue = TaggedInt::ToInt32(aLeft);
                 long rightValue = VarTo<JavascriptInt64Number>(aRight)->GetValue();
                 *value = leftValue == rightValue;
-                Assert(!(*value));  // currently it cannot be true. more for future extension if we allow arithmetic calculation
+                Assert(!(*value)); // currently it cannot be true. more for future extension if we allow arithmetic
+                                   // calculation
                 return TRUE;
             }
-            case TypeIds_UInt64Number:
+        case TypeIds_UInt64Number:
             {
                 long leftValue = TaggedInt::ToInt32(aLeft);
                 unsigned long rightValue = VarTo<JavascriptInt64Number>(aRight)->GetValue();
                 // TODO: yongqu to review whether we need to check for neg value
-                *value = (/*leftValue >= 0 && */(unsigned long)leftValue == rightValue);
-                Assert(!(*value));  // currently it cannot be true. more for future extension if we allow arithmetic calculation
+                *value = (/*leftValue >= 0 && */ (unsigned long)leftValue == rightValue);
+                Assert(!(*value)); // currently it cannot be true. more for future extension if we allow arithmetic
+                                   // calculation
                 return TRUE;
             }
-            case TypeIds_Number:
-                dblLeft = TaggedInt::ToDouble(aLeft);
-                dblRight = JavascriptNumber::GetValue(aRight);
-                goto CompareDoubles;
-            case TypeIds_Boolean:
-            case TypeIds_String:
-                dblLeft = TaggedInt::ToDouble(aLeft);
-                dblRight = JavascriptConversion::ToNumber(aRight, requestContext);
-                goto CompareDoubles;
-            default:
-                goto RedoRight;
-            }
-            break;
-        case TypeIds_Int64Number:
-            switch (rightType)
-            {
-            case TypeIds_Integer:
+        case TypeIds_Number:
+            dblLeft = TaggedInt::ToDouble(aLeft);
+            dblRight = JavascriptNumber::GetValue(aRight);
+            goto CompareDoubles;
+        case TypeIds_Boolean:
+        case TypeIds_String:
+            dblLeft = TaggedInt::ToDouble(aLeft);
+            dblRight = JavascriptConversion::ToNumber(aRight, requestContext);
+            goto CompareDoubles;
+        default:
+            goto RedoRight;
+        }
+        break;
+    case TypeIds_Int64Number:
+        switch (rightType) {
+        case TypeIds_Integer:
             {
                 long leftValue = VarTo<JavascriptInt64Number>(aLeft)->GetValue();
                 int rightValue = TaggedInt::ToInt32(aRight);
                 *value = leftValue == rightValue;
-                Assert(!(*value));  // currently it cannot be true. more for future extension if we allow arithmetic calculation
+                Assert(!(*value)); // currently it cannot be true. more for future extension if we allow arithmetic
+                                   // calculation
                 return TRUE;
             }
-            case TypeIds_Number:
-                dblLeft = (double)VarTo<JavascriptInt64Number>(aLeft)->GetValue();
-                dblRight = JavascriptNumber::GetValue(aRight);
-                goto CompareDoubles;
-            case TypeIds_Int64Number:
+        case TypeIds_Number:
+            dblLeft = (double)VarTo<JavascriptInt64Number>(aLeft)->GetValue();
+            dblRight = JavascriptNumber::GetValue(aRight);
+            goto CompareDoubles;
+        case TypeIds_Int64Number:
             {
                 long leftValue = VarTo<JavascriptInt64Number>(aLeft)->GetValue();
                 long rightValue = VarTo<JavascriptInt64Number>(aRight)->GetValue();
                 *value = leftValue == rightValue;
                 return TRUE;
             }
-            case TypeIds_UInt64Number:
+        case TypeIds_UInt64Number:
             {
                 long leftValue = VarTo<JavascriptInt64Number>(aLeft)->GetValue();
                 unsigned long rightValue = VarTo<JavascriptInt64Number>(aRight)->GetValue();
                 // TODO: yongqu to review whether we need to check for neg value
-                *value = (/* leftValue >= 0 && */(unsigned long)leftValue == rightValue);
+                *value = (/* leftValue >= 0 && */ (unsigned long)leftValue == rightValue);
                 return TRUE;
             }
-            }
-            break;
-        case TypeIds_UInt64Number:
-            switch (rightType)
-            {
-            case TypeIds_Integer:
+        }
+        break;
+    case TypeIds_UInt64Number:
+        switch (rightType) {
+        case TypeIds_Integer:
             {
                 unsigned long leftValue = VarTo<JavascriptUInt64Number>(aLeft)->GetValue();
                 long rightValue = TaggedInt::ToInt32(aRight);
                 // TODO: yongqu to review whether we need to check for neg value
                 *value = rightValue >= 0 && leftValue == (unsigned long)rightValue;
-                Assert(!(*value));  // currently it cannot be true. more for future extension if we allow arithmetic calculation
+                Assert(!(*value)); // currently it cannot be true. more for future extension if we allow arithmetic
+                                   // calculation
                 return TRUE;
             }
-            case TypeIds_Number:
-                dblLeft = (double)VarTo<JavascriptUInt64Number>(aLeft)->GetValue();
-                dblRight = JavascriptNumber::GetValue(aRight);
-                goto CompareDoubles;
-            case TypeIds_Int64Number:
+        case TypeIds_Number:
+            dblLeft = (double)VarTo<JavascriptUInt64Number>(aLeft)->GetValue();
+            dblRight = JavascriptNumber::GetValue(aRight);
+            goto CompareDoubles;
+        case TypeIds_Int64Number:
             {
                 unsigned long leftValue = VarTo<JavascriptUInt64Number>(aLeft)->GetValue();
                 long rightValue = VarTo<JavascriptInt64Number>(aRight)->GetValue();
                 // TODO: yongqu to review whether we need to check for neg value
-                *value = (/* rightValue >= 0 && */leftValue == (unsigned long)rightValue);
+                *value = (/* rightValue >= 0 && */ leftValue == (unsigned long)rightValue);
                 return TRUE;
             }
-            case TypeIds_UInt64Number:
+        case TypeIds_UInt64Number:
             {
                 unsigned long leftValue = VarTo<JavascriptUInt64Number>(aLeft)->GetValue();
                 unsigned long rightValue = VarTo<JavascriptUInt64Number>(aRight)->GetValue();
                 *value = leftValue == rightValue;
                 return TRUE;
             }
-            }
-            break;
-        case TypeIds_Number:
-            switch (rightType)
-            {
-            case TypeIds_Undefined:
-            case TypeIds_Null:
-            case TypeIds_Symbol:
-                goto ReturnFalse;
-            case TypeIds_Integer:
-                dblLeft = JavascriptNumber::GetValue(aLeft);
-                dblRight = TaggedInt::ToDouble(aRight);
-                goto CompareDoubles;
-            case TypeIds_Number:
-                dblLeft = JavascriptNumber::GetValue(aLeft);
-                dblRight = JavascriptNumber::GetValue(aRight);
-                goto CompareDoubles;
-            case TypeIds_Boolean:
-            case TypeIds_String:
-                dblLeft = JavascriptNumber::GetValue(aLeft);
-                dblRight = JavascriptConversion::ToNumber(aRight, requestContext);
-                goto CompareDoubles;
-            default:
-                goto RedoRight;
-            }
-            break;
-        case TypeIds_String:
-            switch (rightType)
-            {
-            case TypeIds_Undefined:
-            case TypeIds_Null:
-            case TypeIds_Symbol:
-                goto ReturnFalse;
-            case TypeIds_String:
-                *value = JavascriptString::Equals(UnsafeVarTo<JavascriptString>(aLeft), UnsafeVarTo<JavascriptString>(aRight));
-                return TRUE;
-            case TypeIds_Number:
-            case TypeIds_Integer:
-            case TypeIds_Boolean:
-                dblLeft = JavascriptConversion::ToNumber(aLeft, requestContext);
-                dblRight = JavascriptConversion::ToNumber(aRight, requestContext);
-                goto CompareDoubles;
-            default:
-                goto RedoRight;
-            }
-        case TypeIds_Boolean:
-            switch (rightType)
-            {
-            case TypeIds_Undefined:
-            case TypeIds_Null:
-            case TypeIds_Symbol:
-                goto ReturnFalse;
-            case TypeIds_Boolean:
-                *value = VarTo<JavascriptBoolean>(aLeft)->GetValue() == VarTo<JavascriptBoolean>(aRight)->GetValue();
-                return TRUE;
-            case TypeIds_Number:
-            case TypeIds_Integer:
-            case TypeIds_String:
-                dblLeft = JavascriptConversion::ToNumber(aLeft, requestContext);
-                dblRight = JavascriptConversion::ToNumber(aRight, requestContext);
-                goto CompareDoubles;
-            default:
-                goto RedoRight;
-            }
-            break;
-
-        case TypeIds_Symbol:
-            switch (rightType)
-            {
-            case TypeIds_Undefined:
-            case TypeIds_Null:
-            case TypeIds_Number:
-            case TypeIds_Integer:
-            case TypeIds_String:
-            case TypeIds_Boolean:
-                goto ReturnFalse;
-            case TypeIds_Symbol:
-                *value = (aLeft == aRight);
-                Assert((UnsafeVarTo<JavascriptSymbol>(aLeft)->GetValue() == UnsafeVarTo<JavascriptSymbol>(aRight)->GetValue()) == *value);
-                return TRUE;
-            case TypeIds_SymbolObject:
-                *value = (aLeft == UnsafeVarTo<JavascriptSymbolObject>(aRight)->Unwrap());
-                Assert((UnsafeVarTo<JavascriptSymbol>(aLeft)->GetValue() == UnsafeVarTo<JavascriptSymbolObject>(aRight)->GetValue()) == *value);
-                return TRUE;
-            default:
-                goto RedoRight;
-            }
-            break;
-
-        case TypeIds_Function:
-            if (rightType == TypeIds_Function)
-            {
-                goto ReturnFalse;
-            }
-            // Fall through to do normal object comparison on function object.
-        default:
-            switch (rightType)
-            {
-            case TypeIds_Undefined:
-            case TypeIds_Null:
-                // Falsy objects are == null and == undefined.
-                *value = this->type->IsFalsy();
-                return TRUE;
-            case TypeIds_Boolean:
-            case TypeIds_Integer:
-            case TypeIds_Number:
-            case TypeIds_String:
-            case TypeIds_Symbol:
-                goto RedoLeft;
-            default:
-                goto ReturnFalse;
-            }
         }
+        break;
+    case TypeIds_Number:
+        switch (rightType) {
+        case TypeIds_Undefined:
+        case TypeIds_Null:
+        case TypeIds_Symbol:
+            goto ReturnFalse;
+        case TypeIds_Integer:
+            dblLeft = JavascriptNumber::GetValue(aLeft);
+            dblRight = TaggedInt::ToDouble(aRight);
+            goto CompareDoubles;
+        case TypeIds_Number:
+            dblLeft = JavascriptNumber::GetValue(aLeft);
+            dblRight = JavascriptNumber::GetValue(aRight);
+            goto CompareDoubles;
+        case TypeIds_Boolean:
+        case TypeIds_String:
+            dblLeft = JavascriptNumber::GetValue(aLeft);
+            dblRight = JavascriptConversion::ToNumber(aRight, requestContext);
+            goto CompareDoubles;
+        default:
+            goto RedoRight;
+        }
+        break;
+    case TypeIds_String:
+        switch (rightType) {
+        case TypeIds_Undefined:
+        case TypeIds_Null:
+        case TypeIds_Symbol:
+            goto ReturnFalse;
+        case TypeIds_String:
+            *value =
+                JavascriptString::Equals(UnsafeVarTo<JavascriptString>(aLeft), UnsafeVarTo<JavascriptString>(aRight));
+            return TRUE;
+        case TypeIds_Number:
+        case TypeIds_Integer:
+        case TypeIds_Boolean:
+            dblLeft = JavascriptConversion::ToNumber(aLeft, requestContext);
+            dblRight = JavascriptConversion::ToNumber(aRight, requestContext);
+            goto CompareDoubles;
+        default:
+            goto RedoRight;
+        }
+    case TypeIds_Boolean:
+        switch (rightType) {
+        case TypeIds_Undefined:
+        case TypeIds_Null:
+        case TypeIds_Symbol:
+            goto ReturnFalse;
+        case TypeIds_Boolean:
+            *value = VarTo<JavascriptBoolean>(aLeft)->GetValue() == VarTo<JavascriptBoolean>(aRight)->GetValue();
+            return TRUE;
+        case TypeIds_Number:
+        case TypeIds_Integer:
+        case TypeIds_String:
+            dblLeft = JavascriptConversion::ToNumber(aLeft, requestContext);
+            dblRight = JavascriptConversion::ToNumber(aRight, requestContext);
+            goto CompareDoubles;
+        default:
+            goto RedoRight;
+        }
+        break;
 
-    RedoLeft:
-        aLeft = JavascriptConversion::ToPrimitive<JavascriptHint::None>(aLeft, requestContext);
-        leftType = JavascriptOperators::GetTypeId(aLeft);
-        redoCount++;
-        goto Redo;
-    RedoRight:
-        aRight = JavascriptConversion::ToPrimitive<JavascriptHint::None>(aRight, requestContext);
-        rightType = JavascriptOperators::GetTypeId(aRight);
-        redoCount++;
-        goto Redo;
-    CompareDoubles:
-        *value = dblLeft == dblRight;
-        return TRUE;
-    ReturnFalse:
-        *value = FALSE;
-        return TRUE;
-    ReturnTrue:
-        *value = TRUE;
-        return TRUE;
+    case TypeIds_Symbol:
+        switch (rightType) {
+        case TypeIds_Undefined:
+        case TypeIds_Null:
+        case TypeIds_Number:
+        case TypeIds_Integer:
+        case TypeIds_String:
+        case TypeIds_Boolean:
+            goto ReturnFalse;
+        case TypeIds_Symbol:
+            *value = (aLeft == aRight);
+            Assert((UnsafeVarTo<JavascriptSymbol>(aLeft)->GetValue() ==
+                    UnsafeVarTo<JavascriptSymbol>(aRight)->GetValue()) == *value);
+            return TRUE;
+        case TypeIds_SymbolObject:
+            *value = (aLeft == UnsafeVarTo<JavascriptSymbolObject>(aRight)->Unwrap());
+            Assert((UnsafeVarTo<JavascriptSymbol>(aLeft)->GetValue() ==
+                    UnsafeVarTo<JavascriptSymbolObject>(aRight)->GetValue()) == *value);
+            return TRUE;
+        default:
+            goto RedoRight;
+        }
+        break;
+
+    case TypeIds_Function:
+        if (rightType == TypeIds_Function) {
+            goto ReturnFalse;
+        }
+        // Fall through to do normal object comparison on function object.
+    default:
+        switch (rightType) {
+        case TypeIds_Undefined:
+        case TypeIds_Null:
+            // Falsy objects are == null and == undefined.
+            *value = this->type->IsFalsy();
+            return TRUE;
+        case TypeIds_Boolean:
+        case TypeIds_Integer:
+        case TypeIds_Number:
+        case TypeIds_String:
+        case TypeIds_Symbol:
+            goto RedoLeft;
+        default:
+            goto ReturnFalse;
+        }
     }
 
-    RecyclableObject* RecyclableObject::ToObject(ScriptContext * requestContext)
-    {
-        AssertMsg(JavascriptOperators::IsObject(this), "bad type object in conversion ToObject");
-        Assert(!CrossSite::NeedMarshalVar(this, requestContext));
-        return this;
-    }
+RedoLeft:
+    aLeft = JavascriptConversion::ToPrimitive<JavascriptHint::None>(aLeft, requestContext);
+    leftType = JavascriptOperators::GetTypeId(aLeft);
+    redoCount++;
+    goto Redo;
+RedoRight:
+    aRight = JavascriptConversion::ToPrimitive<JavascriptHint::None>(aRight, requestContext);
+    rightType = JavascriptOperators::GetTypeId(aRight);
+    redoCount++;
+    goto Redo;
+CompareDoubles:
+    *value = dblLeft == dblRight;
+    return TRUE;
+ReturnFalse:
+    *value = FALSE;
+    return TRUE;
+ReturnTrue:
+    *value = TRUE;
+    return TRUE;
+}
 
-    Var RecyclableObject::GetTypeOfString(ScriptContext * requestContext)
-    {
-        return requestContext->GetLibrary()->GetUnknownDisplayString();
-    }
+RecyclableObject *RecyclableObject::ToObject(ScriptContext *requestContext) {
+    AssertMsg(JavascriptOperators::IsObject(this), "bad type object in conversion ToObject");
+    Assert(!CrossSite::NeedMarshalVar(this, requestContext));
+    return this;
+}
 
-    BOOL RecyclableObject::GetRemoteTypeId(TypeId * typeId)
-    {
-        return FALSE;
-    }
+Var RecyclableObject::GetTypeOfString(ScriptContext *requestContext) {
+    return requestContext->GetLibrary()->GetUnknownDisplayString();
+}
 
-    DynamicObject* RecyclableObject::GetRemoteObject()
-    {
-        return NULL;
-    }
+BOOL RecyclableObject::GetRemoteTypeId(TypeId *typeId) { return FALSE; }
 
-    Var RecyclableObject::GetHostDispatchVar()
-    {
-        Assert(FALSE);
-        return this->GetLibrary()->GetUndefined();
-    }
+DynamicObject *RecyclableObject::GetRemoteObject() { return NULL; }
 
-    JavascriptString* RecyclableObject::GetClassName(ScriptContext * requestContext)
-    {
-        // we don't need this when not handling fastDOM.
-        Assert(0);
-        return NULL;
-    }
+Var RecyclableObject::GetHostDispatchVar() {
+    Assert(FALSE);
+    return this->GetLibrary()->GetUndefined();
+}
 
-    BOOL RecyclableObject::HasInstance(Var instance, ScriptContext* scriptContext, IsInstInlineCache* inlineCache)
-    {
-        JavascriptError::ThrowTypeError(scriptContext, JSERR_Operand_Invalid_NeedFunction, u"instanceof" /* TODO-ERROR: get arg name - aClass */);
-    }
+JavascriptString *RecyclableObject::GetClassName(ScriptContext *requestContext) {
+    // we don't need this when not handling fastDOM.
+    Assert(0);
+    return NULL;
+}
+
+BOOL RecyclableObject::HasInstance(Var instance, ScriptContext *scriptContext, IsInstInlineCache *inlineCache) {
+    JavascriptError::ThrowTypeError(scriptContext, JSERR_Operand_Invalid_NeedFunction,
+                                    u"instanceof" /* TODO-ERROR: get arg name - aClass */);
+}
 } // namespace Js

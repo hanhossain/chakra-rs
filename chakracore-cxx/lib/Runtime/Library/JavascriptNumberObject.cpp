@@ -42,18 +42,4 @@ namespace Js
         this->value = value;
     }
 
-    BOOL JavascriptNumberObject::GetDiagValueString(StringBuilder<ArenaAllocator>* stringBuilder, ScriptContext* requestContext)
-    {
-        ENTER_PINNED_SCOPE(JavascriptString, valueStr);
-        valueStr = JavascriptNumber::ToStringRadix10(this->GetValue(), GetScriptContext());
-        stringBuilder->Append(valueStr->GetString(), valueStr->GetLength());
-        LEAVE_PINNED_SCOPE();
-        return TRUE;
-    }
-
-    BOOL JavascriptNumberObject::GetDiagTypeString(StringBuilder<ArenaAllocator>* stringBuilder, ScriptContext* requestContext)
-    {
-        stringBuilder->AppendCppLiteral(u"Number, (Object)");
-        return TRUE;
-    }
-}
+    } // namespace Js

@@ -736,18 +736,6 @@ namespace Js
         }
     }
 
-    BOOL ArrayBuffer::GetDiagTypeString(StringBuilder<ArenaAllocator>* stringBuilder, ScriptContext* requestContext)
-    {
-        stringBuilder->AppendCppLiteral(u"Object, (ArrayBuffer)");
-        return TRUE;
-    }
-
-    BOOL ArrayBuffer::GetDiagValueString(StringBuilder<ArenaAllocator>* stringBuilder, ScriptContext* requestContext)
-    {
-        stringBuilder->AppendCppLiteral(u"[object ArrayBuffer]");
-        return TRUE;
-    }
-
     void ArrayBuffer::ReleaseBufferContent()
     {
         if (this->bufferContent != nullptr && this->bufferContent->GetBuffer() != nullptr)

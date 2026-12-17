@@ -31,8 +31,6 @@ namespace Js
         bool Delete(RecyclableObject* key);
         bool Has(RecyclableObject* key);
 
-        BOOL GetDiagTypeString(StringBuilder<ArenaAllocator>* stringBuilder, ScriptContext* requestContext) override;
-
         class EntryInfo
         {
         public:

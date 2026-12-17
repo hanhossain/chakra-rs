@@ -14,6 +14,7 @@ add_library (Chakra.Runtime.Types OBJECT
     PathTypeHandler.cpp
     PropertyDescriptor.cpp
     RecyclableObject.cpp
+    FfiRecyclableObject.cpp
     ScriptFunctionType.cpp
     SimpleDictionaryTypeHandler.cpp
     SimpleDictionaryUnorderedTypeHandler.cpp

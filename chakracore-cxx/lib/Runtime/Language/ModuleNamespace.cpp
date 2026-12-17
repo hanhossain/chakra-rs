@@ -339,18 +339,6 @@ namespace Js
         return TRUE;
     }
 
-    BOOL ModuleNamespace::GetDiagValueString(StringBuilder<ArenaAllocator>* stringBuilder, ScriptContext* requestContext)
-    {
-        stringBuilder->AppendCppLiteral(u"{ModuleNamespaceObject}");
-        return TRUE;
-    }
-
-    BOOL ModuleNamespace::GetDiagTypeString(StringBuilder<ArenaAllocator>* stringBuilder, ScriptContext* requestContext)
-    {
-        stringBuilder->AppendCppLiteral(u"Object, (ModuleNamespaceObject)");
-        return TRUE;
-    }
-
     Var ModuleNamespace::GetNSSlot(BigPropertyIndex propertyIndex)
     {
         Assert((uint)propertyIndex < static_cast<SourceTextModuleRecord*>(static_cast<ModuleRecordBase*>(moduleRecord))->GetLocalExportCount());

@@ -14,18 +14,6 @@ namespace Js
             enumerator, flags, requestContext, enumeratorCache);
     }
 
-    BOOL ArgumentsObject::GetDiagValueString(StringBuilder<ArenaAllocator>* stringBuilder, ScriptContext* requestContext)
-    {
-        stringBuilder->AppendCppLiteral(u"{...}");
-        return TRUE;
-    }
-
-    BOOL ArgumentsObject::GetDiagTypeString(StringBuilder<ArenaAllocator>* stringBuilder, ScriptContext* requestContext)
-    {
-        stringBuilder->AppendCppLiteral(u"Object, (Arguments)");
-        return TRUE;
-    }
-
     HeapArgumentsObject::HeapArgumentsObject(DynamicType * type) : ArgumentsObject(type), frameObject(nullptr), formalCount(0),
         numOfArguments(0), callerDeleted(false), deletedArgs(nullptr)
     {

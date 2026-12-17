@@ -4,6 +4,7 @@
 //-------------------------------------------------------------------------------------------------------
 
 #pragma once
+#include "Library/ImplicitCallFlags.h"
 
 class JITTimeProfileInfo
 {

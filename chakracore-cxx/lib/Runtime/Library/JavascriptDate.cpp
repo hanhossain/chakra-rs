@@ -1567,19 +1567,4 @@ namespace Js
         return DynamicObject::ToPrimitive(hint, result, requestContext);
     }
 
-    BOOL JavascriptDate::GetDiagValueString(StringBuilder<ArenaAllocator>* stringBuilder, ScriptContext* requestContext)
-    {
-        ENTER_PINNED_SCOPE(JavascriptString, valueStr);
-        valueStr = this->m_date.GetString(
-            DateImplementation::DateStringFormat::Default, requestContext);
-        stringBuilder->Append(valueStr->GetString(), valueStr->GetLength());
-        LEAVE_PINNED_SCOPE();
-        return TRUE;
-    }
-
-    BOOL JavascriptDate::GetDiagTypeString(StringBuilder<ArenaAllocator>* stringBuilder, ScriptContext* requestContext)
-    {
-        stringBuilder->AppendCppLiteral(u"Object, (Date)");
-        return TRUE;
-    }
-} // namespace Js
+    } // namespace Js

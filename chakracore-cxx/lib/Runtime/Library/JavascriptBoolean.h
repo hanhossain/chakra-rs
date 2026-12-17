@@ -38,8 +38,6 @@ namespace Js
         static Var OP_LdFalse(ScriptContext* scriptContext);
 
         BOOL Equals(Var other, BOOL* value, ScriptContext * requestContext) override;
-        BOOL GetDiagValueString(StringBuilder<ArenaAllocator>* stringBuilder, ScriptContext* requestContext) override;
-        BOOL GetDiagTypeString(StringBuilder<ArenaAllocator>* stringBuilder, ScriptContext* requestContext) override;
         RecyclableObject * ToObject(ScriptContext * requestContext) override;
         Var GetTypeOfString(ScriptContext * requestContext) override;
         // should never be called, JavascriptConversion::ToPrimitive() short-circuits and returns input value

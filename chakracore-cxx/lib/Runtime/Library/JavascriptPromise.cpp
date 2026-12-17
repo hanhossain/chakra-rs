@@ -115,20 +115,7 @@ namespace Js
         *reject = library->CreatePromiseResolveOrRejectFunction(EntryResolveOrRejectFunction, promise, true, alreadyResolvedRecord);
     }
 
-    BOOL JavascriptPromise::GetDiagValueString(StringBuilder<ArenaAllocator>* stringBuilder, ScriptContext* requestContext)
-    {
-        stringBuilder->AppendCppLiteral(u"[...]");
-
-        return TRUE;
-    }
-
-    BOOL JavascriptPromise::GetDiagTypeString(StringBuilder<ArenaAllocator>* stringBuilder, ScriptContext* requestContext)
-    {
-        stringBuilder->AppendCppLiteral(u"Promise");
-        return TRUE;
-    }
-
-    JavascriptPromiseReactionList* JavascriptPromise::GetReactions()
+    JavascriptPromiseReactionList * JavascriptPromise::GetReactions()
     {
         return this->reactions;
     }

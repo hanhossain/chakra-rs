@@ -2,51 +2,36 @@
 // Copyright (C) Microsoft. All rights reserved.
 // Licensed under the MIT license. See LICENSE.txt file in the project root for full license information.
 //-------------------------------------------------------------------------------------------------------
-
-
-using namespace Js;
+namespace Js {
+template <typename T>
+ThreadCacheRegistry<T>::ThreadCacheRegistry(_In_ PageAllocator *pageAllocator)
+    : arena(u"PrototypeChainCacheRegistry", pageAllocator, Throw::OutOfMemory) {}
 
 template <typename T>
-ThreadCacheRegistry<T>::ThreadCacheRegistry(_In_ PageAllocator* pageAllocator) :
-    arena(u"PrototypeChainCacheRegistry", pageAllocator, Throw::OutOfMemory)
-{
-}
-
-template <typename T>
-ScriptCacheRegistry<T>**
-ThreadCacheRegistry<T>::Register(_In_ ScriptCacheRegistry<T>* cache)
-{
+ScriptCacheRegistry<T> **ThreadCacheRegistry<T>::Register(_In_ ScriptCacheRegistry<T> *cache) {
     return this->scriptRegistrations.PrependNode(&this->arena, cache);
 }
 
 template <typename T>
-void
-ThreadCacheRegistry<T>::Unregister(_In_ ScriptCacheRegistry<T>** registration)
-{
+void ThreadCacheRegistry<T>::Unregister(_In_ ScriptCacheRegistry<T> **registration) {
     this->scriptRegistrations.RemoveElement(&this->arena, registration);
 }
 
 template <typename T>
-void
-ThreadCacheRegistry<T>::Reset()
-{
+void ThreadCacheRegistry<T>::Reset() {
     this->scriptRegistrations.Reset();
 }
 
 template <typename T>
-void
-ThreadCacheRegistry<T>::Clear()
-{
+void ThreadCacheRegistry<T>::Clear() {
     bool hasItem = false;
-    FOREACH_DLISTBASE_ENTRY(ScriptCacheRegistry<T>*, registration, &this->scriptRegistrations)
-    {
+    FOREACH_DLISTBASE_ENTRY(ScriptCacheRegistry<T> *, registration, &this->scriptRegistrations) {
         registration->Clear(true /* isThreadClear */);
         hasItem = true;
     }
     NEXT_DLISTBASE_ENTRY;
 
-    if (!hasItem)
-    {
+    if (!hasItem) {
         return;
     }
 
@@ -55,48 +40,34 @@ ThreadCacheRegistry<T>::Clear()
 }
 
 template <typename T>
-ScriptCacheRegistry<T>::ScriptCacheRegistry(_In_ ScriptContext* scriptContext, _In_ ThreadCacheRegistry<T>* threadRegistry) :
-    threadRegistry(threadRegistry),
-    scriptContext(scriptContext),
-    cache(nullptr),
-    registration(nullptr)
-{
-}
+ScriptCacheRegistry<T>::ScriptCacheRegistry(_In_ ScriptContext *scriptContext,
+                                            _In_ ThreadCacheRegistry<T> *threadRegistry)
+    : threadRegistry(threadRegistry), scriptContext(scriptContext), cache(nullptr), registration(nullptr) {}
 
 template <typename T>
-void
-AssignCache(_In_ T* cache)
-{
+void AssignCache(_In_ T *cache) {
     Assert(this->cache == nullptr);
     this->cache = cache;
 }
 
 template <typename T>
-void
-ScriptCacheRegistry<T>::Register()
-{
+void ScriptCacheRegistry<T>::Register() {
     Assert(this->cache != nullptr);
-    if (this->registration == nullptr)
-    {
+    if (this->registration == nullptr) {
         this->registration = this->threadRegistry->Register(this);
     }
 }
 
 template <typename T>
-void
-ScriptCacheRegistry<T>::Clear(bool isThreadClear)
-{
-    if (this->registration != nullptr)
-    {
+void ScriptCacheRegistry<T>::Clear(bool isThreadClear) {
+    if (this->registration != nullptr) {
         Assert(this->cache);
-        if (!this->scriptContext->IsFinalized())
-        {
+        if (!this->scriptContext->IsFinalized()) {
             // If ScriptContext is finalized, then cache may be freed so we shouldn't clear it
             this->cache->Clear();
         }
         // Thread clear will reset the registry, so we don't need to call unregister
-        if (!isThreadClear)
-        {
+        if (!isThreadClear) {
             this->threadRegistry->Unregister(this->registration);
         }
         this->registration = nullptr;
@@ -104,32 +75,22 @@ ScriptCacheRegistry<T>::Clear(bool isThreadClear)
 }
 
 template <typename T>
-void
-ScriptCacheRegistry<T>::AssignCache(_In_ T* cache)
-{
+void ScriptCacheRegistry<T>::AssignCache(_In_ T *cache) {
     Assert(this->cache == nullptr);
     this->cache = cache;
 }
 
 template <typename T>
-PrototypeChainCache<T>::PrototypeChainCache(_In_ Recycler * recycler) :
-    scriptRegistry(nullptr),
-    types(recycler)
-{
-}
+PrototypeChainCache<T>::PrototypeChainCache(_In_ Recycler *recycler) : scriptRegistry(nullptr), types(recycler) {}
 
 template <typename T>
-void
-PrototypeChainCache<T>::Initialize(_In_ ScriptCacheRegistry<PrototypeChainCache<T>>* scriptRegistry)
-{
+void PrototypeChainCache<T>::Initialize(_In_ ScriptCacheRegistry<PrototypeChainCache<T>> *scriptRegistry) {
     this->scriptRegistry = scriptRegistry;
     scriptRegistry->AssignCache(this);
 }
 
 template <typename T>
-void
-PrototypeChainCache<T>::Register(_In_ Type* type)
-{
+void PrototypeChainCache<T>::Register(_In_ Type *type) {
     Assert(type);
     Assert(type->GetScriptContext() == scriptRegistry->GetScriptContext());
     Assert(!scriptRegistry->GetScriptContext()->IsClosed());
@@ -137,33 +98,26 @@ PrototypeChainCache<T>::Register(_In_ Type* type)
     T::RegistrationAssert(type);
 #endif
 
-    if (this->types.Count() == 0)
-    {
+    if (this->types.Count() == 0) {
         this->scriptRegistry->Register();
     }
     this->types.Add(type);
 }
 
 template <typename T>
-bool
-PrototypeChainCache<T>::Check(_In_ RecyclableObject* object)
-{
+bool PrototypeChainCache<T>::Check(_In_ RecyclableObject *object) {
     Assert(object);
-    if (object->GetType()->HasSpecialPrototype())
-    {
+    if (object->GetType()->HasSpecialPrototype()) {
         TypeId typeId = object->GetTypeId();
-        if (typeId == TypeIds_Null)
-        {
+        if (typeId == TypeIds_Null) {
             return true;
         }
-        if (typeId == TypeIds_Proxy)
-        {
+        if (typeId == TypeIds_Proxy) {
             return false;
         }
     }
 
-    if (!T::CheckObject(object))
-    {
+    if (!T::CheckObject(object)) {
         return false;
     }
 
@@ -171,13 +125,10 @@ PrototypeChainCache<T>::Check(_In_ RecyclableObject* object)
 }
 
 template <typename T>
-bool
-PrototypeChainCache<T>::CheckProtoChain(_In_ RecyclableObject* prototype)
-{
+bool PrototypeChainCache<T>::CheckProtoChain(_In_ RecyclableObject *prototype) {
     Assert(prototype);
 
-    if (T::IsCached(prototype))
-    {
+    if (T::IsCached(prototype)) {
         Assert(CheckProtoChainInternal(prototype));
         return true;
     }
@@ -185,9 +136,7 @@ PrototypeChainCache<T>::CheckProtoChain(_In_ RecyclableObject* prototype)
 }
 
 template <typename T>
-bool
-PrototypeChainCache<T>::CheckProtoChainInternal(RecyclableObject* prototype)
-{
+bool PrototypeChainCache<T>::CheckProtoChainInternal(RecyclableObject *prototype) {
     Assert(prototype);
 
     Type *const originalType = prototype->GetType();
@@ -195,24 +144,19 @@ PrototypeChainCache<T>::CheckProtoChainInternal(RecyclableObject* prototype)
 
     bool onlyOneScriptContext = true;
     TypeId typeId;
-    for (; (typeId = prototype->GetTypeId()) != TypeIds_Null; prototype = prototype->GetPrototype())
-    {
-        if (typeId == TypeIds_Proxy)
-        {
+    for (; (typeId = prototype->GetTypeId()) != TypeIds_Null; prototype = prototype->GetPrototype()) {
+        if (typeId == TypeIds_Proxy) {
             return false;
         }
-        if (prototype->GetScriptContext() != scriptContext)
-        {
+        if (prototype->GetScriptContext() != scriptContext) {
             onlyOneScriptContext = false;
         }
-        if (!T::CheckObject(prototype))
-        {
+        if (!T::CheckObject(prototype)) {
             return false;
         }
     }
 
-    if (onlyOneScriptContext)
-    {
+    if (onlyOneScriptContext) {
         // Technically, we could register all prototypes in the chain but this is good enough for now
         T::Cache(originalType);
     }
@@ -221,138 +165,178 @@ PrototypeChainCache<T>::CheckProtoChainInternal(RecyclableObject* prototype)
 }
 
 template <typename T>
-void
-PrototypeChainCache<T>::Clear()
-{
-    for (int i = 0; i < this->types.Count(); ++i)
-    {
+void PrototypeChainCache<T>::Clear() {
+    for (int i = 0; i < this->types.Count(); ++i) {
         T::ClearType(this->types.Item(i));
     }
     this->types.ClearAndZero();
 }
 
-void
-NoSpecialPropertyCache::ClearType(_In_ Type* type)
-{
-    type->SetThisAndPrototypesHaveNoSpecialProperties(false);
+void NoSpecialPropertyCache::ClearType(_In_ Type *type) { type->SetThisAndPrototypesHaveNoSpecialProperties(false); }
+
+bool NoSpecialPropertyCache::IsSpecialProperty(PropertyId propertyId) {
+    return propertyId == PropertyIds::_symbolToStringTag || propertyId == PropertyIds::_symbolToPrimitive ||
+        propertyId == PropertyIds::toString || propertyId == PropertyIds::valueOf;
 }
 
-bool
-NoSpecialPropertyCache::IsSpecialProperty(PropertyId propertyId)
-{
-    return propertyId == PropertyIds::_symbolToStringTag
-        || propertyId == PropertyIds::_symbolToPrimitive
-        || propertyId == PropertyIds::toString
-        || propertyId == PropertyIds::valueOf;
-}
-
-bool
-NoSpecialPropertyCache::IsSpecialProperty(_In_ PropertyRecord const* propertyRecord)
-{
+bool NoSpecialPropertyCache::IsSpecialProperty(_In_ PropertyRecord const *propertyRecord) {
     return IsSpecialProperty(propertyRecord->GetPropertyId());
 }
 
-bool
-NoSpecialPropertyCache::IsSpecialProperty(_In_ JavascriptString* propertyString)
-{
-    return BuiltInPropertyRecords::valueOf.Equals(propertyString)
-        || BuiltInPropertyRecords::toString.Equals(propertyString);
+bool NoSpecialPropertyCache::IsSpecialProperty(_In_ JavascriptString *propertyString) {
+    return BuiltInPropertyRecords::valueOf.Equals(propertyString) ||
+        BuiltInPropertyRecords::toString.Equals(propertyString);
 }
 
 // We can handle default initialization of toString/valueOf for Object.prototype,
 // so check if it's that's what is happening
-bool
-NoSpecialPropertyCache::IsDefaultSpecialProperty(
-    _In_ DynamicObject* instance,
-    _In_ JavascriptLibrary* library,
-    PropertyId propertyId)
-{
-    return instance == library->GetObjectPrototype()
-        && ((propertyId == PropertyIds::toString && !library->GetObjectToStringFunction())
-            || (propertyId == PropertyIds::valueOf && !library->GetObjectValueOfFunction()));
+bool NoSpecialPropertyCache::IsDefaultSpecialProperty(_In_ DynamicObject *instance, _In_ JavascriptLibrary *library,
+                                                      PropertyId propertyId) {
+    return instance == library->GetObjectPrototype() &&
+        ((propertyId == PropertyIds::toString && !library->GetObjectToStringFunction()) ||
+         (propertyId == PropertyIds::valueOf && !library->GetObjectValueOfFunction()));
 }
 
-bool
-NoSpecialPropertyCache::IsDefaultHandledSpecialProperty(PropertyId propertyId)
-{
+bool NoSpecialPropertyCache::IsDefaultHandledSpecialProperty(PropertyId propertyId) {
     return propertyId == PropertyIds::toString || propertyId == PropertyIds::valueOf;
 }
 
-bool
-NoSpecialPropertyCache::IsDefaultHandledSpecialProperty(_In_ PropertyRecord const* propertyRecord)
-{
+bool NoSpecialPropertyCache::IsDefaultHandledSpecialProperty(_In_ PropertyRecord const *propertyRecord) {
     return IsDefaultHandledSpecialProperty(propertyRecord->GetPropertyId());
 }
 
-bool
-NoSpecialPropertyCache::IsDefaultHandledSpecialProperty(_In_ JavascriptString* propertyString)
-{
+bool NoSpecialPropertyCache::IsDefaultHandledSpecialProperty(_In_ JavascriptString *propertyString) {
     return IsSpecialProperty(propertyString);
 }
 
-bool
-NoSpecialPropertyCache::IsCached(_In_ RecyclableObject* prototype)
-{
+bool NoSpecialPropertyCache::IsCached(_In_ RecyclableObject *prototype) {
     return prototype->GetType()->ThisAndPrototypesHaveNoSpecialProperties();
 }
 
-void
-NoSpecialPropertyCache::Cache(_In_ Type* type)
-{
-    type->SetThisAndPrototypesHaveNoSpecialProperties(true);
-}
+void NoSpecialPropertyCache::Cache(_In_ Type *type) { type->SetThisAndPrototypesHaveNoSpecialProperties(true); }
 
-bool
-NoSpecialPropertyCache::CheckObject(_In_ RecyclableObject* object)
-{
+bool NoSpecialPropertyCache::CheckObject(_In_ RecyclableObject *object) {
     return !object->HasAnySpecialProperties() && !object->HasDeferredTypeHandler();
 }
 
+bool NoSpecialPropertyCache::ProcessProperty(_In_ DynamicTypeHandler *typeHandler, PropertyAttributes attributes, ScriptContext *scriptContext) {
+    typeHandler->SetHasSpecialProperties();
+    if (typeHandler->GetFlags() & DynamicTypeHandler::IsPrototypeFlag) {
+        return true;
+    }
+    return false;
+}
+
 #if DBG
-void
-NoSpecialPropertyCache::RegistrationAssert(_In_ Type* type)
-{
+void NoSpecialPropertyCache::RegistrationAssert(_In_ Type *type) {
     Assert(type->ThisAndPrototypesHaveNoSpecialProperties());
 }
 #endif
 
-void
-OnlyWritablePropertyCache::ClearType(_In_ Type* type)
-{
+void OnlyWritablePropertyCache::ClearType(_In_ Type *type) {
     type->SetAreThisAndPrototypesEnsuredToHaveOnlyWritableDataProperties(false);
 }
 
-bool
-OnlyWritablePropertyCache::IsCached(_In_ RecyclableObject* prototype)
-{
+bool OnlyWritablePropertyCache::IsCached(_In_ RecyclableObject *prototype) {
     return prototype->GetType()->AreThisAndPrototypesEnsuredToHaveOnlyWritableDataProperties();
 }
 
-void
-OnlyWritablePropertyCache::Cache(_In_ Type* type)
-{
+void OnlyWritablePropertyCache::Cache(_In_ Type *type) {
     type->SetAreThisAndPrototypesEnsuredToHaveOnlyWritableDataProperties(true);
 }
 
-bool
-OnlyWritablePropertyCache::CheckObject(_In_ RecyclableObject* object)
-{
+bool OnlyWritablePropertyCache::CheckObject(_In_ RecyclableObject *object) {
     return object->HasOnlyWritableDataProperties();
 }
 
+template <typename KeyType>
+bool OnlyWritablePropertyCache::ProcessProperty(_In_ DynamicTypeHandler *typeHandler,
+                                                       PropertyAttributes attributes, _In_ KeyType propertyKey,
+                                                       ScriptContext *scriptContext) {
+    if (!(attributes & PropertyWritable)) {
+        typeHandler->ClearHasOnlyWritableDataProperties();
+        if (typeHandler->GetFlags() & DynamicTypeHandler::IsPrototypeFlag) {
+            PropertyId propertyId = DynamicTypeHandler::TMapKey_GetPropertyId(scriptContext, propertyKey);
+            scriptContext->InvalidateStoreFieldCaches(propertyId);
+            return true;
+        }
+    }
+    return false;
+}
+
+template <>
+bool OnlyWritablePropertyCache::ProcessProperty<Memory::WriteBarrierPtr<Js::PropertyRecord const>>(
+    DynamicTypeHandler *typeHandler, PropertyAttributes attributes,
+    Memory::WriteBarrierPtr<Js::PropertyRecord const> propertyKey, Js::ScriptContext *scriptContext) {
+    if (!(attributes & PropertyWritable)) {
+        typeHandler->ClearHasOnlyWritableDataProperties();
+        if (typeHandler->GetFlags() & DynamicTypeHandler::IsPrototypeFlag) {
+            PropertyId propertyId = DynamicTypeHandler::TMapKey_GetPropertyId(scriptContext, propertyKey);
+            scriptContext->InvalidateStoreFieldCaches(propertyId);
+            return true;
+        }
+    }
+    return false;
+}
+
+template <>
+bool OnlyWritablePropertyCache::ProcessProperty<Js::PropertyRecord const *>(Js::DynamicTypeHandler *typeHandler,
+                                                                            PropertyAttributes attributes,
+                                                                            Js::PropertyRecord const *propertyKey,
+                                                                            Js::ScriptContext *scriptContext) {
+    if (!(attributes & PropertyWritable)) {
+        typeHandler->ClearHasOnlyWritableDataProperties();
+        if (typeHandler->GetFlags() & DynamicTypeHandler::IsPrototypeFlag) {
+            PropertyId propertyId = DynamicTypeHandler::TMapKey_GetPropertyId(scriptContext, propertyKey);
+            scriptContext->InvalidateStoreFieldCaches(propertyId);
+            return true;
+        }
+    }
+    return false;
+}
+
+template <>
+bool OnlyWritablePropertyCache::ProcessProperty<Js::JavascriptString *>(Js::DynamicTypeHandler *typeHandler,
+                                                                        PropertyAttributes attributes,
+                                                                        Js::JavascriptString *propertyKey,
+                                                                        Js::ScriptContext *scriptContext) {
+    if (!(attributes & PropertyWritable)) {
+        typeHandler->ClearHasOnlyWritableDataProperties();
+        if (typeHandler->GetFlags() & DynamicTypeHandler::IsPrototypeFlag) {
+            PropertyId propertyId = DynamicTypeHandler::TMapKey_GetPropertyId(scriptContext, propertyKey);
+            scriptContext->InvalidateStoreFieldCaches(propertyId);
+            return true;
+        }
+    }
+    return false;
+}
+
+template <>
+bool OnlyWritablePropertyCache::ProcessProperty<int>(Js::DynamicTypeHandler *typeHandler, PropertyAttributes attributes,
+                                                     int propertyKey, Js::ScriptContext *scriptContext) {
+    if (!(attributes & PropertyWritable)) {
+        typeHandler->ClearHasOnlyWritableDataProperties();
+        if (typeHandler->GetFlags() & DynamicTypeHandler::IsPrototypeFlag) {
+            PropertyId propertyId = DynamicTypeHandler::TMapKey_GetPropertyId(scriptContext, propertyKey);
+            scriptContext->InvalidateStoreFieldCaches(propertyId);
+            return true;
+        }
+    }
+    return false;
+}
+
 #if DBG
-void
-OnlyWritablePropertyCache::RegistrationAssert(_In_ Type* type)
-{
+void OnlyWritablePropertyCache::RegistrationAssert(_In_ Type *type) {
     Assert(type->AreThisAndPrototypesEnsuredToHaveOnlyWritableDataProperties());
 }
 #endif
 
-template class Js::PrototypeChainCache<NoSpecialPropertyCache>;
-template class Js::PrototypeChainCache<OnlyWritablePropertyCache>;
+template class PrototypeChainCache<NoSpecialPropertyCache>;
+template class PrototypeChainCache<OnlyWritablePropertyCache>;
 
-template class Js::ScriptCacheRegistry<NoSpecialPropertyProtoChainCache>;
-template class Js::ScriptCacheRegistry<OnlyWritablePropertyProtoChainCache>;
+template class ScriptCacheRegistry<NoSpecialPropertyProtoChainCache>;
+template class ScriptCacheRegistry<OnlyWritablePropertyProtoChainCache>;
 
-template class Js::ThreadCacheRegistry<NoSpecialPropertyProtoChainCache>;
-template class Js::ThreadCacheRegistry<OnlyWritablePropertyProtoChainCache>;
+template class ThreadCacheRegistry<NoSpecialPropertyProtoChainCache>;
+template class ThreadCacheRegistry<OnlyWritablePropertyProtoChainCache>;
+} // namespace Js

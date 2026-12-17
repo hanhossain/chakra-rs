@@ -289,24 +289,7 @@ namespace Js
         return TRUE;
     }
 
-    BOOL JavascriptSymbol::GetDiagValueString(StringBuilder<ArenaAllocator>* stringBuilder, ScriptContext* requestContext)
-    {
-        if (this->GetValue())
-        {
-            stringBuilder->AppendCppLiteral(u"Symbol(");
-            stringBuilder->Append(this->GetValue()->GetBuffer(), this->GetValue()->GetLength());
-            stringBuilder->Append(u')');
-        }
-        return TRUE;
-    }
-
-    BOOL JavascriptSymbol::GetDiagTypeString(StringBuilder<ArenaAllocator>* stringBuilder, ScriptContext* requestContext)
-    {
-        stringBuilder->AppendCppLiteral(u"Symbol");
-        return TRUE;
-    }
-
-    RecyclableObject* JavascriptSymbol::ToObject(ScriptContext * requestContext)
+    RecyclableObject * JavascriptSymbol::ToObject(ScriptContext * requestContext)
     {
         return requestContext->GetLibrary()->CreateSymbolObject(this);
     }

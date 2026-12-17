@@ -4,6 +4,7 @@
 //-------------------------------------------------------------------------------------------------------
 #include "ByteCode/ByteCodeApi.h"
 #include "Exceptions/EvalDisabledException.h"
+#include "Base/SRCINFO.h"
 
 #include "Types/PropertyIndexRanges.h"
 #include "Types/SimpleDictionaryPropertyDescriptor.h"
@@ -1532,18 +1533,6 @@ LHexError:
             return this->hostObject->DeleteItem(index, flags);
         }
         return FALSE;
-    }
-
-    BOOL GlobalObject::GetDiagValueString(StringBuilder<ArenaAllocator>* stringBuilder, ScriptContext* requestContext)
-    {
-        stringBuilder->AppendCppLiteral(u"{...}");
-        return TRUE;
-    }
-
-    BOOL GlobalObject::GetDiagTypeString(StringBuilder<ArenaAllocator>* stringBuilder, ScriptContext* requestContext)
-    {
-        stringBuilder->AppendCppLiteral(u"Object, (Global)");
-        return TRUE;
     }
 
     BOOL GlobalObject::StrictEquals(Js::Var other, BOOL* value, ScriptContext * requestContext)

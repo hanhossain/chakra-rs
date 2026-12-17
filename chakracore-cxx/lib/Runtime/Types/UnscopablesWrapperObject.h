@@ -72,7 +72,8 @@ namespace Js
             BOOL Freeze() override { UNWRAP_FAILFAST(); return FALSE; };
             BOOL IsSealed() override { UNWRAP_FAILFAST(); return FALSE; };
             BOOL IsFrozen() override { UNWRAP_FAILFAST(); return FALSE; };
-            BOOL GetDiagValueString(StringBuilder<ArenaAllocator>* stringBuilder, ScriptContext* requestContext) override { UNWRAP_FAILFAST(); return FALSE; };
+
+            ;
             Var GetTypeOfString(ScriptContext * requestContext) override { UNWRAP_FAILFAST(); return RecyclableObject::GetTypeOfString(requestContext); };
     };
 

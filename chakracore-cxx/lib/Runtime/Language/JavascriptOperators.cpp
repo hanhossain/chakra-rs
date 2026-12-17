@@ -6740,14 +6740,14 @@ SetElementIHelper_INDEX_TYPE_IS_NUMBER:
         JIT_HELPER_END(OP_InitElemSetter);
     }
 
-    typename WriteBarrierFieldTypeTraits<Var>::Type* JavascriptOperators::OP_GetModuleExportSlotArrayAddress(uint moduleIndex, uint slotIndex, ScriptContextInfo* scriptContext)
+    Js::Var *JavascriptOperators::OP_GetModuleExportSlotArrayAddress(uint moduleIndex, uint slotIndex, ScriptContextInfo* scriptContext)
     {
         return scriptContext->GetModuleExportSlotArrayAddress(moduleIndex, slotIndex);
     }
 
-    typename WriteBarrierFieldTypeTraits<Var>::Type* JavascriptOperators::OP_GetModuleExportSlotAddress(uint moduleIndex, uint slotIndex, ScriptContext* scriptContext)
+    Js::Var *JavascriptOperators::OP_GetModuleExportSlotAddress(uint moduleIndex, uint slotIndex, ScriptContext* scriptContext)
     {
-        typename WriteBarrierFieldTypeTraits<Var>::Type* moduleRecordSlots = OP_GetModuleExportSlotArrayAddress(moduleIndex, slotIndex, scriptContext);
+        auto *moduleRecordSlots = OP_GetModuleExportSlotArrayAddress(moduleIndex, slotIndex, scriptContext);
         Assert(moduleRecordSlots != nullptr);
 
         return &moduleRecordSlots[slotIndex];
@@ -6755,7 +6755,7 @@ SetElementIHelper_INDEX_TYPE_IS_NUMBER:
 
     Var JavascriptOperators::OP_LdModuleSlot(uint moduleIndex, uint slotIndex, ScriptContext* scriptContext)
     {
-        typename WriteBarrierFieldTypeTraits<Var>::Type* addr = OP_GetModuleExportSlotAddress(moduleIndex, slotIndex, scriptContext);
+        Js::Var *addr = OP_GetModuleExportSlotAddress(moduleIndex, slotIndex, scriptContext);
 
         Assert(addr != nullptr);
 
@@ -6766,7 +6766,7 @@ SetElementIHelper_INDEX_TYPE_IS_NUMBER:
     {
         Assert(value != nullptr);
 
-        typename WriteBarrierFieldTypeTraits<Var>::Type* addr = OP_GetModuleExportSlotAddress(moduleIndex, slotIndex, scriptContext);
+        Js::Var *addr = OP_GetModuleExportSlotAddress(moduleIndex, slotIndex, scriptContext);
 
         Assert(addr != nullptr);
 

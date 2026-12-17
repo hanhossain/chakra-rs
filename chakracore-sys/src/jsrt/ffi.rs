@@ -1,4 +1,8 @@
-use crate::jsrt::{JsContext, JsError, JsRefGuard, JsString, JsrtContext};
+use crate::jsrt::JsError::JsErrorArgumentNotObject;
+use crate::jsrt::{JsContext, JsError, JsRefGuard, JsString};
+use crate::runtime::types::recyclable_object::{
+    RecyclableObject, VarIs_RecyclableObject, VarTo_RecyclableObject,
+};
 pub use bridge::{
     CVoid, JsErrorCode, JsModuleHostInfoKind, JsParseScriptAttributes, JsRuntimeAttributes,
     JsValueType,
@@ -6,27 +10,6 @@ pub use bridge::{
 use std::ffi::c_void;
 use std::fmt::Formatter;
 use std::ops::Deref;
-
-#[repr(transparent)]
-#[derive(Default, Copy, Clone)]
-pub struct JsContextRef(pub(crate) *mut c_void);
-
-impl JsContextRef {
-    pub fn is_null(&self) -> bool {
-        self.0.is_null()
-    }
-}
-
-unsafe impl cxx::ExternType for JsContextRef {
-    type Id = cxx::type_id!("JsContextRef");
-    type Kind = cxx::kind::Trivial;
-}
-
-impl From<*mut JsrtContext> for JsContextRef {
-    fn from(value: *mut JsrtContext) -> Self {
-        JsContextRef(value as *mut c_void)
-    }
-}
 
 #[repr(transparent)]
 #[derive(Default, Copy, Clone, Eq, PartialEq)]
@@ -69,11 +52,22 @@ impl JsValueRef {
     }
 
     pub fn get_context(&self) -> Result<JsContext, JsError> {
-        let mut context = JsContextRef::default();
+        let recyclable_object = self.as_recyclable_object()?;
+        let script_context = recyclable_object.get_script_context();
+        let mut context = std::ptr::null_mut();
         unsafe {
-            bridge::JsGetContextOfObject(*self, &raw mut context).as_result()?;
+            bridge::JsGetContextOfObject(script_context, &raw mut context).as_result()?;
         }
         Ok(JsContext(context))
+    }
+
+    fn as_recyclable_object(&self) -> Result<&RecyclableObject, JsError> {
+        if !VarIs_RecyclableObject(&self) {
+            return Err(JsErrorArgumentNotObject);
+        }
+
+        let obj = VarTo_RecyclableObject(&self);
+        Ok(obj)
     }
 }
 
@@ -194,7 +188,6 @@ pub(super) mod bridge {
 
     extern "C++" {
         include!("ChakraCore.h");
-        type JsContextRef = super::JsContextRef;
         type JsValueRef = super::JsValueRef;
         type JsPropertyIdRef = super::JsPropertyIdRef;
         type JsSourceContext = super::JsSourceContext;
@@ -211,6 +204,12 @@ pub(super) mod bridge {
     }
 
     extern "C++" {
+        type JsrtContext = crate::jsrt::context::JsrtContext;
+        #[namespace = "Js"]
+        type ScriptContext = crate::runtime::types::recyclable_object::ScriptContext;
+    }
+
+    extern "C++" {
         #[namespace = "chakra_rs"]
         type OptionalStr<'a> = crate::str_helper::OptionalStr<'a>;
     }
@@ -221,10 +220,10 @@ pub(super) mod bridge {
             func: unsafe fn(context: *mut CVoid) -> JsErrorCode,
             context: *mut CVoid,
         ) -> JsErrorCode;
-        fn JsSetCurrentContext(context: JsContextRef) -> JsErrorCode;
+        unsafe fn JsSetCurrentContext(context: *mut JsrtContext) -> JsErrorCode;
         unsafe fn JsGetContextOfObject(
-            object: JsValueRef,
-            context: *mut JsContextRef,
+            object: &ScriptContext,
+            context: *mut *mut JsrtContext,
         ) -> JsErrorCode;
         unsafe fn JsCreateString(content: &str, value: *mut JsValueRef) -> JsErrorCode;
         unsafe fn JsCreateObject(object: *mut JsValueRef) -> JsErrorCode;

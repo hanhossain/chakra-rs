@@ -159,7 +159,6 @@ namespace Js
         BOOL SetPrototypeTrap(RecyclableObject* newPrototype, bool showThrow, ScriptContext * requestContext);
         Var ToString(Js::ScriptContext* scriptContext);
 
-        BOOL GetDiagTypeString(StringBuilder<ArenaAllocator>* stringBuilder, ScriptContext* requestContext) override;
         RecyclableObject * ToObject(ScriptContext * requestContext) override;
         Var GetTypeOfString(ScriptContext* requestContext) override;
 

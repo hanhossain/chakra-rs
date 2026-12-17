@@ -25,9 +25,6 @@ namespace Js
 
         BOOL GetValue() const;
         void Initialize(JavascriptBoolean* value);
-
-        BOOL GetDiagValueString(StringBuilder<ArenaAllocator>* stringBuilder, ScriptContext* requestContext) override;
-        BOOL GetDiagTypeString(StringBuilder<ArenaAllocator>* stringBuilder, ScriptContext* requestContext) override;
     };
 
     template <> inline bool VarIsImpl<JavascriptBooleanObject>(RecyclableObject* obj)

@@ -38,8 +38,6 @@ namespace Js
         BOOL InitPropertyScoped(PropertyId propertyId, Var value) override;
         BOOL InitFuncScoped(PropertyId propertyId, Var value) override;
         BOOL DeleteItem(uint32_t index, PropertyOperationFlags flags) override;
-        BOOL GetDiagValueString(StringBuilder<ArenaAllocator>* stringBuilder, ScriptContext* requestContext) override;
-        BOOL GetDiagTypeString(StringBuilder<ArenaAllocator>* stringBuilder, ScriptContext* requestContext) override;
     };
 
     template <> bool VarIsImpl<ActivationObject>(RecyclableObject* instance);

@@ -4,6 +4,7 @@
 //-------------------------------------------------------------------------------------------------------
 
 #include "Core/CmdParser.h"
+#include "Base/SRCINFO.h"
 
 #ifdef ENABLE_WASM
 #include "Language/WebAssemblySource.h"

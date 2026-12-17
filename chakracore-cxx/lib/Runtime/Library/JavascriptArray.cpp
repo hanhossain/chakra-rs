@@ -8,6 +8,7 @@
 #include "Types/SpreadArgument.h"
 #include "Base/AutoDisableInterrupt.h"
 #include "Base/JsReentLock.h"
+#include "Library/ImplicitCallFlags.h"
 
 // TODO: Change this generic fatal error to the descriptive one.
 #define AssertAndFailFast(x) if (!(x)) { Assert(x); Js::Throw::FatalInternalError(); }
@@ -8301,9 +8302,9 @@ Case0:
             if (length > 1)
             {
                 uint32_t sepSize = 0;
-                char16_t szSeparator[Arrays::SeparatorBufferSize];
+                char16_t szSeparator[PlatformAgnostic::Arrays::SeparatorBufferSize];
 
-                bool hasLocaleSeparator = Arrays::GetLocaleSeparator(szSeparator, &sepSize, Arrays::SeparatorBufferSize);
+                bool hasLocaleSeparator = PlatformAgnostic::Arrays::GetLocaleSeparator(szSeparator, &sepSize, PlatformAgnostic::Arrays::SeparatorBufferSize);
 
                 JavascriptString* separator = nullptr;
 
@@ -12942,49 +12943,6 @@ Case0:
         JavascriptLibrary::CheckAndConvertCopyOnAccessNativeIntArray<Var>(this);
 #endif
         return enumerator->Initialize(nullptr, this, this, flags, requestContext, enumeratorCache);
-    }
-
-    BOOL JavascriptArray::GetDiagValueString(StringBuilder<ArenaAllocator>* stringBuilder, ScriptContext* requestContext)
-    {
-        stringBuilder->Append(u'[');
-
-        if (this->length < 10)
-        {
-            auto funcPtr = [&]()
-            {
-                ENTER_PINNED_SCOPE(JavascriptString, valueStr);
-                valueStr = JavascriptArray::JoinHelper(this, GetLibrary()->GetCommaDisplayString(), requestContext);
-                stringBuilder->Append(valueStr->GetString(), valueStr->GetLength());
-                LEAVE_PINNED_SCOPE();
-            };
-
-            if (!requestContext->GetThreadContext()->IsScriptActive())
-            {
-                BEGIN_JS_RUNTIME_CALL(requestContext);
-                {
-                    funcPtr();
-                }
-                END_JS_RUNTIME_CALL(requestContext);
-            }
-            else
-            {
-                funcPtr();
-            }
-        }
-        else
-        {
-            stringBuilder->AppendCppLiteral(u"...");
-        }
-
-        stringBuilder->Append(u']');
-
-        return TRUE;
-    }
-
-    BOOL JavascriptArray::GetDiagTypeString(StringBuilder<ArenaAllocator>* stringBuilder, ScriptContext* requestContext)
-    {
-        stringBuilder->AppendCppLiteral(u"Object, (Array)");
-        return TRUE;
     }
 
     bool JavascriptNativeArray::Is(TypeId typeId)

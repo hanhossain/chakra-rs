@@ -16,18 +16,4 @@ namespace Js
         return value;
     }
 
-    BOOL JavascriptSymbolObject::GetDiagValueString(StringBuilder<ArenaAllocator>* stringBuilder, ScriptContext* requestContext)
-    {
-        if (this->GetValue())
-        {
-            stringBuilder->Append(this->GetValue()->GetBuffer(), this->GetValue()->GetLength());
-        }
-        return TRUE;
-    }
-
-    BOOL JavascriptSymbolObject::GetDiagTypeString(StringBuilder<ArenaAllocator>* stringBuilder, ScriptContext* requestContext)
-    {
-        stringBuilder->AppendCppLiteral(u"Symbol, (Object)");
-        return TRUE;
-    }
-} // namespace Js
+    } // namespace Js

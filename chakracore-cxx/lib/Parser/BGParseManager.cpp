@@ -14,6 +14,7 @@
 #include "Base/ScriptContext.h"
 #include "ByteCodeSerializer.h"
 #include "Util/Pinned.h"
+#include "Base/SRCINFO.h"
 
 #define BGPARSE_FLAGS (fscrGlobalCode | fscrWillDeferFncParse | fscrCanDeferFncParse | fscrCreateParserState)
 
@@ -248,7 +249,7 @@ int32_t BGParseManager::GetParseResults(
     Js::ScriptContext* scriptContextUI,
     uint32_t cookie,
     LPCUTF8 pszSrc,
-    SRCINFO const * pSrcInfo,
+    Js::SRCINFO const * pSrcInfo,
     Js::FunctionBody** ppFunc,
     CompileScriptException* pse,
     size_t& srcLength,
@@ -506,7 +507,7 @@ void BGParseWorkItem::ParseUTF8Core(Js::ScriptContext* scriptContext)
         sourceContextInfo = scriptContext->CreateSourceContextInfo(this->cookie, this->path, std::u16string(this->path).length(), nullptr);
     }
 
-    SRCINFO si = {
+    Js::SRCINFO si = {
         sourceContextInfo,
         0, // dlnHost
         0, // ulColumnHost
@@ -574,7 +575,7 @@ void BGParseWorkItem::ParseUTF8Core(Js::ScriptContext* scriptContext)
 int32_t BGParseWorkItem::DeserializeParseResults(
     Js::ScriptContext* scriptContextUI,
     LPCUTF8 pszSrc,
-    SRCINFO const * pSrcInfo,
+    Js::SRCINFO const * pSrcInfo,
     Js::Utf8SourceInfo* utf8SourceInfo,
     Js::FunctionBody** functionBodyReturn,
     size_t& srcLength,

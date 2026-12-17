@@ -43,12 +43,6 @@ namespace Js
             return VarTo<RecyclableObject>(JavascriptTypedNumber::ToVar(this->GetValue(), requestContext));
         }
 
-        BOOL GetDiagTypeString(StringBuilder<ArenaAllocator>* stringBuilder, ScriptContext* requestContext) override
-        {
-            stringBuilder->AppendCppLiteral(u"Number, (Object)");
-            return TRUE;
-        }
-
         RecyclableObject * ToObject(ScriptContext * requestContext) override;
 
         Var GetTypeOfString(ScriptContext * requestContext) override {Assert(FALSE); return requestContext->GetLibrary()->GetNumberTypeDisplayString(); }

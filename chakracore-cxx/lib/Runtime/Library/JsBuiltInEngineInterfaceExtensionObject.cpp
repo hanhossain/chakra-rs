@@ -11,6 +11,7 @@
 #include "errstr.h"
 #include "ByteCode/ByteCodeDumper.h"
 #include "Base/JsReentLock.h"
+#include "Base/SRCINFO.h"
 
 #define IfFailAssertMsgAndThrowHr(op, msg) \
     if (FAILED(hr=(op))) \

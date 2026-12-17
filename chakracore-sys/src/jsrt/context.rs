@@ -1,11 +1,13 @@
+use crate::jsrt::JsError;
 use crate::jsrt::ffi::bridge;
-use crate::jsrt::{JsContextRef, JsError};
 pub use ffi::JsrtContext;
 
 #[cxx::bridge]
 mod ffi {
     unsafe extern "C++" {
         include!("JsrtContext.h");
+        /// Each script context contains its own global object, distinct from the global object in
+        /// other script contexts.
         type JsrtContext;
         type JsrtRuntime = crate::jsrt::runtime::JsrtRuntime;
         #[Self = JsrtContext]
@@ -15,12 +17,14 @@ mod ffi {
     }
 }
 
-pub struct JsContext(pub(super) JsContextRef);
+pub struct JsContext(pub(super) *mut JsrtContext);
 
 impl JsContext {
     pub fn set_current(self) -> Result<JsContextGuard, JsError> {
         let previous = JsrtContext::GetCurrent();
-        bridge::JsSetCurrentContext(self.0).as_result()?;
+        unsafe {
+            bridge::JsSetCurrentContext(self.0).as_result()?;
+        }
 
         Ok(JsContextGuard { previous })
     }
@@ -32,8 +36,10 @@ pub struct JsContextGuard {
 
 impl Drop for JsContextGuard {
     fn drop(&mut self) {
-        if let Err(err) = bridge::JsSetCurrentContext(self.previous.into()).as_result() {
-            tracing::warn!(?err, "Failed to reset context");
+        unsafe {
+            if let Err(err) = bridge::JsSetCurrentContext(self.previous).as_result() {
+                tracing::warn!(?err, "Failed to reset context");
+            }
         }
     }
 }

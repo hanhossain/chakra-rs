@@ -389,18 +389,6 @@ namespace Js
         return sharedContents != nullptr ? sharedContents->buffer : nullptr;
     }
 
-    BOOL SharedArrayBuffer::GetDiagTypeString(StringBuilder<ArenaAllocator>* stringBuilder, ScriptContext* requestContext)
-    {
-        stringBuilder->AppendCppLiteral(u"Object, (SharedArrayBuffer)");
-        return TRUE;
-    }
-
-    BOOL SharedArrayBuffer::GetDiagValueString(StringBuilder<ArenaAllocator>* stringBuilder, ScriptContext* requestContext)
-    {
-        stringBuilder->AppendCppLiteral(u"[object SharedArrayBuffer]");
-        return TRUE;
-    }
-
     JavascriptSharedArrayBuffer::JavascriptSharedArrayBuffer(DynamicType * type) :
         SharedArrayBuffer(type)
     {

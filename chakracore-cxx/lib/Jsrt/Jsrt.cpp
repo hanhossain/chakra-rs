@@ -17,6 +17,7 @@
 #include "Codex/Utf8Codex.h"
 
 #include "Library/ScriptFunction.h"
+#include "Base/SRCINFO.h"
 
 // Parser Includes
 #include "FfiThreadContext.h"
@@ -237,7 +238,7 @@ JsErrorCode chakracore::jsrt::JsRelease(_In_ JsRef ref, _Out_opt_ unsigned int *
 
 JsErrorCode chakracore::jsrt::JsRelease(const JsRef &ref) { return JsRelease(ref, nullptr); }
 
-JsErrorCode chakracore::jsrt::JsSetCurrentContext(_In_opt_ JsContextRef newContext)
+JsErrorCode chakracore::jsrt::JsSetCurrentContext(_In_opt_ JsrtContext *newContext)
 {
     VALIDATE_ENTER_CURRENT_THREAD();
 
@@ -254,7 +255,7 @@ JsErrorCode chakracore::jsrt::JsSetCurrentContext(_In_opt_ JsContextRef newConte
             return JsErrorInThreadServiceCallback;
         }
 
-        if (!JsrtContext::TrySetCurrent((JsrtContext *)newContext))
+        if (!JsrtContext::TrySetCurrent(newContext))
         {
             return JsErrorWrongThread;
         }
@@ -263,52 +264,13 @@ JsErrorCode chakracore::jsrt::JsSetCurrentContext(_In_opt_ JsContextRef newConte
     });
 }
 
-JsErrorCode chakracore::jsrt::JsGetContextOfObject(_In_ JsValueRef object, _Out_ JsContextRef *context)
+JsErrorCode chakracore::jsrt::JsGetContextOfObject(_In_ const Js::ScriptContext &scriptContext, _Out_ JsrtContext **context)
 {
-    VALIDATE_JSREF(object);
     PARAM_NOT_NULL(context);
 
     BEGIN_JSRT_NO_EXCEPTION
     {
-        if (!Js::VarIs<Js::RecyclableObject>(object))
-        {
-            RETURN_NO_EXCEPTION(JsErrorArgumentNotObject);
-        }
-        Js::RecyclableObject* obj = Js::VarTo<Js::RecyclableObject>(object);
-        *context = (JsContextRef)obj->GetScriptContext()->GetLibrary()->GetJsrtContext();
-    }
-    END_JSRT_NO_EXCEPTION
-}
-
-JsErrorCode chakracore::jsrt::JsGetContextData(_In_ JsContextRef context, _Out_ void **data)
-{
-    VALIDATE_JSREF(context);
-    PARAM_NOT_NULL(data);
-
-    BEGIN_JSRT_NO_EXCEPTION
-    {
-        if (!JsrtContext::Is(context))
-        {
-            RETURN_NO_EXCEPTION(JsErrorInvalidArgument);
-        }
-
-        *data = static_cast<JsrtContext *>(context)->GetExternalData();
-    }
-    END_JSRT_NO_EXCEPTION
-}
-
-JsErrorCode chakracore::jsrt::JsSetContextData(_In_ JsContextRef context, _In_ void *data)
-{
-    VALIDATE_JSREF(context);
-
-    BEGIN_JSRT_NO_EXCEPTION
-    {
-        if (!JsrtContext::Is(context))
-        {
-            RETURN_NO_EXCEPTION(JsErrorInvalidArgument);
-        }
-
-        static_cast<JsrtContext *>(context)->SetExternalData(data);
+        *context = (JsrtContext *)scriptContext.GetLibrary()->GetJsrtContext();
     }
     END_JSRT_NO_EXCEPTION
 }
@@ -2687,7 +2649,7 @@ JsErrorCode RunScriptCore(JsValueRef scriptSource, const byte *script, size_t cb
         const int chsize = (loadScriptFlag & LoadScriptFlag_Utf8Source) ?
             sizeof(utf8char_t) : sizeof(char16_t);
 
-        SRCINFO si = {
+        Js::SRCINFO si = {
             /* sourceContextInfo   */ sourceContextInfo,
             /* dlnHost             */ 0,
             /* ulColumnHost        */ 0,
@@ -2855,7 +2817,7 @@ JsErrorCode JsSerializeScriptCore(const byte *script, size_t cb,
         sourceContextInfo->nextLocalFunctionId = 0;
 
         const int chsize = (loadScriptFlag & LoadScriptFlag_Utf8Source) ? sizeof(utf8char_t) : sizeof(char16_t);
-        SRCINFO si = {
+        Js::SRCINFO si = {
             /* sourceContextInfo   */ sourceContextInfo,
             /* dlnHost             */ 0,
             /* ulColumnHost        */ 0,
@@ -2960,7 +2922,7 @@ JsErrorCode RunSerializedScriptCore(
 
         PARAM_NOT_NULL(sourceUrl);
         Js::ISourceHolder *sourceHolder = nullptr;
-        SRCINFO *hsi = nullptr;
+        Js::SRCINFO *hsi = nullptr;
 
         PARAM_NOT_NULL(scriptLoadCallback);
         PARAM_NOT_NULL(scriptUnloadCallback);
@@ -2982,7 +2944,7 @@ JsErrorCode RunSerializedScriptCore(
                     std::u16string(sourceUrl).length(), nullptr);
             }
 
-            SRCINFO si = {
+            Js::SRCINFO si = {
                 /* sourceContextInfo   */ sourceContextInfo,
                 /* dlnHost             */ 0,
                 /* ulColumnHost        */ 0,
@@ -3531,7 +3493,7 @@ JsErrorCode JsSerializeParserStateCore(
         const int chsize = (loadScriptFlag & LoadScriptFlag_Utf8Source) ?
             sizeof(utf8char_t) : sizeof(char16_t);
 
-        SRCINFO si = {
+        Js::SRCINFO si = {
             /* sourceContextInfo   */ sourceContextInfo,
             /* dlnHost             */ 0,
             /* ulColumnHost        */ 0,
@@ -3679,7 +3641,7 @@ JsErrorCode RunScriptWithParserStateCore(
         const int chsize = (loadScriptFlag & LoadScriptFlag_Utf8Source) ?
             sizeof(utf8char_t) : sizeof(char16_t);
 
-        SRCINFO si = {
+        Js::SRCINFO si = {
             /* sourceContextInfo   */ sourceContextInfo,
             /* dlnHost             */ 0,
             /* ulColumnHost        */ 0,

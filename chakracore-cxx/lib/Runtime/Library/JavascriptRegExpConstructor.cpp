@@ -457,18 +457,6 @@ namespace Js
         return JavascriptFunction::DeleteProperty(propertyNameString, flags);
     }
 
-    BOOL JavascriptRegExpConstructor::GetDiagValueString(StringBuilder<ArenaAllocator>* stringBuilder, ScriptContext* requestContext)
-    {
-        stringBuilder->AppendCppLiteral(JS_DIAG_VALUE_JavascriptRegExpConstructor);
-        return TRUE;
-    }
-
-    BOOL JavascriptRegExpConstructor::GetDiagTypeString(StringBuilder<ArenaAllocator>* stringBuilder, ScriptContext* requestContext)
-    {
-        stringBuilder->AppendCppLiteral(JS_DIAG_TYPE_JavascriptRegExpConstructor);
-        return TRUE;
-    }
-
     BOOL JavascriptRegExpConstructor::IsEnumerable(PropertyId propertyId)
     {
         switch (propertyId)

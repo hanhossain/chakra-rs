@@ -2,11 +2,16 @@
 // Copyright (C) Microsoft. All rights reserved.
 // Licensed under the MIT license. See LICENSE.txt file in the project root for full license information.
 //-------------------------------------------------------------------------------------------------------
-
 #pragma once
+#include "Common/VTableValue.h"
 
-class ScriptContextInfo
-{
+#include <cstdint>
+
+namespace Js {
+using Var = void *;
+}
+
+class ScriptContextInfo {
 public:
     virtual intptr_t GetNullAddr() const = 0;
     virtual intptr_t GetUndefinedAddr() const = 0;
@@ -40,18 +45,11 @@ public:
     virtual bool GetRecyclerAllowNativeCodeBumpAllocation() const = 0;
     virtual bool IsPRNGSeeded() const = 0;
     virtual intptr_t GetBuiltinFunctionsBaseAddr() const = 0;
-
     virtual intptr_t GetAddr() const = 0;
-
     virtual intptr_t GetVTableAddress(VTableValue vtableType) const = 0;
-
     virtual bool IsRecyclerVerifyEnabled() const = 0;
-    virtual uint GetRecyclerVerifyPad() const = 0;
-
+    virtual uint32_t GetRecyclerVerifyPad() const = 0;
     virtual bool IsClosed() const = 0;
-
-    virtual typename WriteBarrierFieldTypeTraits<Js::Var>::Type* GetModuleExportSlotArrayAddress(uint moduleIndex, uint slotIndex) = 0;
-
+    virtual Js::Var *GetModuleExportSlotArrayAddress(uint32_t moduleIndex, uint32_t slotIndex) = 0;
     virtual intptr_t GetChakraLibAddr() const = 0;
-
 };

@@ -183,28 +183,7 @@ namespace Js
         return true;
     }
 
-    BOOL JavascriptBoolean::GetDiagValueString(StringBuilder<ArenaAllocator>* stringBuilder, ScriptContext* requestContext)
-    {
-        if (this->GetValue())
-        {
-            JavascriptString* trueDisplayString = GetLibrary()->GetTrueDisplayString();
-            stringBuilder->Append(trueDisplayString->GetString(), trueDisplayString->GetLength());
-        }
-        else
-        {
-            JavascriptString* falseDisplayString = GetLibrary()->GetFalseDisplayString();
-            stringBuilder->Append(falseDisplayString->GetString(), falseDisplayString->GetLength());
-        }
-        return TRUE;
-    }
-
-    BOOL JavascriptBoolean::GetDiagTypeString(StringBuilder<ArenaAllocator>* stringBuilder, ScriptContext* requestContext)
-    {
-        stringBuilder->AppendCppLiteral(u"Boolean");
-        return TRUE;
-    }
-
-    RecyclableObject* JavascriptBoolean::ToObject(ScriptContext * requestContext)
+    RecyclableObject * JavascriptBoolean::ToObject(ScriptContext * requestContext)
     {
         return requestContext->GetLibrary()->CreateBooleanObject(this->GetValue() ? true : false);
     }

@@ -174,9 +174,6 @@ namespace Js
         void SetObjectNoDetachCheck(RecyclableObject* arraySource, uint32_t targetLength, uint32_t offset = 0);
         void Set(TypedArrayBase* typedArraySource, uint32_t offset = 0);
 
-        BOOL GetDiagValueString(StringBuilder<ArenaAllocator>* stringBuilder, ScriptContext* requestContext) override;
-        BOOL GetDiagTypeString(StringBuilder<ArenaAllocator>* stringBuilder, ScriptContext* requestContext) override;
-
         static bool TryGetLengthForOptimizedTypedArray(const Var var, uint32_t *const lengthRef, TypeId *const typeIdRef);
         BOOL ValidateIndexAndDirectSetItem(Js::Var index, Js::Var value, bool * isNumericIndex);
         uint32_t ValidateAndReturnIndex(Js::Var index, bool * skipOperation, bool * isNumericIndex);

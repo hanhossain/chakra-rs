@@ -5,6 +5,8 @@
 #pragma once
 #include "Base/AutoReentrancyHandler.h"
 #include "Base/ThreadContextFlags.h"
+#include "Language/ThreadCacheRegistry.h"
+#include "Library/ImplicitCallFlags.h"
 
 #include <memory>
 
@@ -15,8 +17,6 @@ namespace Js
     class CodeGenRecyclableData;
     class DelayedFreeArrayBuffer;
 }
-
-using namespace PlatformAgnostic;
 
 struct IAuthorFileContext;
 
@@ -788,7 +788,7 @@ private:
     size_t nativeCodeSize;
     size_t sourceCodeSize;
 
-    DateTime::HiResTimer hTimer;
+    PlatformAgnostic::DateTime::HiResTimer hTimer;
 
     int stackProbeCount;
     // Count stack probes and poll for continuation every n probes
@@ -986,7 +986,7 @@ public:
     void CloseForJSRT();
 
     void ShutdownThreads();
-    DateTime::HiResTimer * GetHiResTimer();
+    PlatformAgnostic::DateTime::HiResTimer * GetHiResTimer();
     ArenaAllocator * GetThreadAlloc();
     static std::recursive_mutex& GetMutex();
 

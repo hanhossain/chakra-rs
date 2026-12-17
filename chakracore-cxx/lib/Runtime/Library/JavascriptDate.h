@@ -141,8 +141,6 @@ namespace Js
         static JavascriptString* ToString(JavascriptDate* date, ScriptContext* requestContext);
 
         BOOL ToPrimitive(JavascriptHint hint, Var* result, ScriptContext * requestContext) override;
-        BOOL GetDiagValueString(StringBuilder<ArenaAllocator>* stringBuilder, ScriptContext* requestContext) override;
-        BOOL GetDiagTypeString(StringBuilder<ArenaAllocator>* stringBuilder, ScriptContext* requestContext) override;
 
     private:
         static Var GetDateData(JavascriptDate* date, DateImplementation::DateData dd, ScriptContext* scriptContext);

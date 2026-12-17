@@ -7,6 +7,11 @@
 // Runtime.h has both definitions and #include other runtime files.
 // Definitions here are extracted definitions (not #include's) from Runtime.h that core Runtime .h's can be used without #including full Runtime.h
 
+#include "Library/DescriptorFlags.h"
+#include "Library/JavascriptHint.h"
+#include "Library/PropertyIds.h"
+#include "Library/TagConstants.h"
+
 const extern int TotalNumberOfBuiltInProperties;
 
 #define PolymorphicInlineCacheShift 6 // On 64 bit architectures, the least 6 significant bits of a DynamicTypePointer is 0
@@ -77,26 +82,10 @@ namespace Js
         ObjectSlotAttr_Setter =       ObjectSlotAttr_All ^ ObjectSlotAttr_Deleted,   // an impossible value indicating "setter"
     };
 
-    BEGIN_ENUM_UINT(InternalPropertyIds)
-#define INTERNALPROPERTY(n) n,
-#include "Library/InternalPropertyList.h"
-        Count,
-    END_ENUM_UINT()
-
     inline BOOL IsInternalPropertyId(PropertyId propertyId)
     {
         return propertyId < InternalPropertyIds::Count;
     }
-
-    BEGIN_ENUM_UINT(PropertyIds)
-        _none = InternalPropertyIds::Count,
-#define ENTRY_INTERNAL_SYMBOL(n) n,
-#define ENTRY_SYMBOL(n, d) n,
-#define ENTRY(n) n,
-#define ENTRY2(n, s) n,
-#include "Base/JnDirectFields.h"
-        _countJSOnlyProperty,
-    END_ENUM_UINT()
 
     inline BOOL IsBuiltInPropertyId(PropertyId propertyId)
     {
@@ -113,24 +102,6 @@ namespace Js
     #define PropertyTypesAll                       (PropertyTypesHasSpecialProperties|PropertyTypesWritableDataOnly|PropertyTypesWritableDataOnlyDetection|PropertyTypesInlineSlotCapacityLocked)
     typedef unsigned char PropertyTypes;                 // Holds flags that represent general information about the types of properties
                                                          // handled by a type handler.
-    enum class JavascriptHint
-    {
-        None,                                   // no hint. use the default for that object
-        HintString = 0x00000001,               // 'string' hint in ToPrimitiveValue()
-        HintNumber = 0x00000002,               // 'number' hint
-    };
-
-    enum DescriptorFlags
-    {
-        None = 0x0,      // No data/accessor descriptor
-        Accessor = 0x1,  // An accessor descriptor is present
-        Data = 0x2,      // A data descriptor is present
-        Writable = 0x4,  // Data descriptor is writable
-        Const = 0x8,     // Data is const, meaning we throw on attempt to write to it
-        Proxy = 0x10,    // data returned from proxy.
-        None_NoProto = 0x20, // No data/accessor descriptor and stop traversing prototype chain
-        WritableData = Data | Writable // Data descriptor is writable
-    };
 
     BEGIN_ENUM_BYTE(BuiltinFunction)
 #define LIBRARY_FUNCTION(obj, name, argc, flags, entry) obj##_##name,
@@ -145,25 +116,6 @@ namespace Js
 
     typedef Var(*JavascriptMethod)(RecyclableObject*, CallInfo, ...);
     typedef Var(*ExternalMethod)(RecyclableObject*, CallInfo, Var*);
-
-
-    const uintptr_t AtomTag_Object    = 0x0;
-
-#if INT32VAR
-    // The 49th bit is set in this representation
-    const int32_t VarTag_Shift          = 48;
-    const uintptr_t AtomTag_IntPtr    = (((uintptr_t)0x1i64) << VarTag_Shift);
-    const int32_t AtomTag_Int32         = 0x0;     // lower 32-bits of a tagged integer
-    const uintptr_t AtomTag           = 0x1;
-    const int32_t AtomTag_Multiply      = 1;
-    const int32_t AtomTag_Pair          = 0x00010001;  // Pair of tags
-#else
-    const uintptr_t AtomTag_IntPtr    = 0x1;
-    const int32_t AtomTag_Int32         = 0x1;    // lower 32-bits of a tagged integer
-    const uintptr_t AtomTag           = 0x1;
-    const int32_t VarTag_Shift          = 1;
-    const int32_t AtomTag_Multiply      = 1 << VarTag_Shift;
-#endif
 
     const unsigned long FloatTag_Value       = 0xFFFCull << 48;
     const unsigned long VarMissingItemPattern = 0x00040002FFF80002; // Float-tagged representation of FloatMissingItemPattern

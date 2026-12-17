@@ -5,8 +5,6 @@
 #pragma once
 #include "Common/DateUtilities.h"
 
-using namespace PlatformAgnostic;
-
 namespace Js {
     struct SZS;
 
@@ -130,8 +128,8 @@ namespace Js {
         // ISO format.
         static bool TryParseIsoString(const char16_t *const str, const size_t length, double &timeValue, ScriptContext *scriptContext);
 
-        static JavascriptString* GetDateDefaultString(DateTime::YMD *pymd, TZD *ptzd,DateTimeFlag noDateTime,ScriptContext* scriptContext);
-        static JavascriptString* GetDateGmtString(DateTime::YMD *pymd,ScriptContext* scriptContext);
+        static JavascriptString* GetDateDefaultString(PlatformAgnostic::DateTime::YMD *pymd, TZD *ptzd,DateTimeFlag noDateTime,ScriptContext* scriptContext);
+        static JavascriptString* GetDateGmtString(PlatformAgnostic::DateTime::YMD *pymd,ScriptContext* scriptContext);
 
         static double DateFncUTC(ScriptContext* scriptContext, Arguments args);
         static bool FBig(char16_t ch);
@@ -252,16 +250,13 @@ namespace Js {
         }
 
         template <class StringBuilder, class ScriptContext, class NewStringBuilderFunc>
-        StringBuilder* GetDiagValueString(ScriptContext* scriptContext, NewStringBuilderFunc newStringBuilder);
-
-        template <class StringBuilder, class ScriptContext, class NewStringBuilderFunc>
-        static StringBuilder* GetDateDefaultString(DateTime::YMD *pymd, TZD *ptzd, DateTimeFlag noDateTime, ScriptContext* scriptContext, NewStringBuilderFunc newStringBuilder);
+        static StringBuilder* GetDateDefaultString(PlatformAgnostic::DateTime::YMD *pymd, TZD *ptzd, DateTimeFlag noDateTime, ScriptContext* scriptContext, NewStringBuilderFunc newStringBuilder);
 
     private:
         typename WriteBarrierFieldTypeTraits<double>::Type                   m_tvUtc;
         typename WriteBarrierFieldTypeTraits<double>::Type                   m_tvLcl;
-        typename WriteBarrierFieldTypeTraits<DateTime::YMD, _no_write_barrier_policy, _no_write_barrier_policy>::Type   m_ymdUtc;
-        typename WriteBarrierFieldTypeTraits<DateTime::YMD, _no_write_barrier_policy, _no_write_barrier_policy>::Type   m_ymdLcl;
+        typename WriteBarrierFieldTypeTraits<PlatformAgnostic::DateTime::YMD, _no_write_barrier_policy, _no_write_barrier_policy>::Type   m_ymdUtc;
+        typename WriteBarrierFieldTypeTraits<PlatformAgnostic::DateTime::YMD, _no_write_barrier_policy, _no_write_barrier_policy>::Type   m_ymdLcl;
         typename WriteBarrierFieldTypeTraits<TZD>::Type                      m_tzd;
         typename WriteBarrierFieldTypeTraits<uint32_t>::Type                   m_grfval; // Which fields are valid. m_tvUtc is always valid.
         typename WriteBarrierFieldTypeTraits<bool>::Type                     m_modified : 1; // Whether SetDateData was called on this class
@@ -328,26 +323,6 @@ namespace Js {
         return tvUtc;
     }
 
-    //
-    // Get diag value display for hybrid debugging.
-    //  StringBuilder: A Js::StringBuilder/CompoundString like class, used to build strings.
-    //  ScriptContext: A Js::ScriptContext like class, which provides fields needed by Date stringify.
-    //  NewStringBuilderFunc: A function that returns a StringBuilder*, used to create a StringBuilder.
-    //
-    template <class StringBuilder, class ScriptContext, class NewStringBuilderFunc>
-    StringBuilder* DateImplementation::GetDiagValueString(ScriptContext* scriptContext, NewStringBuilderFunc newStringBuilder)
-    {
-        if (JavascriptNumber::IsNan(m_tvUtc))
-        {
-            StringBuilder* bs = newStringBuilder(0);
-            bs->Append(JS_DISPLAY_STRING_INVALID_DATE);
-            return bs;
-        }
-
-        EnsureYmdLcl(scriptContext);
-        return GetDateDefaultString<StringBuilder>(&m_ymdLcl, &m_tzd, DateTimeFlag::None, scriptContext, newStringBuilder);
-    }
-
     const auto ConvertUInt32ToString_ZeroPad_4 = [](const uint32_t value, char16_t *const buffer, const CharCount charCapacity)
     {
         Assert(charCapacity >= 4);
@@ -389,7 +364,7 @@ namespace Js {
     //  NewStringBuilderFunc: A function that returns a StringBuilder*, used to create a StringBuilder.
     //
     template <class StringBuilder, class ScriptContext, class NewStringBuilderFunc>
-    StringBuilder* DateImplementation::GetDateDefaultString(DateTime::YMD *pymd, TZD *ptzd, DateTimeFlag noDateTime, ScriptContext* scriptContext, NewStringBuilderFunc newStringBuilder)
+    StringBuilder* DateImplementation::GetDateDefaultString(PlatformAgnostic::DateTime::YMD *pymd, TZD *ptzd, DateTimeFlag noDateTime, ScriptContext* scriptContext, NewStringBuilderFunc newStringBuilder)
     {
         int hour, min;
 

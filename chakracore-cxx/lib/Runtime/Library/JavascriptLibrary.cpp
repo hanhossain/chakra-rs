@@ -8,6 +8,7 @@
 #include <utility>
 
 #include "Library/JSON.h"
+#include "Library/ImplicitCallFlags.h"
 #include "Types/MissingPropertyTypeHandler.h"
 #include "Types/NullTypeHandler.h"
 #include "Types/SimpleTypeHandler.h"
