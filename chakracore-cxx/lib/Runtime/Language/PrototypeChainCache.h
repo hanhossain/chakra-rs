@@ -4,43 +4,14 @@
 //-------------------------------------------------------------------------------------------------------
 
 #pragma once
+#include "Language/ScriptCacheRegistry.h"
+#include "Language/ThreadCacheRegistry.h"
 
 namespace Js {
 template <typename T>
 class PrototypeChainCache;
 template <typename T>
 class ScriptCacheRegistry;
-
-template <typename T>
-class ThreadCacheRegistry {
-public:
-    ThreadCacheRegistry(_In_ PageAllocator *pageAllocator);
-    ScriptCacheRegistry<T> **Register(_In_ ScriptCacheRegistry<T> *cache);
-    void Unregister(_In_ ScriptCacheRegistry<T> **cache);
-    void Clear();
-    void Reset();
-
-private:
-    ArenaAllocator arena;
-    DListBase<ScriptCacheRegistry<T> *> scriptRegistrations;
-};
-
-template <typename T>
-class ScriptCacheRegistry {
-public:
-    ScriptCacheRegistry(_In_ ScriptContext *scriptContext, _In_ ThreadCacheRegistry<T> *threadRegistry);
-    void Register();
-    void Clear(bool isThreadClear);
-    void AssignCache(_In_ T *cache);
-
-    ScriptContext *GetScriptContext() const { return scriptContext; }
-
-private:
-    T *cache;
-    ScriptCacheRegistry<T> **registration;
-    ThreadCacheRegistry<T> *threadRegistry;
-    ScriptContext *scriptContext;
-};
 
 template <typename T>
 class PrototypeChainCache {
@@ -91,6 +62,8 @@ public:
 #if DBG
     static void RegistrationAssert(_In_ Type *type);
 #endif
+private:
+    static bool ProcessProperty(_In_ DynamicTypeHandler *typeHandler, PropertyAttributes attributes, ScriptContext *scriptContext);
 };
 
 // This cache contains types ensured to have only writable data properties in it and all objects in its prototype chain
@@ -145,25 +118,7 @@ template <typename KeyType>
 inline bool NoSpecialPropertyCache::ProcessProperty(_In_ DynamicTypeHandler *typeHandler, PropertyAttributes attributes,
                                                     _In_ KeyType propertyKey, ScriptContext *scriptContext) {
     if (IsSpecialProperty(propertyKey)) {
-        typeHandler->SetHasSpecialProperties();
-        if (typeHandler->GetFlags() & DynamicTypeHandler::IsPrototypeFlag) {
-            return true;
-        }
-    }
-    return false;
-}
-
-template <typename KeyType>
-inline bool OnlyWritablePropertyCache::ProcessProperty(_In_ DynamicTypeHandler *typeHandler,
-                                                       PropertyAttributes attributes, _In_ KeyType propertyKey,
-                                                       ScriptContext *scriptContext) {
-    if (!(attributes & PropertyWritable)) {
-        typeHandler->ClearHasOnlyWritableDataProperties();
-        if (typeHandler->GetFlags() & DynamicTypeHandler::IsPrototypeFlag) {
-            PropertyId propertyId = DynamicTypeHandler::TMapKey_GetPropertyId(scriptContext, propertyKey);
-            scriptContext->InvalidateStoreFieldCaches(propertyId);
-            return true;
-        }
+        return ProcessProperty(typeHandler, attributes, scriptContext);
     }
     return false;
 }

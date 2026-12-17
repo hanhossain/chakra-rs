@@ -219,6 +219,14 @@ bool NoSpecialPropertyCache::CheckObject(_In_ RecyclableObject *object) {
     return !object->HasAnySpecialProperties() && !object->HasDeferredTypeHandler();
 }
 
+bool NoSpecialPropertyCache::ProcessProperty(_In_ DynamicTypeHandler *typeHandler, PropertyAttributes attributes, ScriptContext *scriptContext) {
+    typeHandler->SetHasSpecialProperties();
+    if (typeHandler->GetFlags() & DynamicTypeHandler::IsPrototypeFlag) {
+        return true;
+    }
+    return false;
+}
+
 #if DBG
 void NoSpecialPropertyCache::RegistrationAssert(_In_ Type *type) {
     Assert(type->ThisAndPrototypesHaveNoSpecialProperties());
@@ -239,6 +247,82 @@ void OnlyWritablePropertyCache::Cache(_In_ Type *type) {
 
 bool OnlyWritablePropertyCache::CheckObject(_In_ RecyclableObject *object) {
     return object->HasOnlyWritableDataProperties();
+}
+
+template <typename KeyType>
+bool OnlyWritablePropertyCache::ProcessProperty(_In_ DynamicTypeHandler *typeHandler,
+                                                       PropertyAttributes attributes, _In_ KeyType propertyKey,
+                                                       ScriptContext *scriptContext) {
+    if (!(attributes & PropertyWritable)) {
+        typeHandler->ClearHasOnlyWritableDataProperties();
+        if (typeHandler->GetFlags() & DynamicTypeHandler::IsPrototypeFlag) {
+            PropertyId propertyId = DynamicTypeHandler::TMapKey_GetPropertyId(scriptContext, propertyKey);
+            scriptContext->InvalidateStoreFieldCaches(propertyId);
+            return true;
+        }
+    }
+    return false;
+}
+
+template <>
+bool OnlyWritablePropertyCache::ProcessProperty<Memory::WriteBarrierPtr<Js::PropertyRecord const>>(
+    DynamicTypeHandler *typeHandler, PropertyAttributes attributes,
+    Memory::WriteBarrierPtr<Js::PropertyRecord const> propertyKey, Js::ScriptContext *scriptContext) {
+    if (!(attributes & PropertyWritable)) {
+        typeHandler->ClearHasOnlyWritableDataProperties();
+        if (typeHandler->GetFlags() & DynamicTypeHandler::IsPrototypeFlag) {
+            PropertyId propertyId = DynamicTypeHandler::TMapKey_GetPropertyId(scriptContext, propertyKey);
+            scriptContext->InvalidateStoreFieldCaches(propertyId);
+            return true;
+        }
+    }
+    return false;
+}
+
+template <>
+bool OnlyWritablePropertyCache::ProcessProperty<Js::PropertyRecord const *>(Js::DynamicTypeHandler *typeHandler,
+                                                                            PropertyAttributes attributes,
+                                                                            Js::PropertyRecord const *propertyKey,
+                                                                            Js::ScriptContext *scriptContext) {
+    if (!(attributes & PropertyWritable)) {
+        typeHandler->ClearHasOnlyWritableDataProperties();
+        if (typeHandler->GetFlags() & DynamicTypeHandler::IsPrototypeFlag) {
+            PropertyId propertyId = DynamicTypeHandler::TMapKey_GetPropertyId(scriptContext, propertyKey);
+            scriptContext->InvalidateStoreFieldCaches(propertyId);
+            return true;
+        }
+    }
+    return false;
+}
+
+template <>
+bool OnlyWritablePropertyCache::ProcessProperty<Js::JavascriptString *>(Js::DynamicTypeHandler *typeHandler,
+                                                                        PropertyAttributes attributes,
+                                                                        Js::JavascriptString *propertyKey,
+                                                                        Js::ScriptContext *scriptContext) {
+    if (!(attributes & PropertyWritable)) {
+        typeHandler->ClearHasOnlyWritableDataProperties();
+        if (typeHandler->GetFlags() & DynamicTypeHandler::IsPrototypeFlag) {
+            PropertyId propertyId = DynamicTypeHandler::TMapKey_GetPropertyId(scriptContext, propertyKey);
+            scriptContext->InvalidateStoreFieldCaches(propertyId);
+            return true;
+        }
+    }
+    return false;
+}
+
+template <>
+bool OnlyWritablePropertyCache::ProcessProperty<int>(Js::DynamicTypeHandler *typeHandler, PropertyAttributes attributes,
+                                                     int propertyKey, Js::ScriptContext *scriptContext) {
+    if (!(attributes & PropertyWritable)) {
+        typeHandler->ClearHasOnlyWritableDataProperties();
+        if (typeHandler->GetFlags() & DynamicTypeHandler::IsPrototypeFlag) {
+            PropertyId propertyId = DynamicTypeHandler::TMapKey_GetPropertyId(scriptContext, propertyKey);
+            scriptContext->InvalidateStoreFieldCaches(propertyId);
+            return true;
+        }
+    }
+    return false;
 }
 
 #if DBG
