@@ -142,11 +142,7 @@ struct _ArrayWriteBarrier<_write_barrier_policy> {
     }
 
     template <class T>
-    static void WriteBarrierSetVerifyBits(T *address, size_t count) {
-#if DBG
-        Recycler::WBSetBitRange((char *)address, (uint)(sizeof(T) * count / sizeof(void *)));
-#endif
-    }
+    static void WriteBarrierSetVerifyBits(T *address, size_t count) {}
 };
 
 // Determines array write barrier policy based on array item type.
@@ -365,12 +361,6 @@ public:
     void NoWriteBarrierSet(T *ptr) { this->ptr = ptr; }
 
     void WriteBarrierSet(T *ptr) {
-#if DBG
-        // set the verification bits before updating the reference so it's ready to verify while background marking hit
-        // the reference
-        Recycler::WBSetBit((char *)this);
-#endif
-
         NoWriteBarrierSet(ptr);
 
         // set the barrier bit after updating the reference to prevent a race issue that background thread is resetting
@@ -385,10 +375,6 @@ public:
 
     WriteBarrierPtr &operator++() // prefix ++
     {
-#if DBG
-        Recycler::WBSetBit((char *)this);
-#endif
-
         ++ptr;
 
         RecyclerWriteBarrierManager::WriteBarrier(this);
@@ -404,10 +390,6 @@ public:
 
     WriteBarrierPtr &operator--() // prefix --
     {
-#if DBG
-        Recycler::WBSetBit((char *)this);
-#endif
-
         --ptr;
 
         RecyclerWriteBarrierManager::WriteBarrier(this);
