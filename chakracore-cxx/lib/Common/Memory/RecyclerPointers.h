@@ -481,26 +481,6 @@ inline void NoWriteBarrierSet(WriteBarrierPtr<T>& dst, const WriteBarrierPtr<T>&
 
 }  // namespace Memory
 
-// TODO (hanhossain): remove these
-template<class T> inline
-const T& min(const T& a, const NoWriteBarrierField<T>& b) { return a < b ? a : b; }
-
-template<class T> inline
-const T& min(const NoWriteBarrierField<T>& a, const T& b) { return a < b ? a : b; }
-
-template<class T> inline
-const T& min(const NoWriteBarrierField<T>& a, const NoWriteBarrierField<T>& b) { return a < b ? a : b; }
-
-template<class T> inline
-const T& max(const NoWriteBarrierField<T>& a, const T& b) { return a > b ? a : b; }
-
-// TODO: Add this method back once we figure out why OACR is tripping on it
-template<class T> inline
-const T& max(const T& a, const NoWriteBarrierField<T>& b) { return a > b ? a : b; }
-
-template<class T> inline
-const T& max(const NoWriteBarrierField<T>& a, const NoWriteBarrierField<T>& b) { return a > b ? a : b; }
-
 // QuickSort Array content
 //
 template <class Policy>
