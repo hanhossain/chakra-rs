@@ -8,6 +8,7 @@
 #include "Base/ScriptContextOptimizationOverrideInfo.h"
 #include "Common/Common.h"
 #include "Exceptions/ExceptionCheck.h"
+#include "Language/PrototypeChainCache.h"
 #include "Library/ImplicitCallFlags.h"
 #include "Library/PropertyIds.h"
 #include "PlatformAgnostic/CommonTypedefs.h"

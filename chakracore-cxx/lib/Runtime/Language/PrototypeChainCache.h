@@ -5,18 +5,26 @@
 
 #pragma once
 #include "Language/ScriptCacheRegistry.h"
-#include "Language/ThreadCacheRegistry.h"
+
+namespace Memory {
+class Recycler;
+}
 
 namespace Js {
 template <typename T>
 class PrototypeChainCache;
 template <typename T>
 class ScriptCacheRegistry;
+class Type;
+class RecyclableObject;
+class DynamicTypeHandler;
+
+using PropertyAttributes = unsigned char;
 
 template <typename T>
 class PrototypeChainCache {
 public:
-    PrototypeChainCache(_In_ Recycler *recycler);
+    PrototypeChainCache(_In_ Memory::Recycler *recycler);
     void Initialize(_In_ ScriptCacheRegistry<PrototypeChainCache<T>> *scriptRegistry);
     void Register(_In_ Type *type);
     bool Check(_In_ RecyclableObject *object);
