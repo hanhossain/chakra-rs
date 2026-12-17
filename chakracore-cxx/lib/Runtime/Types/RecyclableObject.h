@@ -10,6 +10,7 @@
 #include "Library/JavascriptHint.h"
 #include "Library/TagConstants.h"
 #include "Types/EnumeratorFlags.h"
+#include "Types/SideEffects.h"
 #include "Types/TypeId.h"
 
 #include <cstdint>
@@ -40,17 +41,6 @@ using JavascriptMethod = Var (*)(RecyclableObject *, CallInfo, ...);
 using PropertyIndex = uint16_t;
 using BigPropertyIndex = int32_t;
 using PropertyAttributes = unsigned char;
-
-enum SideEffects : uint8_t {
-    SideEffects_None = 0,
-    SideEffects_MathFunc = 0x1,
-    SideEffects_ValueOf = 0x2,
-    SideEffects_ToString = 0x4,
-    SideEffects_Accessor = 0x8,
-
-    SideEffects_ToPrimitive = SideEffects_ValueOf | SideEffects_ToString,
-    SideEffects_Any = SideEffects_MathFunc | SideEffects_ValueOf | SideEffects_ToString | SideEffects_Accessor
-};
 
 // int32_t is used in JIT code to pass the flag
 // Used to tweak type system methods behavior.

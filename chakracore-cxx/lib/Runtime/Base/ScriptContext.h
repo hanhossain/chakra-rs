@@ -5,8 +5,11 @@
 #pragma once
 #include "Base/ScriptContextBase.h"
 #include "Base/ScriptContextInfo.h"
+#include "Base/ScriptContextOptimizationOverrideInfo.h"
+#include "Common/Common.h"
 #include "Exceptions/ExceptionCheck.h"
 #include "Library/ImplicitCallFlags.h"
+#include "Library/PropertyIds.h"
 #include "PlatformAgnostic/CommonTypedefs.h"
 #include "rt/sal.h"
 #include "rt/unknwn.h"
@@ -37,6 +40,13 @@ class BackgroundParser;
 class BGParseManager;
 struct IActiveScriptDirect;
 
+namespace Memory {
+class ArenaAllocator;
+}
+
+template <class TAllocator> class BVSparse;
+typedef BVSparse<Memory::ArenaAllocator> ActiveFunctionSet;
+
 namespace Js {
 class ScriptContext;
 class ScriptEditQuery;
@@ -51,6 +61,8 @@ class ModuleRoot;
 class RecyclableObject;
 struct CallInfo;
 class JavascriptFunction;
+class PropertyRecord;
+struct InlineCache;
 
 using Var = void *;
 using JavascriptMethod = Var (*)(RecyclableObject *, CallInfo, ...);
@@ -348,28 +360,6 @@ public:
     bool IsDiagnosticsScriptContext() const { return this->isDiagnosticsScriptContext; }
 
     bool IsRunningScript() const { return this->threadContext->GetScriptEntryExit() != nullptr; }
-
-    typedef JsUtil::List<RecyclerWeakReference<Utf8SourceInfo> *, Recycler, false, Js::WeakRefFreeListedRemovePolicy>
-        CalleeSourceList;
-    RecyclerRootPtr<CalleeSourceList> calleeUtf8SourceInfoList;
-    void AddCalleeSourceInfoToList(Utf8SourceInfo *sourceInfo);
-
-    bool HaveCalleeSources() { return calleeUtf8SourceInfoList && !calleeUtf8SourceInfoList->Empty(); }
-
-    template <class TMapFunction>
-    void MapCalleeSources(TMapFunction map) {
-        if (this->HaveCalleeSources()) {
-            calleeUtf8SourceInfoList->Map([&](uint i, RecyclerWeakReference<Js::Utf8SourceInfo> *sourceInfoWeakRef) {
-                if (calleeUtf8SourceInfoList->IsItemValid(i)) {
-                    Js::Utf8SourceInfo *sourceInfo = sourceInfoWeakRef->Get();
-                    map(sourceInfo);
-                }
-            });
-        }
-        if (calleeUtf8SourceInfoList) {
-            calleeUtf8SourceInfoList.Unroot(this->GetRecycler());
-        }
-    }
 
     bool IsExceptionWrapperForBuiltInsEnabled();
     static bool IsExceptionWrapperForBuiltInsEnabled(ScriptContext *scriptContext);

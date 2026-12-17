@@ -216,10 +216,6 @@ void ScriptContext::ShutdownClearSourceLists() {
         // Don't need the source list any more so ok to release
         this->sourceList.Unroot(this->GetRecycler());
     }
-
-    if (this->calleeUtf8SourceInfoList) {
-        this->calleeUtf8SourceInfoList.Unroot(this->GetRecycler());
-    }
 }
 
 ScriptContext::~ScriptContext() {
@@ -2772,23 +2768,6 @@ bool ScriptContext::IsIntConstPropertyOnGlobalUserObject(Js::PropertyId property
 
 void ScriptContext::TrackIntConstPropertyOnGlobalUserObject(Js::PropertyId propertyId) {
     int_const_props_on_global_user_object_.insert(propertyId);
-}
-
-void ScriptContext::AddCalleeSourceInfoToList(Utf8SourceInfo *sourceInfo) {
-    Assert(sourceInfo);
-
-    RecyclerWeakReference<Js::Utf8SourceInfo> *sourceInfoWeakRef = nullptr;
-    this->GetRecycler()->FindOrCreateWeakReferenceHandle(sourceInfo, &sourceInfoWeakRef);
-    Assert(sourceInfoWeakRef);
-
-    if (!calleeUtf8SourceInfoList) {
-        Recycler *recycler = this->GetRecycler();
-        calleeUtf8SourceInfoList.Root(RecyclerNew(recycler, CalleeSourceList, recycler), recycler);
-    }
-
-    if (!calleeUtf8SourceInfoList->Contains(sourceInfoWeakRef)) {
-        calleeUtf8SourceInfoList->Add(sourceInfoWeakRef);
-    }
 }
 
 Js::Var *ScriptContext::GetModuleExportSlotArrayAddress(uint32_t moduleIndex, uint32_t slotIndex) {
