@@ -87,7 +87,8 @@ fn main() {
         .include("../chakracore-cxx/lib/Common/PlatformAgnostic/include")
         .include("../chakracore-cxx/lib/Jsrt")
         .include("../chakracore-cxx/lib/Runtime")
-        .include("../chakracore-cxx/pal/inc");
+        .include("../chakracore-cxx/pal/inc")
+        .include("../chakracore-cxx/pal/inc/rt");
 
     if target_os == "macos" {
         cxx_bridge.include(icu_path.join("include"));
