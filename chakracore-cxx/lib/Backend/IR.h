@@ -6,6 +6,7 @@
 
 #include "JavascriptNativeOperators.h"
 #include "Reg.h"
+#include "Library/ImplicitCallFlags.h"
 
 #if DBG_DUMP || defined(ENABLE_IR_VIEWER)
 #include "IRDumpFlags.h"

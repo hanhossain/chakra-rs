@@ -18,6 +18,7 @@
 #include "Language/AsmJsModule.h"
 #include "Library/ES5Array.h"
 #include "Util/Pinned.h"
+#include "Base/SRCINFO.h"
 
 void ChakraBinaryBuildDateTimeHash(uint32_t * buildDateHash, uint32_t * buildTimeHash);
 

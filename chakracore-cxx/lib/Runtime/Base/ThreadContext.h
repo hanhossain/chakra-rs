@@ -5,6 +5,7 @@
 #pragma once
 #include "Base/AutoReentrancyHandler.h"
 #include "Base/ThreadContextFlags.h"
+#include "Library/ImplicitCallFlags.h"
 
 #include <memory>
 

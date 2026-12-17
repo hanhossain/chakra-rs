@@ -18,6 +18,7 @@
 #include "PlatformAgnostic/CommonPal.h"
 #include "PlatformAgnostic/ChakraICU.h"
 #include "chakra/strings.h"
+#include "Base/SRCINFO.h"
 
 #define INTL_TRACE(fmt, ...) Output::Trace(Js::IntlPhase, u"%S(): " fmt "\n", __func__, __VA_ARGS__)
 

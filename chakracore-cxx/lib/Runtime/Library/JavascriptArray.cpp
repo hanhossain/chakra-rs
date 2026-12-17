@@ -8,6 +8,7 @@
 #include "Types/SpreadArgument.h"
 #include "Base/AutoDisableInterrupt.h"
 #include "Base/JsReentLock.h"
+#include "Library/ImplicitCallFlags.h"
 
 // TODO: Change this generic fatal error to the descriptive one.
 #define AssertAndFailFast(x) if (!(x)) { Assert(x); Js::Throw::FatalInternalError(); }

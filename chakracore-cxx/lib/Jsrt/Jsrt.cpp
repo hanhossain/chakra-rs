@@ -17,6 +17,7 @@
 #include "Codex/Utf8Codex.h"
 
 #include "Library/ScriptFunction.h"
+#include "Base/SRCINFO.h"
 
 // Parser Includes
 #include "FfiThreadContext.h"
@@ -2648,7 +2649,7 @@ JsErrorCode RunScriptCore(JsValueRef scriptSource, const byte *script, size_t cb
         const int chsize = (loadScriptFlag & LoadScriptFlag_Utf8Source) ?
             sizeof(utf8char_t) : sizeof(char16_t);
 
-        SRCINFO si = {
+        Js::SRCINFO si = {
             /* sourceContextInfo   */ sourceContextInfo,
             /* dlnHost             */ 0,
             /* ulColumnHost        */ 0,
@@ -2816,7 +2817,7 @@ JsErrorCode JsSerializeScriptCore(const byte *script, size_t cb,
         sourceContextInfo->nextLocalFunctionId = 0;
 
         const int chsize = (loadScriptFlag & LoadScriptFlag_Utf8Source) ? sizeof(utf8char_t) : sizeof(char16_t);
-        SRCINFO si = {
+        Js::SRCINFO si = {
             /* sourceContextInfo   */ sourceContextInfo,
             /* dlnHost             */ 0,
             /* ulColumnHost        */ 0,
@@ -2921,7 +2922,7 @@ JsErrorCode RunSerializedScriptCore(
 
         PARAM_NOT_NULL(sourceUrl);
         Js::ISourceHolder *sourceHolder = nullptr;
-        SRCINFO *hsi = nullptr;
+        Js::SRCINFO *hsi = nullptr;
 
         PARAM_NOT_NULL(scriptLoadCallback);
         PARAM_NOT_NULL(scriptUnloadCallback);
@@ -2943,7 +2944,7 @@ JsErrorCode RunSerializedScriptCore(
                     std::u16string(sourceUrl).length(), nullptr);
             }
 
-            SRCINFO si = {
+            Js::SRCINFO si = {
                 /* sourceContextInfo   */ sourceContextInfo,
                 /* dlnHost             */ 0,
                 /* ulColumnHost        */ 0,
@@ -3492,7 +3493,7 @@ JsErrorCode JsSerializeParserStateCore(
         const int chsize = (loadScriptFlag & LoadScriptFlag_Utf8Source) ?
             sizeof(utf8char_t) : sizeof(char16_t);
 
-        SRCINFO si = {
+        Js::SRCINFO si = {
             /* sourceContextInfo   */ sourceContextInfo,
             /* dlnHost             */ 0,
             /* ulColumnHost        */ 0,
@@ -3640,7 +3641,7 @@ JsErrorCode RunScriptWithParserStateCore(
         const int chsize = (loadScriptFlag & LoadScriptFlag_Utf8Source) ?
             sizeof(utf8char_t) : sizeof(char16_t);
 
-        SRCINFO si = {
+        Js::SRCINFO si = {
             /* sourceContextInfo   */ sourceContextInfo,
             /* dlnHost             */ 0,
             /* ulColumnHost        */ 0,

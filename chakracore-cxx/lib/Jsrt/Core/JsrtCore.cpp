@@ -18,6 +18,7 @@
 #include "Codex/Utf8Codex.h"
 #include "Language/SourceTextModuleRecord.h"
 #include "chakra/Logger.h"
+#include "Base/SRCINFO.h"
 
 JsErrorCode chakracore::jsrt::JsInitializeModuleRecord(
     _In_opt_ JsValueRef normalizedSpecifier,
@@ -79,7 +80,7 @@ JsErrorCode chakracore::jsrt::JsParseModuleSource(
             }
             sourceContextInfo = scriptContext->CreateSourceContextInfo(sourceContext, moduleUrlSz, moduleUrlLen, nullptr, nullptr, 0);
         }
-        SRCINFO si = {
+        Js::SRCINFO si = {
             /* sourceContextInfo   */ sourceContextInfo,
             /* dlnHost             */ 0,
             /* ulColumnHost        */ 0,

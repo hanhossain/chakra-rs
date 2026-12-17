@@ -5,6 +5,7 @@
 #pragma once
 
 #include "DataStructures/ClusterList.h"
+#include "Library/ImplicitCallFlags.h"
 
 class BasicBlock;
 class FlowEdge;

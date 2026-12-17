@@ -7,6 +7,7 @@
 #include "Library/StackScriptFunction.h"
 #include "Language/JavascriptStackWalker.h"
 #include "Common/UInt16Math.h"
+#include "Base/SRCINFO.h"
 
 #if DBG
 #include "pnodewalk.h"
@@ -5237,4 +5238,9 @@ Js::FunctionBody *ByteCodeGenerator::EnsureFakeGlobalFuncForUndefer(ParseNode *p
     }
 
     return func;
+}
+
+Js::ModuleID ByteCodeGenerator::GetModuleID() const
+{
+    return m_utf8SourceInfo->GetSrcInfo()->moduleID;
 }

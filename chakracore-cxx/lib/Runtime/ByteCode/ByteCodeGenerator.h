@@ -135,10 +135,7 @@ public:
     void SetCurrentTopStatement(ParseNode *pnode) { currentTopStatement = pnode; }
     ParseNode *GetCurrentTopStatement() const { return currentTopStatement; }
 
-    Js::ModuleID GetModuleID() const
-    {
-        return m_utf8SourceInfo->GetSrcInfo()->moduleID;
-    }
+    Js::ModuleID GetModuleID() const;
 
     void SetFlags(uint32_t grfscr)
     {

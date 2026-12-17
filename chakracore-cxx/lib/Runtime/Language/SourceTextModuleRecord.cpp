@@ -8,6 +8,7 @@
 #include "ModuleNamespace.h"
 #include "Library/JavascriptPromise.h"
 #include "Library/JavascriptAsyncFunction.h"
+#include "Base/SRCINFO.h"
 
 namespace Js
 {

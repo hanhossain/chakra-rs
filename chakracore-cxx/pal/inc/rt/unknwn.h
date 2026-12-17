@@ -13,6 +13,8 @@
 #ifndef __IUnknown_INTERFACE_DEFINED__
 #define __IUnknown_INTERFACE_DEFINED__
 
+#include "rt/palrt.h"
+
 typedef interface IUnknown IUnknown;
 
 typedef /* [unique] */ IUnknown *LPUNKNOWN;

@@ -10,6 +10,7 @@
 #include "Interface/CommonBasic.h"
 #include "DataStructures/Interval.h"
 #include "DataStructures/GrowingArray.h"
+#include "Library/ImplicitCallFlags.h"
 
 // Where should I include this file?
 #include "FunctionExecutionStateMachine.h"

@@ -4,6 +4,7 @@
 //-------------------------------------------------------------------------------------------------------
 #include "ByteCode/ByteCodeApi.h"
 #include "Exceptions/EvalDisabledException.h"
+#include "Base/SRCINFO.h"
 
 #include "Types/PropertyIndexRanges.h"
 #include "Types/SimpleDictionaryPropertyDescriptor.h"

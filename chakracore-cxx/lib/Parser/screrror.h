@@ -26,7 +26,6 @@ void CopyException (EXCEPINFO *pexcepinfoDest, const EXCEPINFO *pexcepinfoSource
 
 int32_t MapHr(int32_t hr, ErrorTypeEnum * errorTypeOut = nullptr);
 
-class SRCINFO;
 class ActiveScriptError;
 
 class ScriptException

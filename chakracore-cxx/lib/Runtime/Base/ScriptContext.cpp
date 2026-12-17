@@ -13,6 +13,7 @@
 #include "ByteCode/ByteCodeApi.h"
 #include <limits>
 
+#include "Base/SRCINFO.h"
 #include "Base/ScriptContextProfiler.h"
 
 #include "Language/InterpreterStackFrame.h"
@@ -45,6 +46,20 @@ ScriptContext *ScriptContext::New(ThreadContext *threadContext) {
 #if ENABLE_NATIVE_CODEGEN
 std::recursive_mutex JITPageAddrToFuncRangeCache::cs;
 #endif
+
+ScriptConfiguration::ScriptConfiguration(const ThreadConfiguration *const threadConfig, const bool isOptimizedForManyInstances)
+        : NoNative(Configuration::Global.flags.NoNative), NoDynamicThunks(false),
+          isOptimizedForManyInstances(isOptimizedForManyInstances), threadConfig(threadConfig) {}
+
+#define FORWARD_THREAD_CONFIG(flag)                                                                                    \
+    bool ScriptConfiguration::flag() const { return threadConfig->flag(); }
+#define FLAG(threadFlag, globalFlag) FORWARD_THREAD_CONFIG(threadFlag)
+#define FLAG_RELEASE(threadFlag, globalFlag) FORWARD_THREAD_CONFIG(threadFlag)
+#include "Base/ThreadConfigFlagsList.h"
+
+#undef FLAG_RELEASE
+#undef FLAG
+#undef FORWARD_THREAD_CONFIG
 
 ScriptContext::ScriptContext(ThreadContext *threadContext)
     : ScriptContextBase(), prev(nullptr), next(nullptr), interpreterArena(nullptr), moduleSrcInfoCount(0),
@@ -2464,7 +2479,7 @@ bool ScriptContext::IsRecyclerVerifyEnabled() const {
 #endif
 }
 
-uint ScriptContext::GetRecyclerVerifyPad() const {
+uint32_t ScriptContext::GetRecyclerVerifyPad() const {
 #ifdef RECYCLER_MEMORY_VERIFY
     return recycler->GetVerifyPad();
 #else
@@ -2775,8 +2790,8 @@ void ScriptContext::AddCalleeSourceInfoToList(Utf8SourceInfo *sourceInfo) {
     }
 }
 
-typename WriteBarrierFieldTypeTraits<Js::Var>::Type *ScriptContext::GetModuleExportSlotArrayAddress(uint moduleIndex,
-                                                                                                    uint slotIndex) {
+typename WriteBarrierFieldTypeTraits<Js::Var>::Type *ScriptContext::GetModuleExportSlotArrayAddress(uint32_t moduleIndex,
+                                                                                                    uint32_t slotIndex) {
     Js::SourceTextModuleRecord *moduleRecord = this->GetModuleRecord(moduleIndex);
     Assert(moduleRecord != nullptr);
 

@@ -13,7 +13,7 @@
 #include "ByteCode/ScopeInfo.h"
 #include "Core/StackBackTrace.h"
 #include "Memory/Arena/CacheAllocator.h"
-
+#include "Base/SRCINFO.h"
 
 #ifdef VTUNE_PROFILING
 #include "Base/VTuneChakraProfile.h"

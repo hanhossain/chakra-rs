@@ -4,6 +4,7 @@
 //-------------------------------------------------------------------------------------------------------
 #pragma once
 #include "LazyBailOutRecord.h"
+#include "Library/ImplicitCallFlags.h"
 
 #if ENABLE_NATIVE_CODEGEN
 class NativeCodeData;

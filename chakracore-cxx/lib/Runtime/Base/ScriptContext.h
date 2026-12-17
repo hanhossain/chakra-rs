@@ -3,6 +3,14 @@
 // Licensed under the MIT license. See LICENSE.txt file in the project root for full license information.
 //-------------------------------------------------------------------------------------------------------
 #pragma once
+#include "Base/ScriptContextBase.h"
+#include "Base/ScriptContextInfo.h"
+#include "Exceptions/ExceptionCheck.h"
+#include "Library/ImplicitCallFlags.h"
+#include "PlatformAgnostic/CommonTypedefs.h"
+#include "rt/sal.h"
+#include "rt/unknwn.h"
+
 #include "ScriptContextBase.h"
 #include "ScriptContextInfo.h"
 #include "ScriptContextOptimizationOverrideInfo.h"
@@ -23,6 +31,7 @@
 
 #define BuiltInFunctionsScriptId 0
 
+class ThreadConfiguration;
 class NativeCodeGenerator;
 class BackgroundParser;
 class BGParseManager;
@@ -37,45 +46,15 @@ struct HaltCallback;
 struct DebuggerOptionsCallback;
 class ModuleRecordBase;
 class SimpleDataCacheWrapper;
+class SRCINFO;
+class ModuleRoot;
+class RecyclableObject;
+struct CallInfo;
+class JavascriptFunction;
+
+using Var = void *;
+using JavascriptMethod = Var (*)(RecyclableObject *, CallInfo, ...);
 } // namespace Js
-
-// Created for every source buffer passed by host.
-// This structure has all the details.
-class SRCINFO {
-    // We currently don't free SRCINFO object so we don't want to add extra variables here.
-    // In future, when we do make it freeable and will be able to allocate more than one per Module,
-    // we can move variables m_isGlobalFunc and m_isEval from FunctionBody.cpp here.
-public:
-    typename WriteBarrierFieldTypeTraits<SourceContextInfo *>::Type sourceContextInfo;
-    typename WriteBarrierFieldTypeTraits<uint32_t>::Type dlnHost; // Line number passed to ParseScriptText
-    typename WriteBarrierFieldTypeTraits<uint32_t>::Type
-        ulColumnHost; // Column number on the line where the parse script text started
-    typename WriteBarrierFieldTypeTraits<uint32_t>::Type lnMinHost; // Line offset of first host-supplied line
-    typename WriteBarrierFieldTypeTraits<uint32_t>::Type ichMinHost; // Range of host supplied characters
-    typename WriteBarrierFieldTypeTraits<uint32_t>::Type ichLimHost;
-    typename WriteBarrierFieldTypeTraits<uint32_t>::Type
-        ulCharOffset; // Char offset of the source text relative to the document. (Populated using IActiveScriptContext)
-    typename WriteBarrierFieldTypeTraits<Js::ModuleID>::Type moduleID;
-    typename WriteBarrierFieldTypeTraits<uint32_t>::Type grfsi;
-
-    static SRCINFO *Copy(Recycler *recycler, const SRCINFO *srcInfo) {
-        SRCINFO *copySrcInfo = RecyclerNew(recycler, SRCINFO, *srcInfo);
-        return copySrcInfo;
-    }
-
-    SRCINFO() {}
-
-    SRCINFO(const SRCINFO &other)
-        : sourceContextInfo(other.sourceContextInfo), dlnHost(other.dlnHost), ulColumnHost(other.ulColumnHost),
-          lnMinHost(other.lnMinHost), ichMinHost(other.ichMinHost), ichLimHost(other.ichLimHost),
-          ulCharOffset(other.ulCharOffset), moduleID(other.moduleID), grfsi(other.grfsi) {}
-
-    SRCINFO(SourceContextInfo *sourceContextInfo, uint32_t dlnHost, uint32_t ulColumnHost, uint32_t lnMinHost,
-            uint32_t ichMinHost, uint32_t ichLimHost, uint32_t ulCharOffset, Js::ModuleID moduleID, uint32_t grfsi)
-        : sourceContextInfo(sourceContextInfo), dlnHost(dlnHost), ulColumnHost(ulColumnHost), lnMinHost(lnMinHost),
-          ichMinHost(ichMinHost), ichLimHost(ichLimHost), ulCharOffset(ulCharOffset), moduleID(moduleID), grfsi(grfsi) {
-    }
-};
 
 struct CustomExternalObjectOperations {
     size_t offsetOfOperationsUsage;
@@ -202,12 +181,10 @@ struct StackFrameInfo {
 
 class ScriptConfiguration {
 public:
-    ScriptConfiguration(const ThreadConfiguration *const threadConfig, const bool isOptimizedForManyInstances)
-        : NoNative(Configuration::Global.flags.NoNative), NoDynamicThunks(false),
-          isOptimizedForManyInstances(isOptimizedForManyInstances), threadConfig(threadConfig) {}
+    ScriptConfiguration(const ThreadConfiguration *const threadConfig, const bool isOptimizedForManyInstances);
 
 #define FORWARD_THREAD_CONFIG(flag)                                                                                    \
-    inline bool flag() const { return threadConfig->flag(); }
+    bool flag() const;
 #define FLAG(threadFlag, globalFlag) FORWARD_THREAD_CONFIG(threadFlag)
 #define FLAG_RELEASE(threadFlag, globalFlag) FORWARD_THREAD_CONFIG(threadFlag)
 #include "Base/ThreadConfigFlagsList.h"
@@ -1135,7 +1112,7 @@ public:
 
     BOOL IsInProfileCallback() { return FALSE; }
 
-    SRCINFO *AddHostSrcInfo(SRCINFO const *pSrcInfo);
+    Js::SRCINFO *AddHostSrcInfo(Js::SRCINFO const *pSrcInfo);
 
 #if DBG
     SourceContextInfo const *GetNoContextSourceContextInfo() const { return this->Cache()->noContextSourceContextInfo; }
@@ -1245,8 +1222,8 @@ public:
     bool IsRecyclerVerifyEnabled() const override;
     uint GetRecyclerVerifyPad() const override;
 
-    typename WriteBarrierFieldTypeTraits<Js::Var>::Type *GetModuleExportSlotArrayAddress(uint moduleIndex,
-                                                                                         uint slotIndex) override;
+    typename WriteBarrierFieldTypeTraits<Js::Var>::Type *GetModuleExportSlotArrayAddress(uint32_t moduleIndex,
+                                                                                         uint32_t slotIndex) override;
 
     Js::SourceTextModuleRecord *GetModuleRecord(uint moduleId) const {
         return javascriptLibrary->GetModuleRecord(moduleId);

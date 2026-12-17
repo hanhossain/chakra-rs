@@ -6,6 +6,7 @@
 #include "Backend.h"
 
 #include "Library/ForInObjectEnumerator.h"
+#include "Library/ImplicitCallFlags.h"
 #include "Memory/Arena/NoRecoverMemoryJitArenaAllocator.h"
 
 #pragma prefast(push)

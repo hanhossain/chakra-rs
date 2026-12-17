@@ -5,6 +5,7 @@
 //-------------------------------------------------------------------------------------------------------
 #include "Language/JavascriptFunctionArgIndex.h"
 #include "Language/InterpreterStackFrame.h"
+#include "Base/SRCINFO.h"
 
 #define FAligned(VALUE, TYPE) ((((ptrdiff_t)VALUE) & (sizeof(TYPE)-1)) == 0)
 

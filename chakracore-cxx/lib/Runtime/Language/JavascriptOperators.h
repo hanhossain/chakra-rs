@@ -5,6 +5,8 @@
 //-------------------------------------------------------------------------------------------------------
 #pragma once
 
+#include "Library/ImplicitCallFlags.h"
+
 namespace IR
 {
     class LabelInstr;

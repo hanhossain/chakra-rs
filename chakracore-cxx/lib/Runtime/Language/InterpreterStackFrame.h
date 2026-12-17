@@ -6,6 +6,8 @@
 
 #pragma once
 
+#include "Library/ImplicitCallFlags.h"
+
 class BailOutRecord;
 
 extern "C" void _alloca_probe_16();
