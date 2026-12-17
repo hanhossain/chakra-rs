@@ -7,8 +7,7 @@
 #include "DataStructures/QuickSort.h"
 #include "Memory/Allocator.h"
 
-namespace Memory
-{
+namespace Memory {
 class Recycler;
 class RecyclerNonLeafAllocator;
 
@@ -18,6 +17,7 @@ struct _no_write_barrier_tag {};
 // Dummy tag classes to mark yes/no write barrier policy
 //
 struct _write_barrier_policy {};
+
 struct _no_write_barrier_policy {};
 
 // ----------------------------------------------------------------------------
@@ -32,15 +32,29 @@ struct _no_write_barrier_policy {};
 //      pointer, WriteBarrierPtr, _write_barrier_policy
 //
 template <class T>
-struct TypeWriteBarrierPolicy { typedef _no_write_barrier_policy Policy; };
+struct TypeWriteBarrierPolicy {
+    typedef _no_write_barrier_policy Policy;
+};
+
 template <class T>
-struct TypeWriteBarrierPolicy<T*> { typedef _write_barrier_policy Policy; };
+struct TypeWriteBarrierPolicy<T *> {
+    typedef _write_barrier_policy Policy;
+};
+
 template <class T>
-struct TypeWriteBarrierPolicy<T* const> { typedef _write_barrier_policy Policy; };
+struct TypeWriteBarrierPolicy<T *const> {
+    typedef _write_barrier_policy Policy;
+};
+
 template <class T>
-struct TypeWriteBarrierPolicy<WriteBarrierPtr<T>> { typedef _write_barrier_policy Policy; };
+struct TypeWriteBarrierPolicy<WriteBarrierPtr<T>> {
+    typedef _write_barrier_policy Policy;
+};
+
 template <>
-struct TypeWriteBarrierPolicy<_write_barrier_policy> { typedef _write_barrier_policy Policy; };
+struct TypeWriteBarrierPolicy<_write_barrier_policy> {
+    typedef _write_barrier_policy Policy;
+};
 
 // AllocatorType write barrier policy
 //
@@ -49,15 +63,22 @@ struct TypeWriteBarrierPolicy<_write_barrier_policy> { typedef _write_barrier_po
 //      Recycler, RecyclerNonLeafAllocator, RecyclerLeafAllocator
 //
 template <class AllocatorType>
-struct _AllocatorTypeWriteBarrierPolicy { typedef _no_write_barrier_policy Policy; };
+struct _AllocatorTypeWriteBarrierPolicy {
+    typedef _no_write_barrier_policy Policy;
+};
+
 template <>
-struct _AllocatorTypeWriteBarrierPolicy<Recycler> { typedef _write_barrier_policy Policy; };
+struct _AllocatorTypeWriteBarrierPolicy<Recycler> {
+    typedef _write_barrier_policy Policy;
+};
 
 template <class Policy1, class Policy2>
-struct _AndWriteBarrierPolicy { typedef _no_write_barrier_policy Policy; };
+struct _AndWriteBarrierPolicy {
+    typedef _no_write_barrier_policy Policy;
+};
+
 template <>
-struct _AndWriteBarrierPolicy<_write_barrier_policy, _write_barrier_policy>
-{
+struct _AndWriteBarrierPolicy<_write_barrier_policy, _write_barrier_policy> {
     typedef _write_barrier_policy Policy;
 };
 
@@ -65,32 +86,44 @@ struct _AndWriteBarrierPolicy<_write_barrier_policy, _write_barrier_policy>
 // Specialize RecyclerNonLeafAllocator
 //
 template <class Allocator, class T>
-struct AllocatorWriteBarrierPolicy
-{
+struct AllocatorWriteBarrierPolicy {
     typedef typename AllocatorInfo<Allocator, void>::AllocatorType AllocatorType;
-    typedef typename _AndWriteBarrierPolicy<
-        typename _AllocatorTypeWriteBarrierPolicy<AllocatorType>::Policy,
-        typename TypeWriteBarrierPolicy<T>::Policy>::Policy Policy;
+    typedef typename _AndWriteBarrierPolicy<typename _AllocatorTypeWriteBarrierPolicy<AllocatorType>::Policy,
+                                            typename TypeWriteBarrierPolicy<T>::Policy>::Policy Policy;
 };
+
 template <class T>
-struct AllocatorWriteBarrierPolicy<RecyclerNonLeafAllocator, T> { typedef _write_barrier_policy Policy; };
+struct AllocatorWriteBarrierPolicy<RecyclerNonLeafAllocator, T> {
+    typedef _write_barrier_policy Policy;
+};
+
 template <>
-struct AllocatorWriteBarrierPolicy<RecyclerNonLeafAllocator, int> { typedef _no_write_barrier_policy Policy; };
+struct AllocatorWriteBarrierPolicy<RecyclerNonLeafAllocator, int> {
+    typedef _no_write_barrier_policy Policy;
+};
 
 // Choose write barrier Field type: T unchanged, or WriteBarrierPtr based on Policy.
 //
 template <class T, class Policy>
-struct _WriteBarrierFieldType { typedef T Type; };
-template <class T>
-struct _WriteBarrierFieldType<T*, _write_barrier_policy> { typedef WriteBarrierPtr<T> Type; };
-template <class T>
-struct _WriteBarrierFieldType<T* const, _write_barrier_policy> { typedef const WriteBarrierPtr<T> Type; };
+struct _WriteBarrierFieldType {
+    typedef T Type;
+};
 
-template <class T,
-          class Allocator = Recycler,
+template <class T>
+struct _WriteBarrierFieldType<T *, _write_barrier_policy> {
+    typedef WriteBarrierPtr<T> Type;
+};
+
+template <class T>
+struct _WriteBarrierFieldType<T *const, _write_barrier_policy> {
+    typedef const WriteBarrierPtr<T> Type;
+};
+
+template <class T, class Allocator = Recycler,
           class Policy = typename AllocatorWriteBarrierPolicy<Allocator, T>::Policy>
-struct WriteBarrierFieldTypeTraits { typedef typename _WriteBarrierFieldType<T, Policy>::Type Type; };
-
+struct WriteBarrierFieldTypeTraits {
+    typedef typename _WriteBarrierFieldType<T, Policy>::Type Type;
+};
 
 // ----------------------------------------------------------------------------
 // Array write barrier
@@ -101,31 +134,25 @@ struct WriteBarrierFieldTypeTraits { typedef typename _WriteBarrierFieldType<T, 
 // ArrayWriteBarrier behavior
 //
 template <class Policy>
-struct _ArrayWriteBarrier
-{
+struct _ArrayWriteBarrier {
     template <class T>
-    static void WriteBarrier(T * address, size_t count)
-    {
-    }
+    static void WriteBarrier(T *address, size_t count) {}
 
     template <class T>
-    static void WriteBarrierSetVerifyBits(T * address, size_t count) {   }
+    static void WriteBarrierSetVerifyBits(T *address, size_t count) {}
 };
 
 template <>
-struct _ArrayWriteBarrier<_write_barrier_policy>
-{
+struct _ArrayWriteBarrier<_write_barrier_policy> {
     template <class T>
-    static void WriteBarrier(T * address, size_t count)
-    {
+    static void WriteBarrier(T *address, size_t count) {
         RecyclerWriteBarrierManager::WriteBarrier(address, sizeof(T) * count);
     }
 
     template <class T>
-    static void WriteBarrierSetVerifyBits(T * address, size_t count)
-    {
+    static void WriteBarrierSetVerifyBits(T *address, size_t count) {
 #if DBG
-        Recycler::WBSetBitRange((char*)address, (uint)(sizeof(T) * count / sizeof(void*)));
+        Recycler::WBSetBitRange((char *)address, (uint)(sizeof(T) * count / sizeof(void *)));
 #endif
     }
 };
@@ -138,33 +165,35 @@ struct _ArrayWriteBarrier<_write_barrier_policy>
 // barrier).
 //
 template <class T>
-struct _ArrayItemWriteBarrierPolicy
-    { typedef _no_write_barrier_policy Policy; };
+struct _ArrayItemWriteBarrierPolicy {
+    typedef _no_write_barrier_policy Policy;
+};
+
 template <class T>
-struct _ArrayItemWriteBarrierPolicy<WriteBarrierPtr<T>>
-    { typedef _write_barrier_policy Policy; };
+struct _ArrayItemWriteBarrierPolicy<WriteBarrierPtr<T>> {
+    typedef _write_barrier_policy Policy;
+};
+
 template <>
-struct _ArrayItemWriteBarrierPolicy<_write_barrier_policy>
-    { typedef _write_barrier_policy Policy; };
+struct _ArrayItemWriteBarrierPolicy<_write_barrier_policy> {
+    typedef _write_barrier_policy Policy;
+};
 
 template <class T, int N> // in case calling with type WriteBarrierPtr<void> [N]
-struct _ArrayItemWriteBarrierPolicy<WriteBarrierPtr<T>[N]>
-    { typedef _write_barrier_policy Policy; };
+struct _ArrayItemWriteBarrierPolicy<WriteBarrierPtr<T>[N]> { typedef _write_barrier_policy Policy; };
 
 // Trigger write barrier on changing array content if element type determines
 // write barrier is needed. Ignore otherwise.
 //
 template <class T, class PolicyType = T, class Allocator = Recycler>
-void ArrayWriteBarrier(T * address, size_t count)
-{
+void ArrayWriteBarrier(T *address, size_t count) {
     typedef typename _ArrayItemWriteBarrierPolicy<PolicyType>::Policy ItemPolicy;
     typedef typename AllocatorWriteBarrierPolicy<Allocator, ItemPolicy>::Policy Policy;
     return _ArrayWriteBarrier<Policy>::WriteBarrier(address, count);
 }
 
 template <class T, class PolicyType = T, class Allocator = Recycler>
-void ArrayWriteBarrierVerifyBits(T * address, size_t count)
-{
+void ArrayWriteBarrierVerifyBits(T *address, size_t count) {
     typedef typename _ArrayItemWriteBarrierPolicy<PolicyType>::Policy ItemPolicy;
     typedef typename AllocatorWriteBarrierPolicy<Allocator, ItemPolicy>::Policy Policy;
     return _ArrayWriteBarrier<Policy>::WriteBarrierSetVerifyBits(address, count);
@@ -174,97 +203,83 @@ void ArrayWriteBarrierVerifyBits(T * address, size_t count)
 // Allocator and element type determines write barrier is needed.
 //
 template <class T, class PolicyType = T, class Allocator = Recycler>
-void CopyArray(T* dst, size_t dstCount, const T* src, size_t srcCount)
-{
+void CopyArray(T *dst, size_t dstCount, const T *src, size_t srcCount) {
     ArrayWriteBarrierVerifyBits<T, PolicyType, Allocator>(dst, dstCount);
 
-    js_memcpy_s(reinterpret_cast<void*>(dst), sizeof(T) * dstCount,
-                reinterpret_cast<const void*>(src), sizeof(T) * srcCount);
+    js_memcpy_s(reinterpret_cast<void *>(dst), sizeof(T) * dstCount, reinterpret_cast<const void *>(src),
+                sizeof(T) * srcCount);
 
     ArrayWriteBarrier<T, PolicyType, Allocator>(dst, dstCount);
 }
+
 template <class T, class PolicyType = T, class Allocator = Recycler>
-void CopyArray(WriteBarrierPtr<T>& dst, size_t dstCount,
-               const WriteBarrierPtr<T>& src, size_t srcCount)
-{
-    return CopyArray<T, PolicyType, Allocator>(
-        static_cast<T*>(dst), dstCount, static_cast<const T*>(src), srcCount);
+void CopyArray(WriteBarrierPtr<T> &dst, size_t dstCount, const WriteBarrierPtr<T> &src, size_t srcCount) {
+    return CopyArray<T, PolicyType, Allocator>(static_cast<T *>(dst), dstCount, static_cast<const T *>(src), srcCount);
 }
+
 template <class T, class PolicyType = T, class Allocator = Recycler>
-void CopyArray(T* dst, size_t dstCount,
-               const WriteBarrierPtr<T>& src, size_t srcCount)
-{
-    return CopyArray<T, PolicyType, Allocator>(
-        dst, dstCount, static_cast<const T*>(src), srcCount);
+void CopyArray(T *dst, size_t dstCount, const WriteBarrierPtr<T> &src, size_t srcCount) {
+    return CopyArray<T, PolicyType, Allocator>(dst, dstCount, static_cast<const T *>(src), srcCount);
 }
+
 template <class T, class PolicyType = T, class Allocator = Recycler>
-void CopyArray(WriteBarrierPtr<T>& dst, size_t dstCount,
-               const T* src, size_t srcCount)
-{
-    return CopyArray<T, PolicyType, Allocator>(
-        static_cast<T*>(dst), dstCount, src, srcCount);
+void CopyArray(WriteBarrierPtr<T> &dst, size_t dstCount, const T *src, size_t srcCount) {
+    return CopyArray<T, PolicyType, Allocator>(static_cast<T *>(dst), dstCount, src, srcCount);
 }
 
 // Copy pointer array to WriteBarrierPtr array
 //
 template <class T, class PolicyType = WriteBarrierPtr<T>, class Allocator = Recycler>
-void CopyArray(WriteBarrierPtr<T>* dst, size_t dstCount,
-               T* const * src, size_t srcCount)
-{
-    static_assert(sizeof(WriteBarrierPtr<T>) == sizeof(T*));
-    return CopyArray<T*, PolicyType, Allocator>(
-        reinterpret_cast<T**>(dst), dstCount, src, srcCount);
+void CopyArray(WriteBarrierPtr<T> *dst, size_t dstCount, T *const *src, size_t srcCount) {
+    static_assert(sizeof(WriteBarrierPtr<T>) == sizeof(T *));
+    return CopyArray<T *, PolicyType, Allocator>(reinterpret_cast<T **>(dst), dstCount, src, srcCount);
 }
 
 // Move Array content (memmove)
 //
 template <class T, class PolicyType = T, class Allocator = Recycler>
-void MoveArray(T* dst, const T* src, size_t count)
-{
+void MoveArray(T *dst, const T *src, size_t count) {
     ArrayWriteBarrierVerifyBits<T, PolicyType, Allocator>(dst, count);
 
-    memmove(reinterpret_cast<void*>(dst),
-            reinterpret_cast<const void*>(src),
-            sizeof(T) * count);
+    memmove(reinterpret_cast<void *>(dst), reinterpret_cast<const void *>(src), sizeof(T) * count);
 
     ArrayWriteBarrier<T, PolicyType, Allocator>(dst, count);
 }
 
 template <class T>
-void ClearArray(T* dst, size_t count)
-{
+void ClearArray(T *dst, size_t count) {
     // assigning NULL don't need write barrier, just cast it and null it out
-    memset(reinterpret_cast<void*>(dst), 0, sizeof(T) * count);
+    memset(reinterpret_cast<void *>(dst), 0, sizeof(T) * count);
 }
+
 template <class T>
-void ClearArray(WriteBarrierPtr<T>& dst, size_t count)
-{
-    ClearArray(static_cast<T*>(dst), count);
+void ClearArray(WriteBarrierPtr<T> &dst, size_t count) {
+    ClearArray(static_cast<T *>(dst), count);
 }
+
 template <class T, size_t N>
-void ClearArray(T (&dst)[N])
-{
+void ClearArray(T (&dst)[N]) {
     ClearArray(dst, N);
 }
 
-
 template <typename T>
-class NoWriteBarrierField
-{
+class NoWriteBarrierField {
 public:
     NoWriteBarrierField() : value() {}
-    explicit NoWriteBarrierField(T const& value) : value(value) {}
+
+    explicit NoWriteBarrierField(T const &value) : value(value) {}
 
     // Getters
-    operator T const&() const { return value; }
-    operator T&() { return value; }
+    operator T const &() const { return value; }
 
-    T const* operator&() const { return &value; }
-    T* operator&() { return &value; }
+    operator T &() { return value; }
+
+    T const *operator&() const { return &value; }
+
+    T *operator&() { return &value; }
 
     // Setters
-    NoWriteBarrierField& operator=(T const& value)
-    {
+    NoWriteBarrierField &operator=(T const &value) {
         this->value = value;
         return *this;
     }
@@ -274,128 +289,112 @@ private:
 };
 
 template <typename T>
-class NoWriteBarrierPtr
-{
+class NoWriteBarrierPtr {
 public:
     NoWriteBarrierPtr() : value(nullptr) {}
-    NoWriteBarrierPtr(T * value) : value(value) {}
+
+    NoWriteBarrierPtr(T *value) : value(value) {}
 
     // Getters
-    T * operator->() const { return this->value; }
-    operator T* const & () const { return this->value; }
+    T *operator->() const { return this->value; }
 
-    T* const * operator&() const { return &value; }
-    T** operator&() { return &value; }
+    operator T *const &() const { return this->value; }
+
+    T *const *operator&() const { return &value; }
+
+    T **operator&() { return &value; }
 
     // Setters
-    NoWriteBarrierPtr& operator=(T * value)
-    {
+    NoWriteBarrierPtr &operator=(T *value) {
         this->value = value;
         return *this;
     }
+
 private:
-    T * value;
+    T *value;
 };
 
 template <typename T>
-class WriteBarrierObjectConstructorTrigger
-{
+class WriteBarrierObjectConstructorTrigger {
 public:
-    WriteBarrierObjectConstructorTrigger(T* object, Recycler* recycler):
-        object((char*) object),
-        recycler(recycler)
-    {
-    }
+    WriteBarrierObjectConstructorTrigger(T *object, Recycler *recycler) : object((char *)object), recycler(recycler) {}
 
-    ~WriteBarrierObjectConstructorTrigger()
-    {
+    ~WriteBarrierObjectConstructorTrigger() {
         // WriteBarrier-TODO: trigger write barrier if the GC is in concurrent mark state
     }
 
-    operator T*()
-    {
-        return object;
-    }
+    operator T *() { return object; }
 
 private:
-    T* object;
-    Recycler* recycler;
+    T *object;
+    Recycler *recycler;
 };
 
 template <typename T>
-class WriteBarrierPtr
-{
+class WriteBarrierPtr {
 public:
     WriteBarrierPtr() : ptr(nullptr) {}
-    WriteBarrierPtr(const std::nullptr_t&) : ptr(nullptr) {}
-    WriteBarrierPtr(T * ptr)
-    {
+
+    WriteBarrierPtr(const std::nullptr_t &) : ptr(nullptr) {}
+
+    WriteBarrierPtr(T *ptr) {
         // WriteBarrier
         WriteBarrierSet(ptr);
     }
-    WriteBarrierPtr(T * ptr, const _no_write_barrier_tag&)
-    {
-        NoWriteBarrierSet(ptr);
-    }
-    WriteBarrierPtr(WriteBarrierPtr<T>& other)
-    {
-        WriteBarrierSet(other.ptr);
-    }
-    WriteBarrierPtr(WriteBarrierPtr<T>&& other)
-    {
-        WriteBarrierSet(other.ptr);
-    }
+
+    WriteBarrierPtr(T *ptr, const _no_write_barrier_tag &) { NoWriteBarrierSet(ptr); }
+
+    WriteBarrierPtr(WriteBarrierPtr<T> &other) { WriteBarrierSet(other.ptr); }
+
+    WriteBarrierPtr(WriteBarrierPtr<T> &&other) { WriteBarrierSet(other.ptr); }
 
     // Getters
-    T * operator->() const { return ptr; }
-    operator T* const & () const { return ptr; }
+    T *operator->() const { return ptr; }
+
+    operator T *const &() const { return ptr; }
 
     // Taking immutable address is ok
     //
-    T* const * AddressOf() const
-    {
-        return &ptr;
-    }
+    T *const *AddressOf() const { return &ptr; }
+
     // Taking mutable address is not allowed
 
     // Setters
-    WriteBarrierPtr& operator=(T * ptr)
-    {
+    WriteBarrierPtr &operator=(T *ptr) {
         WriteBarrierSet(ptr);
         return *this;
     }
-    WriteBarrierPtr& operator=(const std::nullptr_t& ptr)
-    {
+
+    WriteBarrierPtr &operator=(const std::nullptr_t &ptr) {
         NoWriteBarrierSet(ptr);
         return *this;
     }
-    void NoWriteBarrierSet(T * ptr)
-    {
-        this->ptr = ptr;
-    }
-    void WriteBarrierSet(T * ptr)
-    {
+
+    void NoWriteBarrierSet(T *ptr) { this->ptr = ptr; }
+
+    void WriteBarrierSet(T *ptr) {
 #if DBG
-        // set the verification bits before updating the reference so it's ready to verify while background marking hit the reference
-        Recycler::WBSetBit((char*)this);
+        // set the verification bits before updating the reference so it's ready to verify while background marking hit
+        // the reference
+        Recycler::WBSetBit((char *)this);
 #endif
 
         NoWriteBarrierSet(ptr);
 
-        // set the barrier bit after updating the reference to prevent a race issue that background thread is resetting all the dirty pages
+        // set the barrier bit after updating the reference to prevent a race issue that background thread is resetting
+        // all the dirty pages
         RecyclerWriteBarrierManager::WriteBarrier(this);
     }
 
-    WriteBarrierPtr& operator=(WriteBarrierPtr const& other)
-    {
+    WriteBarrierPtr &operator=(WriteBarrierPtr const &other) {
         WriteBarrierSet(other.ptr);
         return *this;
     }
 
-    WriteBarrierPtr& operator++()  // prefix ++
+    WriteBarrierPtr &operator++() // prefix ++
     {
 #if DBG
-        Recycler::WBSetBit((char*)this);
+        Recycler::WBSetBit((char *)this);
 #endif
 
         ++ptr;
@@ -404,17 +403,17 @@ public:
         return *this;
     }
 
-    WriteBarrierPtr operator++(int)  // postfix ++
+    WriteBarrierPtr operator++(int) // postfix ++
     {
         WriteBarrierPtr result(*this);
         ++(*this);
         return result;
     }
 
-    WriteBarrierPtr& operator--()  // prefix --
+    WriteBarrierPtr &operator--() // prefix --
     {
 #if DBG
-        Recycler::WBSetBit((char*)this);
+        Recycler::WBSetBit((char *)this);
 #endif
 
         --ptr;
@@ -423,7 +422,7 @@ public:
         return *this;
     }
 
-    WriteBarrierPtr operator--(int)  // postfix --
+    WriteBarrierPtr operator--(int) // postfix --
     {
         WriteBarrierPtr result(*this);
         --(*this);
@@ -431,139 +430,133 @@ public:
     }
 
 private:
-    T * ptr;
+    T *ptr;
 };
 
-
 template <class T>
-struct _AddressOfType
-{
+struct _AddressOfType {
     typedef T ValueType;
-    inline static const ValueType* AddressOf(const T& val) { return &val; }
+
+    inline static const ValueType *AddressOf(const T &val) { return &val; }
 };
 
 template <class T>
-struct _AddressOfType< WriteBarrierPtr<T> >
-{
-    typedef T* ValueType;
-    inline static const ValueType* AddressOf(const WriteBarrierPtr<T>& val)
-    {
-        return val.AddressOf();
-    }
+struct _AddressOfType<WriteBarrierPtr<T>> {
+    typedef T *ValueType;
+
+    inline static const ValueType *AddressOf(const WriteBarrierPtr<T> &val) { return val.AddressOf(); }
 };
 
 template <class T>
-inline const typename _AddressOfType<T>::ValueType* AddressOf(const T& val)
-{
-  return _AddressOfType<T>::AddressOf(val);
+inline const typename _AddressOfType<T>::ValueType *AddressOf(const T &val) {
+    return _AddressOfType<T>::AddressOf(val);
 }
 
 template <class T>
-inline T* const& PointerValue(T* const& ptr) { return ptr; }
+inline T *const &PointerValue(T *const &ptr) {
+    return ptr;
+}
+
 template <class T>
-inline T* const& PointerValue(const WriteBarrierPtr<T>& ptr) { return ptr; }
+inline T *const &PointerValue(const WriteBarrierPtr<T> &ptr) {
+    return ptr;
+}
 
 // Unsafe NoWriteBarrierSet. Use only when necessary and you are sure skipping
 // write barrier is ok.
 //
 template <class T>
-inline void NoWriteBarrierSet(T*& dst, T* ptr) { dst = ptr; }
-template <class T>
-inline void NoWriteBarrierSet(WriteBarrierPtr<T>& dst, T* ptr)
-{
-    dst.NoWriteBarrierSet(ptr);
+inline void NoWriteBarrierSet(T *&dst, T *ptr) {
+    dst = ptr;
 }
+
 template <class T>
-inline void NoWriteBarrierSet(WriteBarrierPtr<T>& dst, const WriteBarrierPtr<T>& ptr)
-{
+inline void NoWriteBarrierSet(WriteBarrierPtr<T> &dst, T *ptr) {
     dst.NoWriteBarrierSet(ptr);
 }
 
-}  // namespace Memory
+template <class T>
+inline void NoWriteBarrierSet(WriteBarrierPtr<T> &dst, const WriteBarrierPtr<T> &ptr) {
+    dst.NoWriteBarrierSet(ptr);
+}
+
+} // namespace Memory
 
 // QuickSort Array content
 //
 template <class Policy>
-struct _QuickSortImpl
-{
-    template<class T, class Comparer>
-    static void Sort(T* arr, size_t count, const Comparer& comparer, void* context, size_t elementSize = sizeof(T))
-    {
-        JsUtil::QuickSort<Policy, char, Comparer>::Sort((char*)arr, count, elementSize, comparer, context);
+struct _QuickSortImpl {
+    template <class T, class Comparer>
+    static void Sort(T *arr, size_t count, const Comparer &comparer, void *context, size_t elementSize = sizeof(T)) {
+        JsUtil::QuickSort<Policy, char, Comparer>::Sort((char *)arr, count, elementSize, comparer, context);
     }
 };
+
 template <>
-struct _QuickSortImpl<_write_barrier_policy>
-{
-    template<class T, class Comparer>
-    static void Sort(T* arr, size_t count, const Comparer& comparer, void* context,
-        size_t _ = 1 /* QuickSortSwap does not memcpy when SWB policy is in place*/)
-    {
+struct _QuickSortImpl<_write_barrier_policy> {
+    template <class T, class Comparer>
+    static void Sort(T *arr, size_t count, const Comparer &comparer, void *context,
+                     size_t _ = 1 /* QuickSortSwap does not memcpy when SWB policy is in place*/) {
         // Use custom implementation if policy needs write barrier
         JsUtil::QuickSort<_write_barrier_policy, T, Comparer>::Sort(arr, count, 1, comparer, context);
     }
 };
 
-template<class T, class PolicyType = T, class Allocator = Recycler, class Comparer>
-void qsort_s(T* arr, size_t count, const Comparer& comparer, void* context)
-{
+template <class T, class PolicyType = T, class Allocator = Recycler, class Comparer>
+void qsort_s(T *arr, size_t count, const Comparer &comparer, void *context) {
     typedef typename _ArrayItemWriteBarrierPolicy<PolicyType>::Policy ItemPolicy;
     typedef typename AllocatorWriteBarrierPolicy<Allocator, ItemPolicy>::Policy Policy;
     _QuickSortImpl<Policy>::Sort(arr, count, comparer, context);
 }
 
 // on xplat we use our custom qsort_s
-template<class T, class PolicyType = T, class Allocator = Recycler, class Comparer>
-void qsort_s(T* arr, size_t count, size_t size, const Comparer& comparer, void* context)
-{
+template <class T, class PolicyType = T, class Allocator = Recycler, class Comparer>
+void qsort_s(T *arr, size_t count, size_t size, const Comparer &comparer, void *context) {
     typedef typename _ArrayItemWriteBarrierPolicy<PolicyType>::Policy ItemPolicy;
     typedef typename AllocatorWriteBarrierPolicy<Allocator, ItemPolicy>::Policy Policy;
     _QuickSortImpl<Policy>::Sort(arr, count, comparer, context, size);
 }
 
-template<class T, class Comparer>
-void qsort_s(WriteBarrierPtr<T>* _Base, size_t _NumOfElements, size_t _SizeOfElements,
-             const Comparer& comparer, void* _Context)
-{
+template <class T, class Comparer>
+void qsort_s(WriteBarrierPtr<T> *_Base, size_t _NumOfElements, size_t _SizeOfElements, const Comparer &comparer,
+             void *_Context) {
     static_assert(false); // Disallow this. Use an overload above.
 }
 
 template <typename T>
-void* memcpy(WriteBarrierPtr<T> *dst, const void *src, size_t count)
-{
+void *memcpy(WriteBarrierPtr<T> *dst, const void *src, size_t count) {
     static_assert(false);
 }
 
 template <typename T>
-void js_memcpy_s(__bcount(sizeInBytes) WriteBarrierPtr<T> *dst, size_t sizeInBytes, __bcount(count) const void *src, size_t count)
-{
+void js_memcpy_s(__bcount(sizeInBytes) WriteBarrierPtr<T> *dst, size_t sizeInBytes, __bcount(count) const void *src,
+                 size_t count) {
     static_assert(false, "Use CopyArray instead");
 }
 
 template <typename T>
-void *  memset(_Out_writes_bytes_all_(_Size) WriteBarrierPtr<T> * _Dst, _In_ int _Val, _In_ size_t _Size)
-{
+void *memset(_Out_writes_bytes_all_(_Size) WriteBarrierPtr<T> *_Dst, _In_ int _Val, _In_ size_t _Size) {
     static_assert(false);
 }
 
 // This class abstract a pointer value with its last 2 bits set to avoid conservative GC tracking.
 template <class T>
-class TaggedPointer
-{
+class TaggedPointer {
 public:
-    operator T*()          const { return GetPointerValue(); }
-    bool operator!= (T* p) const { return GetPointerValue() != p; }
-    bool operator== (T* p) const { return GetPointerValue() == p; }
-    T* operator-> ()       const { return GetPointerValue(); }
-    TaggedPointer<T>& operator= (T* inPtr)
-    {
+    operator T *() const { return GetPointerValue(); }
+
+    bool operator!=(T *p) const { return GetPointerValue() != p; }
+
+    bool operator==(T *p) const { return GetPointerValue() == p; }
+
+    T *operator->() const { return GetPointerValue(); }
+
+    TaggedPointer<T> &operator=(T *inPtr) {
         SetPointerValue(inPtr);
         return (*this);
     }
-    TaggedPointer(T* inPtr) : ptr(inPtr)
-    {
-        SetPointerValue(inPtr);
-    }
+
+    TaggedPointer(T *inPtr) : ptr(inPtr) { SetPointerValue(inPtr); }
 
     TaggedPointer() : ptr(NULL) {};
 
@@ -587,13 +580,14 @@ public:
     }
 
 private:
-    T * GetPointerValue() const { return reinterpret_cast<T*>(reinterpret_cast<size_t>(ptr) & ~3); }
-    T * SetPointerValue(T* inPtr)
-    {
-        AssertMsg((reinterpret_cast<size_t>(inPtr) & 3) == 0, "Invalid pointer value, 2 least significant bits must be zero");
-        ptr = reinterpret_cast<T*>((reinterpret_cast<size_t>(inPtr) | 3));
+    T *GetPointerValue() const { return reinterpret_cast<T *>(reinterpret_cast<size_t>(ptr) & ~3); }
+
+    T *SetPointerValue(T *inPtr) {
+        AssertMsg((reinterpret_cast<size_t>(inPtr) & 3) == 0,
+                  "Invalid pointer value, 2 least significant bits must be zero");
+        ptr = reinterpret_cast<T *>((reinterpret_cast<size_t>(inPtr) | 3));
         return ptr;
     }
 
-    typename WriteBarrierFieldTypeTraits<T*, _no_write_barrier_policy, _no_write_barrier_policy>::Type ptr;
+    typename WriteBarrierFieldTypeTraits<T *, _no_write_barrier_policy, _no_write_barrier_policy>::Type ptr;
 };
