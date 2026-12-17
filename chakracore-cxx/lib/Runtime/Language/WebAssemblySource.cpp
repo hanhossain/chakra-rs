@@ -4,6 +4,7 @@
 //-------------------------------------------------------------------------------------------------------
 
 #include "WebAssemblySource.h"
+#include "Base/SRCINFO.h"
 
 #ifdef ENABLE_WASM
 
