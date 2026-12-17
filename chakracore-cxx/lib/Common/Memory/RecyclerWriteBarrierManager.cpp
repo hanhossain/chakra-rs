@@ -17,18 +17,10 @@
 #pragma warning(disable:4075)       // initializers put in unrecognized initialization area on purpose
 #pragma init_seg(".CRT$XCAU")
 
-#ifdef RECYCLER_WRITE_BARRIER_BYTE
 X64WriteBarrierCardTableManager RecyclerWriteBarrierManager::x64CardTableManager;
 X64WriteBarrierCardTableManager::CommittedSectionBitVector X64WriteBarrierCardTableManager::committedSections(&HeapAllocator::Instance);
 
 uint8_t* RecyclerWriteBarrierManager::cardTable = RecyclerWriteBarrierManager::x64CardTableManager.Initialize();
-
-#else
-// Each *bit* in the card table covers 128 bytes. So each uint32_t covers 4096 bytes and therefore the cardTable covers 4GB
-uint32_t RecyclerWriteBarrierManager::cardTable[1 * 1024 * 1024];
-#endif
-
-#ifdef RECYCLER_WRITE_BARRIER_BYTE
 
 bool
 X64WriteBarrierCardTableManager::OnThreadInit()
@@ -268,60 +260,22 @@ RecyclerWriteBarrierManager::OnSegmentFree(_In_ char* segmentAddress, size_t num
     return x64CardTableManager.OnSegmentFree(segmentAddress, numPages);
 }
 
-#else
-#error Not implemented for bit-array card table
-#endif
-
 void
 RecyclerWriteBarrierManager::WriteBarrier(void * address)
 {
-#ifdef RECYCLER_WRITE_BARRIER_BYTE
     const uintptr_t index = GetCardTableIndex(address);
     cardTable[index] |= DIRTYBIT;
-#else
-    uint bitShift = (((uint)address) >> s_BitArrayCardTableShift);
-    uint bitMask = 1 << bitShift;
-    const uint cardIndex = ((uint) address) / (s_BytesPerCard);
-    cardTable[cardIndex] |= bitMask;
-#endif
 }
 
 void
 RecyclerWriteBarrierManager::WriteBarrier(void * address, size_t bytes)
 {
-#ifdef RECYCLER_WRITE_BARRIER_BYTE
     uintptr_t startIndex = GetCardTableIndex(address);
     char * endAddress = reinterpret_cast<char*>(Math::Align<long>(reinterpret_cast<long>(static_cast<char*>(address) + bytes),
                                                                   s_WriteBarrierPageSize));
     uintptr_t endIndex = GetCardTableIndex(endAddress);
     Assert(startIndex <= endIndex);
     memset(cardTable + startIndex, WRITE_BARRIER_PAGE_BIT | DIRTYBIT, endIndex - startIndex);
-
-#else
-    uint bitShift = (((uint)address) >> s_BitArrayCardTableShift);
-    uint bitMask = 0xFFFFFFFF << bitShift;
-    uint cardIndex = ((uint)address) / s_BytesPerCard);
-
-    char * endAddress = (char *)Math::Align((long)((char *)address + bytes), s_BytesPerCardBit);
-    char * alignedAddress = (char *)Math::Align((long)address, s_WriteBarrierPageSize);
-    if (alignedAddress > endAddress)
-    {
-        uint endAddressShift = (((uint)endAddress) >> s_BitArrayCardTableShift);
-        uint endAddressBitMask = 0xFFFFFFFF << endAddressShift;
-        bitMask &= ~endAddressBitMask;
-        cardTable[cardIndex] |= bitMask;
-        return;
-    }
-    cardTable[cardIndex] |= bitMask;
-
-    size_t remainingBytes = endAddress - alignedAddress;
-    size_t fullMaskCount = remainingBytes  / g_WriteBarrierPageSize;
-    memset(&cardTable[cardIndex + 1], 0xFFFFFFFF, fullMaskCount * sizeof(uint32_t));
-
-    uint endAddressShift = (((uint)endAddress) >> s_BitArrayCardTableShift);
-    uint endAddressBitMask = 0xFFFFFFFF << endAddressShift;
-    cardTable[cardIndex + 1 + fullMaskCount] |= ~endAddressBitMask;
-#endif
 }
 
 bool
@@ -374,20 +328,12 @@ RecyclerWriteBarrierManager::ResetWriteBarrier(void * address, size_t pageCount)
     }
     else
     {
-#ifdef RECYCLER_WRITE_BARRIER_BYTE
         memset(&cardTable[cardIndex], WRITE_BARRIER_PAGE_BIT, pageCount);
-#else
-        memset(&cardTable[cardIndex], 0, sizeof(uint32_t) * pageCount);
-#endif
     }
 #endif
 }
 
-#ifdef RECYCLER_WRITE_BARRIER_BYTE
 uint8_t
-#else
-uint32_t
-#endif
 RecyclerWriteBarrierManager::GetWriteBarrier(void * address)
 {
     // TODO: SWB remove after all write barrier annotation, this is in order to test the recycler change

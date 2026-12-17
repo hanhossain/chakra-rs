@@ -60,9 +60,7 @@ SegmentBase<T>::~SegmentBase()
         char* originalAddress = this->address - (leadingGuardPageCount * AutoSystemInfo::PageSize);
         GetAllocator()->GetVirtualAllocator()->Free(originalAddress, GetPageCount() * AutoSystemInfo::PageSize, MEM_RELEASE);
         GetAllocator()->ReportFree(this->segmentPageCount * AutoSystemInfo::PageSize); //Note: We reported the guard pages free when we decommitted them during segment initialization
-#if defined(RECYCLER_WRITE_BARRIER_BYTE)
         RecyclerWriteBarrierManager::OnSegmentFree(this->address, this->segmentPageCount);
-#endif
     }
 }
 
@@ -140,7 +138,6 @@ SegmentBase<T>::Initialize(uint32_t allocFlags, bool excludeGuardPages)
         return false;
     }
 
-#if defined(RECYCLER_WRITE_BARRIER_BYTE)
     bool registerBarrierResult = true;
     registerBarrierResult = RecyclerWriteBarrierManager::OnSegmentAlloc(this->address, this->segmentPageCount);
 
@@ -152,7 +149,6 @@ SegmentBase<T>::Initialize(uint32_t allocFlags, bool excludeGuardPages)
         this->address = nullptr;
         return false;
     }
-#endif
 
     this->isWriteBarrierAllowed = true;
     return true;

@@ -7,12 +7,6 @@
 #include "DataStructures/SparseBitVector.h"
 
 namespace Memory {
-// #define RECYCLER_WRITE_BARRIER_INLINE_RECYCLER
-
-// Controls whether we're using a 128 byte granularity card table or a 4K granularity byte array to indicate that a
-// range of memory is dirty
-#define RECYCLER_WRITE_BARRIER_BYTE
-
 // Controls whether the JIT is software write barrier aware
 #define RECYCLER_WRITE_BARRIER_JIT
 
@@ -35,18 +29,12 @@ namespace Memory {
 #endif
 #endif // RECYCLER_WRITE_BARRIER_ALLOC
 
-#ifdef RECYCLER_WRITE_BARRIER_BYTE
-
 #define DIRTYBIT 0x01
 
 #define WRITE_BARRIER_PAGE_BIT 0x2
 
 // indicate the barrier has ever been cleared
 #define WRITE_BARRIER_CLEAR_MARK 0x4
-
-#endif
-
-#ifdef RECYCLER_WRITE_BARRIER_BYTE
 
 #define X64_WB_DIAG 1
 
@@ -125,9 +113,6 @@ private:
 
     static CommittedSectionBitVector committedSections;
 };
-#else
-#error Not implemented
-#endif
 
 class RecyclerWriteBarrierManager {
 public:
@@ -147,11 +132,7 @@ public:
 
     // For JIT
     static uintptr_t GetCardTableIndex(void *address);
-#ifdef RECYCLER_WRITE_BARRIER_BYTE
     static uint8_t *GetAddressOfCardTable() { return x64CardTableManager.GetAddressOfCardTable(); }
-#else
-    static uint32_t *GetAddressOfCardTable() { return cardTable; }
-#endif
 
     // For GC
     static bool OnThreadInit();
@@ -159,11 +140,7 @@ public:
     static bool OnSegmentFree(_In_ char *segment, size_t pageCount);
 
     static void ResetWriteBarrier(void *address, size_t pageCount);
-#ifdef RECYCLER_WRITE_BARRIER_BYTE
     static uint8_t GetWriteBarrier(void *address);
-#else
-    static uint32_t GetWriteBarrier(void *address);
-#endif
 
 #if defined(__APPLE__) && defined(_M_ARM64)
     static size_t const s_WriteBarrierPageSize = 16384;
@@ -178,7 +155,6 @@ public:
 #endif
 
 private:
-#ifdef RECYCLER_WRITE_BARRIER_BYTE
     // On AMD64, we use a different scheme
     // As of Windows 8.1, the process user-mode address space is 128TB
     // We still use a write barrier page size of 4KB
@@ -189,9 +165,5 @@ private:
     // indirection to look up the card.
     static X64WriteBarrierCardTableManager x64CardTableManager;
     static uint8_t *cardTable; // 1 byte per 4096
-
-#else
-    static uint32_t cardTable[1 * 1024 * 1024]; // 128 bytes per bit, 4096 per uint32_t
-#endif
 };
 } // namespace Memory
