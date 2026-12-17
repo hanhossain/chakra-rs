@@ -5,6 +5,7 @@
 
 #pragma once
 #include "Core/Assertions.h"
+#include "Memory/WriteBarrierPolicy.h"
 
 #include <cstddef>
 
