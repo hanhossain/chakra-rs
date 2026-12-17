@@ -4,14 +4,14 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
-anyhow = "1.0.104"
+anyhow = "1.0.105"
 chakracore-sys = { path = "../chakracore-sys" }
-cxx = "1.0.205"
-serde_json = "1.0.154"
+cxx = "1.0.206"
+serde_json = "1.0.157"
 thiserror = "2.0.21"
-tokio = { version = "1.54.1", features = ["sync"] }
-tracing = "0.1.44"
-tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
+tokio = { version = "1.54.2", features = ["sync"] }
+tracing = "0.1.45"
+tracing-subscriber = { version = "0.3.24", features = ["env-filter"] }
 
 [dev-dependencies]
 pretty_assertions = "1.4.1"
