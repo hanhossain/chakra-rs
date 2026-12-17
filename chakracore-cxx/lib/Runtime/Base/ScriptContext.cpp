@@ -47,9 +47,10 @@ ScriptContext *ScriptContext::New(ThreadContext *threadContext) {
 std::recursive_mutex JITPageAddrToFuncRangeCache::cs;
 #endif
 
-ScriptConfiguration::ScriptConfiguration(const ThreadConfiguration *const threadConfig, const bool isOptimizedForManyInstances)
-        : NoNative(Configuration::Global.flags.NoNative), NoDynamicThunks(false),
-          isOptimizedForManyInstances(isOptimizedForManyInstances), threadConfig(threadConfig) {}
+ScriptConfiguration::ScriptConfiguration(const ThreadConfiguration *const threadConfig,
+                                         const bool isOptimizedForManyInstances)
+    : NoNative(Configuration::Global.flags.NoNative), NoDynamicThunks(false),
+      isOptimizedForManyInstances(isOptimizedForManyInstances), threadConfig(threadConfig) {}
 
 #define FORWARD_THREAD_CONFIG(flag)                                                                                    \
     bool ScriptConfiguration::flag() const { return threadConfig->flag(); }
@@ -2790,8 +2791,7 @@ void ScriptContext::AddCalleeSourceInfoToList(Utf8SourceInfo *sourceInfo) {
     }
 }
 
-typename WriteBarrierFieldTypeTraits<Js::Var>::Type *ScriptContext::GetModuleExportSlotArrayAddress(uint32_t moduleIndex,
-                                                                                                    uint32_t slotIndex) {
+Js::Var *ScriptContext::GetModuleExportSlotArrayAddress(uint32_t moduleIndex, uint32_t slotIndex) {
     Js::SourceTextModuleRecord *moduleRecord = this->GetModuleRecord(moduleIndex);
     Assert(moduleRecord != nullptr);
 

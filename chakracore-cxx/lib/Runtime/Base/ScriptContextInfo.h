@@ -50,7 +50,6 @@ public:
     virtual bool IsRecyclerVerifyEnabled() const = 0;
     virtual uint32_t GetRecyclerVerifyPad() const = 0;
     virtual bool IsClosed() const = 0;
-    virtual typename WriteBarrierFieldTypeTraits<Js::Var>::Type *
-    GetModuleExportSlotArrayAddress(uint32_t moduleIndex, uint32_t slotIndex) = 0;
+    virtual Js::Var *GetModuleExportSlotArrayAddress(uint32_t moduleIndex, uint32_t slotIndex) = 0;
     virtual intptr_t GetChakraLibAddr() const = 0;
 };

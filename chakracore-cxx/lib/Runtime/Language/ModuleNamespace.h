@@ -92,9 +92,9 @@ namespace Js
         typename WriteBarrierFieldTypeTraits<UnambiguousExportMap*>::Type unambiguousNonLocalExports;
         typename WriteBarrierFieldTypeTraits<SimplePropertyDescriptorMap*>::Type propertyMap;   // local exports.
         typename WriteBarrierFieldTypeTraits<ListForListIterator*>::Type sortedExportedNames;   // sorted exported names for both local and indirect exports; excludes symbols.
-        typename WriteBarrierFieldTypeTraits<typename WriteBarrierFieldTypeTraits<Var>::Type*>::Type nsSlots;
+        Js::Var *nsSlots;
 
-        void SetNSSlotsForModuleNS(typename WriteBarrierFieldTypeTraits<Var>::Type* nsSlot) { this->nsSlots = nsSlot; }
+        void SetNSSlotsForModuleNS(Js::Var *nsSlot) { this->nsSlots = nsSlot; }
         Var GetNSSlot(BigPropertyIndex propertyIndex);
         void AddUnambiguousNonLocalExport(PropertyId exportId, ModuleNameRecord* nonLocalExportNameRecord);
         UnambiguousExportMap* GetUnambiguousNonLocalExports() const { return unambiguousNonLocalExports; }

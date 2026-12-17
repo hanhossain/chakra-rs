@@ -183,8 +183,7 @@ class ScriptConfiguration {
 public:
     ScriptConfiguration(const ThreadConfiguration *const threadConfig, const bool isOptimizedForManyInstances);
 
-#define FORWARD_THREAD_CONFIG(flag)                                                                                    \
-    bool flag() const;
+#define FORWARD_THREAD_CONFIG(flag) bool flag() const;
 #define FLAG(threadFlag, globalFlag) FORWARD_THREAD_CONFIG(threadFlag)
 #define FLAG_RELEASE(threadFlag, globalFlag) FORWARD_THREAD_CONFIG(threadFlag)
 #include "Base/ThreadConfigFlagsList.h"
@@ -1222,8 +1221,7 @@ public:
     bool IsRecyclerVerifyEnabled() const override;
     uint GetRecyclerVerifyPad() const override;
 
-    typename WriteBarrierFieldTypeTraits<Js::Var>::Type *GetModuleExportSlotArrayAddress(uint32_t moduleIndex,
-                                                                                         uint32_t slotIndex) override;
+    Js::Var *GetModuleExportSlotArrayAddress(uint32_t moduleIndex, uint32_t slotIndex) override;
 
     Js::SourceTextModuleRecord *GetModuleRecord(uint moduleId) const {
         return javascriptLibrary->GetModuleRecord(moduleId);
