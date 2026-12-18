@@ -4,6 +4,8 @@
 //-------------------------------------------------------------------------------------------------------
 #pragma once
 
+#include "Memory/AutoBooleanToggle.h"
+
 #include <string_view>
 
 #include "CollectionState.h"
@@ -40,38 +42,6 @@ class ArenaData;
 
 template <typename T>
 class RecyclerRootPtr;
-
-class AutoBooleanToggle {
-public:
-    AutoBooleanToggle(bool *b, bool value = true, bool valueMayChange = false) : b(b) {
-        Assert(!(*b));
-        *b = value;
-#if DBG
-        this->value = value;
-        this->valueMayChange = valueMayChange;
-#endif
-    }
-
-    ~AutoBooleanToggle() {
-        if (b) {
-            Assert(valueMayChange || *b == value);
-            *b = false;
-        }
-    }
-
-    void Leave() {
-        Assert(valueMayChange || *b == value);
-        *b = false;
-        b = nullptr;
-    }
-
-private:
-    bool *b;
-#if DBG
-    bool value;
-    bool valueMayChange;
-#endif
-};
 
 template <class T>
 class AutoRestoreValue {
