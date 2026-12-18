@@ -49,6 +49,7 @@ fn main() {
         .define("TARGET_64", None)
         .define("UNICODE", None)
         .define("RECYCLER_STATS", None)
+        .define("RECYCLER_STRESS", None)
         .define("BIT64", Some("1"))
         .define("INT32VAR", Some("1"));
 
