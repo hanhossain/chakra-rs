@@ -17,7 +17,7 @@
 #pragma warning(disable : 4075) // initializers put in unrecognized initialization area on purpose
 #pragma init_seg(".CRT$XCAU")
 
-X64WriteBarrierCardTableManager RecyclerWriteBarrierManager::x64CardTableManager;
+constinit X64WriteBarrierCardTableManager RecyclerWriteBarrierManager::x64CardTableManager{};
 constinit BVSparse<HeapAllocator> X64WriteBarrierCardTableManager::committedSections{HeapAllocator::Instance};
 
 uint8_t *RecyclerWriteBarrierManager::cardTable = RecyclerWriteBarrierManager::x64CardTableManager.Initialize();
@@ -54,7 +54,7 @@ bool X64WriteBarrierCardTableManager::OnSegmentAlloc(_In_ char *segmentAddress, 
         Js::Throw::FatalInternalError();
     }
 
-    std::unique_lock<std::recursive_mutex> critSec(_cardTableInitCriticalSection);
+    std::unique_lock<std::mutex> critSec(_cardTableInitCriticalSection);
 
     size_t pageSize = AutoSystemInfo::PageSize;
 
@@ -177,8 +177,6 @@ bool X64WriteBarrierCardTableManager::IsCardTableCommited(void *address) {
     return committedSections.Test(GetSectionIndex(address));
 }
 
-X64WriteBarrierCardTableManager::X64WriteBarrierCardTableManager() : _cardTable(nullptr) {}
-
 X64WriteBarrierCardTableManager::~X64WriteBarrierCardTableManager() {
     if (_cardTable != nullptr) {
         [[maybe_unused]] BOOL fSuccess = ::VirtualFree(_cardTable, 0, MEM_RELEASE);
@@ -195,40 +193,42 @@ BVIndex X64WriteBarrierCardTableManager::GetSectionIndex(void *address) {
 }
 
 uint8_t *X64WriteBarrierCardTableManager::Initialize() {
-    std::unique_lock<std::recursive_mutex> critSec(_cardTableInitCriticalSection);
+    {
+        std::unique_lock<std::mutex> critSec(_cardTableInitCriticalSection);
 
-    RecyclerWriteBarrierManager::Initialize();
+        RecyclerWriteBarrierManager::Initialize();
 
-    if (_cardTable == nullptr) {
-        // We have two sizes for the card table on 64 bit builds
-        // On Win8.1 and later, the process address space size is 128 TB, so we reserve 32 GB for the card table
-        // On Win7, the max address space size is 192 GB, so we reserve 48 MB for the card table.
-        // On Win8, reserving 32 GB is fine since reservations don't incur a cost. On Win7, the cost
-        // of a reservation can be approximated as 2KB per MB of reserved size. In our case, we take
-        // an overhead of 96KB for our card table.
+        if (_cardTable == nullptr) {
+            // We have two sizes for the card table on 64 bit builds
+            // On Win8.1 and later, the process address space size is 128 TB, so we reserve 32 GB for the card table
+            // On Win7, the max address space size is 192 GB, so we reserve 48 MB for the card table.
+            // On Win8, reserving 32 GB is fine since reservations don't incur a cost. On Win7, the cost
+            // of a reservation can be approximated as 2KB per MB of reserved size. In our case, we take
+            // an overhead of 96KB for our card table.
 
-        // xplat: GetRLimit AS / RSS for ``the maximum size of the process's virtual memory``
-        size_t memoryLimit;
-        if (!PlatformAgnostic::SystemInfo::GetMaxVirtualMemory(&memoryLimit)) {
-            memoryLimit = reinterpret_cast<size_t>(AutoSystemInfo::Data.lpMaximumApplicationAddress); // try upper limit
-        } else {
-            // Safest option : Max RSS can be beyond what we can allocate, aim the smaller one
-            memoryLimit =
-                std::min(memoryLimit, reinterpret_cast<size_t>(AutoSystemInfo::Data.lpMaximumApplicationAddress));
+            // xplat: GetRLimit AS / RSS for ``the maximum size of the process's virtual memory``
+            size_t memoryLimit;
+            if (!PlatformAgnostic::SystemInfo::GetMaxVirtualMemory(&memoryLimit)) {
+                memoryLimit = reinterpret_cast<size_t>(AutoSystemInfo::Data.lpMaximumApplicationAddress); // try upper limit
+            } else {
+                // Safest option : Max RSS can be beyond what we can allocate, aim the smaller one
+                memoryLimit =
+                    std::min(memoryLimit, reinterpret_cast<size_t>(AutoSystemInfo::Data.lpMaximumApplicationAddress));
+            }
+            const unsigned long maxUmProcessAddressSpace = static_cast<long>(memoryLimit);
+
+            _cardTableNumEntries = Math::Align<size_t>(maxUmProcessAddressSpace / AutoSystemInfo::PageSize,
+                                                       AutoSystemInfo::PageSize) /* s_writeBarrierPageSize */;
+
+            void *cardTableSpace = ::VirtualAlloc(NULL, _cardTableNumEntries, MEM_RESERVE, PAGE_READWRITE);
+            if (!cardTableSpace) // Crash Early with a meaningful message. Otherwise the behavior is undefined.
+            {
+                chakra::Logger::error("Out of Memory\n");
+                abort();
+            }
+
+            _cardTable = static_cast<uint8_t *>(cardTableSpace);
         }
-        const unsigned long maxUmProcessAddressSpace = static_cast<long>(memoryLimit);
-
-        _cardTableNumEntries = Math::Align<size_t>(maxUmProcessAddressSpace / AutoSystemInfo::PageSize,
-                                                   AutoSystemInfo::PageSize) /* s_writeBarrierPageSize */;
-
-        void *cardTableSpace = ::VirtualAlloc(NULL, _cardTableNumEntries, MEM_RESERVE, PAGE_READWRITE);
-        if (!cardTableSpace) // Crash Early with a meaningful message. Otherwise the behavior is undefined.
-        {
-            chakra::Logger::error("Out of Memory\n");
-            abort();
-        }
-
-        _cardTable = static_cast<uint8_t *>(cardTableSpace);
     }
 
     OnThreadInit();

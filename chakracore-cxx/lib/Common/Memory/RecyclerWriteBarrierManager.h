@@ -40,7 +40,7 @@ namespace Memory {
 
 class X64WriteBarrierCardTableManager {
 public:
-    X64WriteBarrierCardTableManager();
+    X64WriteBarrierCardTableManager() = default;
     ~X64WriteBarrierCardTableManager();
     uint8_t *Initialize();
 
@@ -70,9 +70,9 @@ private:
     // we term as a section. A bit set in this bit vector tracks whether a page corresponding
     // to said 16MB is committed in the card table.
     typedef BVSparse<HeapAllocator> CommittedSectionBitVector;
-    uint8_t *_cardTable;
-    size_t _cardTableNumEntries;
-    std::recursive_mutex _cardTableInitCriticalSection;
+    uint8_t *_cardTable{};
+    size_t _cardTableNumEntries{};
+    std::mutex _cardTableInitCriticalSection{};
 
 #ifdef X64_WB_DIAG
     enum CommitState {
@@ -86,15 +86,15 @@ private:
         CommitStateFailedCommitBitSet
     };
 
-    char *_lastSegmentAddress;
-    uint8_t *_lastSectionStart;
-    uint8_t *_lastSectionEnd;
-    size_t _lastSegmentNumPages;
-    size_t _lastSectionIndexStart;
-    size_t _lastSectionIndexLast;
-    CommitState _lastCommitState;
-    char *_stackbase;
-    char *_stacklimit;
+    char *_lastSegmentAddress{};
+    uint8_t *_lastSectionStart{};
+    uint8_t *_lastSectionEnd{};
+    size_t _lastSegmentNumPages{};
+    size_t _lastSectionIndexStart{};
+    size_t _lastSectionIndexLast{};
+    CommitState _lastCommitState{};
+    char *_stackbase{};
+    char *_stacklimit{};
 #endif
 
 #ifdef X64_WB_DIAG
@@ -150,7 +150,7 @@ private:
     // The page allocator will commit the relevant parts of the card table when
     // needed. Since the card table is dynamically allocated at runtime, we need one additional
     // indirection to look up the card.
-    static X64WriteBarrierCardTableManager x64CardTableManager;
+    static constinit X64WriteBarrierCardTableManager x64CardTableManager;
     static uint8_t *cardTable; // 1 byte per 4096
 };
 } // namespace Memory
