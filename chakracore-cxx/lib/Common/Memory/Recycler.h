@@ -43,32 +43,6 @@ class ArenaData;
 template <typename T>
 class RecyclerRootPtr;
 
-template <class T>
-class AutoRestoreValue {
-public:
-    AutoRestoreValue(T *var, const T &val) : variable(var) {
-        Assert(var);
-        oldValue = (*variable);
-        (*variable) = val;
-#ifdef DEBUG
-        debugSetValue = val;
-#endif
-    }
-
-    ~AutoRestoreValue() {
-        Assert((*variable) == debugSetValue);
-        (*variable) = oldValue;
-    }
-
-private:
-#ifdef DEBUG
-    T debugSetValue;
-#endif
-
-    T *variable;
-    T oldValue;
-};
-
 class Recycler;
 
 class RecyclerScanMemoryCallback {

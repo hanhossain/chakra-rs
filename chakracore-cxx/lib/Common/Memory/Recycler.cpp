@@ -7,6 +7,7 @@
 #include "Memory/Arena/ArenaAllocator.h"
 #include "Memory/Arena/ArenaMemoryBlock.h"
 #include "Memory/Verifier.h"
+#include "Memory/AutoRestoreValue.h"
 
 #include <print>
 

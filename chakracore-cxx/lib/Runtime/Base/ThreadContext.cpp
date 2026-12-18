@@ -20,6 +20,7 @@
 #include "Base/ScriptMemoryDumper.h"
 #include "Memory/RecyclerWatsonTelemetry.h"
 #include "DataStructures/Stack.h"
+#include "Memory/AutoRestoreValue.h"
 #include <memory>
 
 const int TotalNumberOfBuiltInProperties = Js::PropertyIds::_countJSOnlyProperty;
