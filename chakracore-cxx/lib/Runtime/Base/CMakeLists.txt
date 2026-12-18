@@ -22,6 +22,7 @@ add_library (Chakra.Runtime.Base OBJECT
     StackProber.cpp
     TempArenaAllocatorObject.cpp
     ThreadBoundThreadContextManager.cpp
+    ThreadConfiguration.cpp
     ThreadContextInfo.cpp
     ThreadContext.cpp
     ThreadContextTlsEntry.cpp
