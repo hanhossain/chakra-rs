@@ -160,12 +160,6 @@ struct InfoBitsWrapper {};
 #define RecyclerHeapNew(recycler, heapInfo, T, ...) new (recycler, heapInfo) T(__VA_ARGS__)
 #define RecyclerHeapDelete(recycler, heapInfo, addr) (static_cast<Recycler *>(recycler)->HeapFree(heapInfo, addr))
 
-typedef void (*ExternalRootMarker)(void *);
-
-typedef void (*DOMWrapperTracingCallback)(_In_opt_ void *data);
-typedef bool (*DOMWrapperTracingDoneCallback)(_In_opt_ void *data);
-typedef void (*DOMWrapperTracingEnterFinalPauseCallback)(_In_opt_ void *data);
-
 class RecyclerCollectionWrapper {
 public:
     RecyclerCollectionWrapper() : _isScriptContextCloseGCPending(FALSE) {}
@@ -198,50 +192,14 @@ public:
     virtual void CheckJsReentrancyOnDispose() = 0;
 #endif
 
-    BOOL GetIsScriptContextCloseGCPending() { return _isScriptContextCloseGCPending; }
+    bool GetIsScriptContextCloseGCPending() const { return _isScriptContextCloseGCPending; }
 
-    void ClearIsScriptContextCloseGCPending() { _isScriptContextCloseGCPending = FALSE; }
+    void ClearIsScriptContextCloseGCPending() { _isScriptContextCloseGCPending = false; }
 
-    void SetIsScriptContextCloseGCPending() { _isScriptContextCloseGCPending = TRUE; }
-
-    void SetDOMWrapperTracingCallback(DOMWrapperTracingCallback callback) { wrapperTracingCallback = callback; }
-
-    void SetWrapperTracingCallbackState(void *state) { wrapperTracingCallbackState = state; }
-
-    void SetDOMWrapperTracingEnterFinalPauseCallback(DOMWrapperTracingEnterFinalPauseCallback callback) {
-        wrapperTracingEnterFinalPauseCallback = callback;
-    }
-
-    void SetDOMWrapperTracingDoneCallback(DOMWrapperTracingDoneCallback callback) {
-        wrapperTracingDoneCallback = callback;
-    }
-
-    void EndMarkDomWrapperTracingCallback() {
-        if (this->wrapperTracingCallback) {
-            this->wrapperTracingCallback(this->wrapperTracingCallbackState);
-        }
-    }
-
-    bool EndMarkDomWrapperTracingDoneCallback() {
-        if (this->wrapperTracingDoneCallback) {
-            return this->wrapperTracingDoneCallback(this->wrapperTracingCallbackState);
-        }
-
-        return true;
-    }
-
-    void EndMarkDomWrapperTracingEnterFinalPauseCallback() {
-        if (this->wrapperTracingEnterFinalPauseCallback) {
-            this->wrapperTracingEnterFinalPauseCallback(this->wrapperTracingCallbackState);
-        }
-    }
+    void SetIsScriptContextCloseGCPending() { _isScriptContextCloseGCPending = true; }
 
 protected:
-    BOOL _isScriptContextCloseGCPending;
-    void *wrapperTracingCallbackState;
-    DOMWrapperTracingCallback wrapperTracingCallback;
-    DOMWrapperTracingDoneCallback wrapperTracingDoneCallback;
-    DOMWrapperTracingEnterFinalPauseCallback wrapperTracingEnterFinalPauseCallback;
+    bool _isScriptContextCloseGCPending;
 };
 
 class DefaultRecyclerCollectionWrapper : public RecyclerCollectionWrapper {
@@ -1541,10 +1499,6 @@ public:
     typedef void(CALLBACK *ObjectBeforeCollectCallbackWrapper)(ObjectBeforeCollectCallback callback, void *object,
                                                                void *callbackState, void *threadContext);
     void ClearObjectBeforeCollectCallbacks();
-    void SetDOMWrapperTracingCallback(void *state, DOMWrapperTracingCallback tracingCallback,
-                                      DOMWrapperTracingDoneCallback tracingDoneCallback,
-                                      DOMWrapperTracingEnterFinalPauseCallback enterFinalPauseCallback);
-    void ClearDOMWrapperTracingCallback();
 
     bool IsInObjectBeforeCollectCallback() const {
         return objectBeforeCollectCallbackState != ObjectBeforeCollectCallback_None;
