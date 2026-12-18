@@ -36,6 +36,7 @@ class JavascriptThreadService;
 class ThreadContext;
 
 namespace Memory {
+class RecyclerScanMemoryCallback;
 struct BigBlock;
 struct ArenaMemoryBlock;
 class ArenaData;
@@ -44,16 +45,6 @@ template <typename T>
 class RecyclerRootPtr;
 
 class Recycler;
-
-class RecyclerScanMemoryCallback {
-public:
-    RecyclerScanMemoryCallback(Recycler *recycler) : recycler(recycler) {}
-
-    void operator()(void **obj, size_t byteCount);
-
-private:
-    Recycler *recycler;
-};
 
 template <ObjectInfoBits infoBits>
 struct InfoBitsWrapper {};

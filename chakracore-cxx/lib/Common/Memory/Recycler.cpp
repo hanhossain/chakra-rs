@@ -1238,9 +1238,17 @@ size_t Recycler::ScanPinnedObjects() {
     return scanRootBytes;
 }
 
-void RecyclerScanMemoryCallback::operator()(void **obj, size_t byteCount) {
-    this->recycler->ScanMemoryInline<false>(obj, byteCount);
-}
+class RecyclerScanMemoryCallback {
+public:
+    RecyclerScanMemoryCallback(Recycler *recycler) : recycler(recycler) {}
+
+    void operator()(void **obj, size_t byteCount) {
+        this->recycler->ScanMemoryInline<false>(obj, byteCount);
+    }
+
+private:
+    Recycler *recycler;
+};
 
 size_t Recycler::FindRoots() {
     size_t scanRootBytes = 0;
