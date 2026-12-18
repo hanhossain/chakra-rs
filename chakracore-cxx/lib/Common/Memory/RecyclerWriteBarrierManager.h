@@ -40,10 +40,8 @@ namespace Memory {
 
 class X64WriteBarrierCardTableManager {
 public:
-    X64WriteBarrierCardTableManager() : _cardTable(nullptr) {}
-
+    X64WriteBarrierCardTableManager();
     ~X64WriteBarrierCardTableManager();
-
     uint8_t *Initialize();
 
     // Called when a script thread is initialized
@@ -56,18 +54,12 @@ public:
     bool OnSegmentFree(_In_ char *segmentAddress, size_t numPages);
 
     // Get the card table for the 64 bit address space
-    uint8_t *GetAddressOfCardTable() { return _cardTable; }
+    uint8_t *GetAddressOfCardTable() const;
 
-    void AssertWriteToAddress(_In_ void *address) {
-        Assert(_cardTable);
-        Assert(committedSections.Test(GetSectionIndex(address)));
-    }
+    void AssertWriteToAddress(_In_ void *address);
 
-    BOOLEAN IsCardTableCommited(_In_ uintptr_t index) {
-        return committedSections.Test(static_cast<BVIndex>(index / AutoSystemInfo::PageSize));
-    }
-
-    BOOLEAN IsCardTableCommited(_In_ void *address) { return committedSections.Test(GetSectionIndex(address)); }
+    bool IsCardTableCommited(_In_ uintptr_t index);
+    bool IsCardTableCommited(_In_ void *address);
 
 private:
     BVIndex GetSectionIndex(void *address);
@@ -122,18 +114,12 @@ public:
     static bool IsBarrierAddress(uintptr_t index);
     static bool Initialize();
 
-    static bool IsCardTableCommited(_In_ uintptr_t index) {
-        return x64CardTableManager.IsCardTableCommited(index) != FALSE;
-    }
-
-    static bool IsCardTableCommitedAddress(_In_ void *address) {
-        return x64CardTableManager.IsCardTableCommited(address) != FALSE;
-    }
+    static bool IsCardTableCommited(_In_ uintptr_t index);
+    static bool IsCardTableCommitedAddress(_In_ void *address);
 
     // For JIT
     static uintptr_t GetCardTableIndex(void *address);
-
-    static uint8_t *GetAddressOfCardTable() { return x64CardTableManager.GetAddressOfCardTable(); }
+    static uint8_t *GetAddressOfCardTable();
 
     // For GC
     static bool OnThreadInit();

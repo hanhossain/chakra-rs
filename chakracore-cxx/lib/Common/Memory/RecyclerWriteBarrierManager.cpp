@@ -163,6 +163,23 @@ bool X64WriteBarrierCardTableManager::OnSegmentFree(_In_ char *segmentAddress, s
     return true;
 }
 
+uint8_t *X64WriteBarrierCardTableManager::GetAddressOfCardTable() const { return _cardTable; }
+
+void X64WriteBarrierCardTableManager::AssertWriteToAddress(void *address) {
+    Assert(_cardTable);
+    Assert(committedSections.Test(GetSectionIndex(address)));
+}
+
+bool X64WriteBarrierCardTableManager::IsCardTableCommited(uintptr_t index) {
+    return committedSections.Test(static_cast<BVIndex>(index / AutoSystemInfo::PageSize));
+}
+
+bool X64WriteBarrierCardTableManager::IsCardTableCommited(void *address) {
+    return committedSections.Test(GetSectionIndex(address));
+}
+
+X64WriteBarrierCardTableManager::X64WriteBarrierCardTableManager() : _cardTable(nullptr) {}
+
 X64WriteBarrierCardTableManager::~X64WriteBarrierCardTableManager() {
     if (_cardTable != nullptr) {
         [[maybe_unused]] BOOL fSuccess = ::VirtualFree(_cardTable, 0, MEM_RELEASE);
@@ -260,9 +277,19 @@ bool RecyclerWriteBarrierManager::IsBarrierAddress(uintptr_t index) {
 
 bool RecyclerWriteBarrierManager::Initialize() { return true; }
 
+bool RecyclerWriteBarrierManager::IsCardTableCommited(uintptr_t index) {
+    return x64CardTableManager.IsCardTableCommited(index) != FALSE;
+}
+
+bool RecyclerWriteBarrierManager::IsCardTableCommitedAddress(void *address) {
+    return x64CardTableManager.IsCardTableCommited(address) != FALSE;
+}
+
 uintptr_t RecyclerWriteBarrierManager::GetCardTableIndex(void *address) {
     return reinterpret_cast<uintptr_t>(address) / s_BytesPerCard;
 }
+
+uint8_t *RecyclerWriteBarrierManager::GetAddressOfCardTable() { return x64CardTableManager.GetAddressOfCardTable(); }
 
 void RecyclerWriteBarrierManager::ResetWriteBarrier(void *address, size_t pageCount) {
     uintptr_t cardIndex = GetCardTableIndex(address);
