@@ -4073,20 +4073,12 @@ LowererMD::GenerateWriteBarrierAssign(IR::MemRefOpnd * opndDst, IR::Opnd * opndS
     if (opndSrc->IsWriteBarrierTriggerableValue())
     {
         void * address = (void *)opndDst->AsMemRefOpnd()->GetMemLoc();
-#ifdef RECYCLER_WRITE_BARRIER_BYTE
         // WriteBarrier-TODO: need to pass card table address through RPC
         IR::MemRefOpnd * cardTableEntry = IR::MemRefOpnd::New(
             &RecyclerWriteBarrierManager::GetAddressOfCardTable()[RecyclerWriteBarrierManager::GetCardTableIndex(address)], TyInt8, insertBeforeInstr->m_func);
 
         IR::Instr * movInstr = IR::Instr::New(Js::OpCode::MOV, cardTableEntry, IR::IntConstOpnd::New(1, TyInt8, insertBeforeInstr->m_func), insertBeforeInstr->m_func);
         insertBeforeInstr->InsertBefore(movInstr);
-#else
-        IR::MemRefOpnd * cardTableEntry = IR::MemRefOpnd::New(
-            &RecyclerWriteBarrierManager::GetAddressOfCardTable()[RecyclerWriteBarrierManager::GetCardTableIndex(address)], TyMachPtr, assignInstr->m_func);
-        IR::Instr * orInstr = IR::Instr::New(Js::OpCode::OR, cardTableEntry,
-            IR::IntConstOpnd::New(1 << ((uint)address >> 7), TyInt32, assignInstr->m_func), assignInstr->m_func);
-        assignInstr->InsertBefore(orInstr);
-#endif
     }
 #endif
 }
@@ -4117,7 +4109,6 @@ LowererMD::GenerateWriteBarrierAssign(IR::IndirOpnd * opndDst, IR::Opnd * opndSr
 IR::Instr*
 LowererMD::GenerateWriteBarrier(IR::Instr * assignInstr)
 {
-#if defined(RECYCLER_WRITE_BARRIER_BYTE)
     PHASE_PRINT_TRACE(Js::JitWriteBarrierPhase, assignInstr->m_func, u"Generating write barrier\n");
     IR::RegOpnd * indexOpnd = IR::RegOpnd::New(TyMachPtr, assignInstr->m_func);
     IR::Instr * loadIndexInstr = IR::Instr::New(Js::OpCode::LEA, indexOpnd, assignInstr->GetDst(), assignInstr->m_func);
@@ -4151,42 +4142,6 @@ LowererMD::GenerateWriteBarrier(IR::Instr * assignInstr)
     IR::Instr * movInstr = IR::Instr::New(Js::OpCode::MOV, cardTableEntryOpnd, IR::IntConstOpnd::New(1, TyInt8, assignInstr->m_func), assignInstr->m_func);
     cardTableAddrInstr->InsertAfter(movInstr);
     return loadIndexInstr;
-#else
-    Assert(writeBarrierAddrRegOpnd->IsRegOpnd());
-    IR::RegOpnd * shiftBitOpnd = IR::RegOpnd::New(TyInt32, assignInstr->m_func);
-    shiftBitOpnd->SetReg(LowererMDArch::GetRegShiftCount());
-    IR::Instr * moveShiftBitOpnd = IR::Instr::New(Js::OpCode::MOV, shiftBitOpnd, writeBarrierAddrRegOpnd, assignInstr->m_func);
-    assignInstr->InsertBefore(moveShiftBitOpnd);
-
-    IR::Instr * shiftBitInstr = IR::Instr::New(Js::OpCode::SHR, shiftBitOpnd, shiftBitOpnd,
-        IR::IntConstOpnd::New(7 /* 1 << 7 = 128 */, TyInt32, assignInstr->m_func), assignInstr->m_func);
-    assignInstr->InsertBefore(shiftBitInstr);
-
-    IR::RegOpnd * bitOpnd = IR::RegOpnd::New(TyInt32, assignInstr->m_func);
-    IR::Instr * mov1Instr = IR::Instr::New(Js::OpCode::MOV, bitOpnd,
-        IR::IntConstOpnd::New(1, TyInt32, assignInstr->m_func), assignInstr->m_func);
-    assignInstr->InsertBefore(mov1Instr);
-
-    IR::Instr * bitInstr = IR::Instr::New(Js::OpCode::SHL, bitOpnd, bitOpnd, shiftBitOpnd, assignInstr->m_func);
-    assignInstr->InsertBefore(bitInstr);
-
-    IR::RegOpnd * indexOpnd = shiftBitOpnd;
-    IR::Instr * indexInstr = IR::Instr::New(Js::OpCode::SHR, indexOpnd, indexOpnd,
-        IR::IntConstOpnd::New(5 /* 1 << 5 = 32 */, TyInt32, assignInstr->m_func), assignInstr->m_func);
-    assignInstr->InsertBefore(indexInstr);
-
-    IR::RegOpnd * cardTableRegOpnd = IR::RegOpnd::New(TyMachReg, assignInstr->m_func);
-    IR::Instr * cardTableAddrInstr = IR::Instr::New(Js::OpCode::MOV, cardTableRegOpnd,
-        IR::AddrOpnd::New(RecyclerWriteBarrierManager::GetAddressOfCardTable(), IR::AddrOpndKindDynamicMisc, assignInstr->m_func),
-        assignInstr->m_func);
-    assignInstr->InsertBefore(cardTableAddrInstr);
-
-    IR::IndirOpnd * cardTableEntryOpnd = IR::IndirOpnd::New(cardTableRegOpnd, indexOpnd, LowererMDArch::GetDefaultIndirScale(),
-        TyInt32, assignInstr->m_func);
-    IR::Instr * orInstr = IR::Instr::New(Js::OpCode::OR, cardTableEntryOpnd, cardTableEntryOpnd,
-        bitOpnd, assignInstr->m_func);
-    assignInstr->InsertBefore(orInstr);
-#endif
 }
 #endif
 

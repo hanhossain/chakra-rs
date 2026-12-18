@@ -1,4 +1,5 @@
 add_library (Chakra.Common.Core OBJECT
+    AllocSizeMath.cpp
     Api.cpp
     CmdParser.cpp
     CodexAssert.cpp

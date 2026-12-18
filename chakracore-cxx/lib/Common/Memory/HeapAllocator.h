@@ -156,16 +156,8 @@ struct HeapAllocator
     }
     void Free(void * buffer, size_t byteSize);
 
-    static HeapAllocator Instance;
+    static constinit HeapAllocator Instance;
     static HeapAllocator * GetNoMemProtectInstance();
-
-
-private:
-    HANDLE m_privateHeap;
-
-public:
-    HeapAllocator(bool useAllocMemProtect = true);
-    ~HeapAllocator();
 }; // HeapAllocator.
 
 class NoThrowHeapAllocator
@@ -187,7 +179,7 @@ public:
         return AllocZero(byteSize);
     }
 
-    static NoThrowHeapAllocator Instance;
+    static constinit NoThrowHeapAllocator Instance;
 };
 
 class NoCheckHeapAllocator
@@ -217,7 +209,7 @@ public:
     {
         if (buffer != nullptr) { free(buffer); }
     }
-    static NoCheckHeapAllocator Instance;
+    static constinit NoCheckHeapAllocator Instance;
 };
 } // namespace Memory
 

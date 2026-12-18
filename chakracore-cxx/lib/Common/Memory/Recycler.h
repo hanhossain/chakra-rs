@@ -1709,10 +1709,7 @@ private:
     Recycler *next;
 
 public:
-    static void WBSetBitJIT(char *addr) { return WBSetBit(addr); }
-
-    static void WBSetBit(char *addr);
-    static void WBSetBitRange(char *addr, uint length);
+    static void WBSetBitJIT(char *addr) { }
     static void WBVerifyBitIsSet(char *addr, char *target);
     static bool WBCheckIsRecyclerAddress(char *addr);
 #endif

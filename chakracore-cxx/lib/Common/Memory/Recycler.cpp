@@ -5503,9 +5503,6 @@ void Recycler::NotifyFree(char *address, size_t size) {
 }
 
 void Recycler::RegisterPendingWriteBarrierBlock(void *address, size_t bytes) {
-#if DBG
-    WBSetBitRange(static_cast<char *>(address), static_cast<uint>(bytes) / sizeof(void *));
-#endif
     pendingWriteBarrierBlockMap.Item(address, bytes);
     RecyclerWriteBarrierManager::WriteBarrier(address, bytes);
 }
@@ -5526,10 +5523,6 @@ void Recycler::WBVerifyBitIsSet(char *addr, char *target) {
         recycler = recycler->next;
     }
 }
-
-void Recycler::WBSetBit([[maybe_unused]] char *addr) {}
-
-void Recycler::WBSetBitRange([[maybe_unused]] char *addr, [[maybe_unused]] uint count) {}
 
 bool Recycler::WBCheckIsRecyclerAddress(char *addr) {
     std::unique_lock<std::recursive_mutex> lock(recyclerListLock);
