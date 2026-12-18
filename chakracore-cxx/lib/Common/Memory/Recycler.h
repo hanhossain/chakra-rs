@@ -4,8 +4,10 @@
 //-------------------------------------------------------------------------------------------------------
 #pragma once
 
+#include "Common/ObservableValue.h"
 #include "Memory/AutoBooleanToggle.h"
 #include "Memory/CollectionFlags.h"
+#include "Memory/CollectionState.h"
 #include "Memory/ObjectInfoBits.h"
 #include "Memory/RecyclerHeuristic.h"
 #include "Memory/RecyclerWeakReferenceRegionItem.h"
@@ -15,14 +17,10 @@
 
 #include <string_view>
 
-#include "CollectionState.h"
 #include "RecyclerWaitReason.h"
-#include "Common/ObservableValue.h"
-#include "CollectionFlags.h"
 #include "Memory/ArenaAllocator.h"
 #include "DataStructures/SimpleHashTable.h"
 #include "Memory/RecyclerWriteBarrierManager.h"
-#include "Memory/RecyclerHeuristic.h"
 #include "Memory/MarkContextWrapper.h"
 
 namespace Js {
