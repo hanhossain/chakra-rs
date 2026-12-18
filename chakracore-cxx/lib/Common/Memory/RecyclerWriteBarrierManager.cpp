@@ -14,17 +14,16 @@
 //  AS JavascriptDispatch/RecyclerObjectDumper
 //  AT HeapAllocator/RecyclerHeuristic
 //  AU RecyclerWriteBarrierManager
-#pragma warning(disable:4075)       // initializers put in unrecognized initialization area on purpose
+#pragma warning(disable : 4075) // initializers put in unrecognized initialization area on purpose
 #pragma init_seg(".CRT$XCAU")
 
 X64WriteBarrierCardTableManager RecyclerWriteBarrierManager::x64CardTableManager;
-X64WriteBarrierCardTableManager::CommittedSectionBitVector X64WriteBarrierCardTableManager::committedSections(&HeapAllocator::Instance);
+X64WriteBarrierCardTableManager::CommittedSectionBitVector
+    X64WriteBarrierCardTableManager::committedSections(&HeapAllocator::Instance);
 
-uint8_t* RecyclerWriteBarrierManager::cardTable = RecyclerWriteBarrierManager::x64CardTableManager.Initialize();
+uint8_t *RecyclerWriteBarrierManager::cardTable = RecyclerWriteBarrierManager::x64CardTableManager.Initialize();
 
-bool
-X64WriteBarrierCardTableManager::OnThreadInit()
-{
+bool X64WriteBarrierCardTableManager::OnThreadInit() {
     // We page in the card table sections for the current threads stack reservation
     // So any writes to stack allocated vars can also have the write barrier set
 
@@ -35,25 +34,22 @@ X64WriteBarrierCardTableManager::OnThreadInit()
     ::GetCurrentThreadStackLimits(&stackEnd, &stackBase);
 
 #ifdef X64_WB_DIAG
-    this->_stackbase = reinterpret_cast<char*>(stackBase);
-    this->_stacklimit = reinterpret_cast<char*>(stackEnd);
+    this->_stackbase = reinterpret_cast<char *>(stackBase);
+    this->_stacklimit = reinterpret_cast<char *>(stackEnd);
 #endif
 
     size_t numPages = (stackBase - stackEnd) / AutoSystemInfo::PageSize;
     // stackEnd is the lower boundary
-    bool ret = OnSegmentAlloc(reinterpret_cast<char*>(stackEnd), numPages);
+    bool ret = OnSegmentAlloc(reinterpret_cast<char *>(stackEnd), numPages);
     return ret;
 }
 
-bool
-X64WriteBarrierCardTableManager::OnSegmentAlloc(_In_ char* segmentAddress, size_t numPages)
-{
+bool X64WriteBarrierCardTableManager::OnSegmentAlloc(_In_ char *segmentAddress, size_t numPages) {
     Assert(_cardTable);
 
     SetCommitState(OnSegmentAlloc);
 
-    if (segmentAddress >= AutoSystemInfo::Data.lpMaximumApplicationAddress)
-    {
+    if (segmentAddress >= AutoSystemInfo::Data.lpMaximumApplicationAddress) {
         Assert(false); // How did this happen?
         SetCommitState(FailedMaxAddressExceeded);
         Js::Throw::FatalInternalError();
@@ -61,12 +57,12 @@ X64WriteBarrierCardTableManager::OnSegmentAlloc(_In_ char* segmentAddress, size_
 
     std::unique_lock<std::recursive_mutex> critSec(_cardTableInitCriticalSection);
 
-    size_t  pageSize = AutoSystemInfo::PageSize;
+    size_t pageSize = AutoSystemInfo::PageSize;
 
     // First, check if the pages for this segment have already been committed
     // If they have, there is nothing for us to do here.
-    void*   segmentEndAddress = segmentAddress + (numPages * pageSize);
-    void*   segmentLastWritableAddress = static_cast<char*>(segmentEndAddress) - 1;
+    void *segmentEndAddress = segmentAddress + (numPages * pageSize);
+    void *segmentLastWritableAddress = static_cast<char *>(segmentEndAddress) - 1;
     BVIndex sectionStartIndex = GetSectionIndex(segmentAddress);
     BVIndex sectionLastIndex = GetSectionIndex(segmentLastWritableAddress);
 
@@ -78,17 +74,14 @@ X64WriteBarrierCardTableManager::OnSegmentAlloc(_In_ char* segmentAddress, size_
 #endif
 
     bool needCommit = false;
-    for (BVIndex i = sectionStartIndex; i <= sectionLastIndex; i++)
-    {
-        if (!committedSections.Test(i))
-        {
+    for (BVIndex i = sectionStartIndex; i <= sectionLastIndex; i++) {
+        if (!committedSections.Test(i)) {
             needCommit = true;
             break;
         }
     }
 
-    if (!needCommit)
-    {
+    if (!needCommit) {
         // The pages for this segment have already been committed.
         // We don't need to do anything more, since write barriers can
         // already be set for writes to this segment
@@ -100,15 +93,17 @@ X64WriteBarrierCardTableManager::OnSegmentAlloc(_In_ char* segmentAddress, size_
     // There are uncommitted pages in this range. We'll commit the full range
     // We might commit some pages that are already committed but that's okay
     const uintptr_t startIndex = RecyclerWriteBarrierManager::GetCardTableIndex(segmentAddress);
-    const uintptr_t endIndex   = RecyclerWriteBarrierManager::GetCardTableIndex(segmentEndAddress);
+    const uintptr_t endIndex = RecyclerWriteBarrierManager::GetCardTableIndex(segmentEndAddress);
 
     Assert(startIndex <= endIndex);
 
     // Section Start is the card table's starting entry aligned *down* to the page boundary
     // Section End is the card table's ending entry aligned *up* to the page boundary
-    uint8_t* sectionStart = reinterpret_cast<uint8_t*>(reinterpret_cast<uintptr_t>(&_cardTable[startIndex]) & ~(pageSize - 1));
-    uint8_t* sectionEnd   = reinterpret_cast<uint8_t*>(Math::Align<uintptr_t>(reinterpret_cast<uintptr_t>(&_cardTable[endIndex]), pageSize));
-    size_t commitSize  = (sectionEnd - sectionStart);
+    uint8_t *sectionStart =
+        reinterpret_cast<uint8_t *>(reinterpret_cast<uintptr_t>(&_cardTable[startIndex]) & ~(pageSize - 1));
+    uint8_t *sectionEnd = reinterpret_cast<uint8_t *>(
+        Math::Align<uintptr_t>(reinterpret_cast<uintptr_t>(&_cardTable[endIndex]), pageSize));
+    size_t commitSize = (sectionEnd - sectionStart);
 
 #ifdef X64_WB_DIAG
     _lastSectionStart = sectionStart;
@@ -119,9 +114,8 @@ X64WriteBarrierCardTableManager::OnSegmentAlloc(_In_ char* segmentAddress, size_
     Assert(commitSize % pageSize == 0);
     Assert(commitSize / pageSize == sectionLastIndex - sectionStartIndex + 1);
 
-    void * ret = ::VirtualAlloc(sectionStart, commitSize, MEM_COMMIT, PAGE_READWRITE);
-    if (!ret)
-    {
+    void *ret = ::VirtualAlloc(sectionStart, commitSize, MEM_COMMIT, PAGE_READWRITE);
+    if (!ret) {
         // If this is the error that occurred while trying to commit the page, this likely means
         // that the page we tried to commit is outside out reservation, which means that our reservation
         // was too small. This can happen if Windows increases the maximum process address space size
@@ -134,33 +128,28 @@ X64WriteBarrierCardTableManager::OnSegmentAlloc(_In_ char* segmentAddress, size_
     SetCommitState(OnSectionCommitted);
     BVIndex sectionIndex = sectionStartIndex;
 
-    try
-    {
+    try {
 #ifdef EXCEPTION_CHECK
         AUTO_NESTED_HANDLED_EXCEPTION_TYPE(ExceptionType_DisableCheck);
 #endif
 
-        for (; sectionIndex <= sectionLastIndex; sectionIndex++)
-        {
+        for (; sectionIndex <= sectionLastIndex; sectionIndex++) {
             committedSections.Set(sectionIndex);
         }
 
         SetCommitState(OnCommitBitSet);
-    }
-    catch (Js::OutOfMemoryException)
-    {
+    } catch (Js::OutOfMemoryException) {
         SetCommitState(FailedCommitBitSet);
 
         // We ran out of memory allocating a node for the sparse bit vector, so clean up
         // and return false
         // Since setting sectionIndex threw the exception, we don't clear it, we clear until the index before it
-        for (BVIndex i = sectionStartIndex; i < sectionIndex; i++)
-        {
+        for (BVIndex i = sectionStartIndex; i < sectionIndex; i++) {
             [[maybe_unused]] BOOLEAN wasSet = committedSections.TestAndClear(i);
             Assert(wasSet == TRUE);
         }
 
-#pragma prefast(suppress:6250, "This method decommits memory")
+#pragma prefast(suppress : 6250, "This method decommits memory")
         [[maybe_unused]] BOOL result = ::VirtualFree(sectionStart, commitSize, MEM_DECOMMIT);
         Assert(result != 0);
         return false;
@@ -169,25 +158,19 @@ X64WriteBarrierCardTableManager::OnSegmentAlloc(_In_ char* segmentAddress, size_
     return true;
 }
 
-bool
-X64WriteBarrierCardTableManager::OnSegmentFree(_In_ char* segmentAddress, size_t numPages)
-{
+bool X64WriteBarrierCardTableManager::OnSegmentFree(_In_ char *segmentAddress, size_t numPages) {
     Assert(_cardTable);
     return true;
 }
 
-X64WriteBarrierCardTableManager::~X64WriteBarrierCardTableManager()
-{
-    if (_cardTable != nullptr)
-    {
+X64WriteBarrierCardTableManager::~X64WriteBarrierCardTableManager() {
+    if (_cardTable != nullptr) {
         [[maybe_unused]] BOOL fSuccess = ::VirtualFree(_cardTable, 0, MEM_RELEASE);
         Assert(fSuccess == TRUE);
     }
 }
 
-BVIndex
-X64WriteBarrierCardTableManager::GetSectionIndex(void* address)
-{
+BVIndex X64WriteBarrierCardTableManager::GetSectionIndex(void *address) {
     size_t pageSize = AutoSystemInfo::PageSize;
     size_t sectionSize = (pageSize * pageSize);
 
@@ -195,15 +178,12 @@ X64WriteBarrierCardTableManager::GetSectionIndex(void* address)
     return sectionIndex;
 }
 
-uint8_t *
-X64WriteBarrierCardTableManager::Initialize()
-{
+uint8_t *X64WriteBarrierCardTableManager::Initialize() {
     std::unique_lock<std::recursive_mutex> critSec(_cardTableInitCriticalSection);
 
     RecyclerWriteBarrierManager::Initialize();
 
-    if (_cardTable == nullptr)
-    {
+    if (_cardTable == nullptr) {
         // We have two sizes for the card table on 64 bit builds
         // On Win8.1 and later, the process address space size is 128 TB, so we reserve 32 GB for the card table
         // On Win7, the max address space size is 192 GB, so we reserve 48 MB for the card table.
@@ -213,28 +193,26 @@ X64WriteBarrierCardTableManager::Initialize()
 
         // xplat: GetRLimit AS / RSS for ``the maximum size of the process's virtual memory``
         size_t memoryLimit;
-        if (!PlatformAgnostic::SystemInfo::GetMaxVirtualMemory(&memoryLimit))
-        {
+        if (!PlatformAgnostic::SystemInfo::GetMaxVirtualMemory(&memoryLimit)) {
             memoryLimit = reinterpret_cast<size_t>(AutoSystemInfo::Data.lpMaximumApplicationAddress); // try upper limit
-        }
-        else
-        {
+        } else {
             // Safest option : Max RSS can be beyond what we can allocate, aim the smaller one
-            memoryLimit = std::min(memoryLimit, reinterpret_cast<size_t>(AutoSystemInfo::Data.lpMaximumApplicationAddress));
+            memoryLimit =
+                std::min(memoryLimit, reinterpret_cast<size_t>(AutoSystemInfo::Data.lpMaximumApplicationAddress));
         }
         const unsigned long maxUmProcessAddressSpace = static_cast<long>(memoryLimit);
 
         _cardTableNumEntries = Math::Align<size_t>(maxUmProcessAddressSpace / AutoSystemInfo::PageSize,
-            AutoSystemInfo::PageSize) /* s_writeBarrierPageSize */;
+                                                   AutoSystemInfo::PageSize) /* s_writeBarrierPageSize */;
 
-        void * cardTableSpace = ::VirtualAlloc(NULL, _cardTableNumEntries, MEM_RESERVE, PAGE_READWRITE);
+        void *cardTableSpace = ::VirtualAlloc(NULL, _cardTableNumEntries, MEM_RESERVE, PAGE_READWRITE);
         if (!cardTableSpace) // Crash Early with a meaningful message. Otherwise the behavior is undefined.
         {
             chakra::Logger::error("Out of Memory\n");
             abort();
         }
 
-        _cardTable = static_cast<uint8_t*>(cardTableSpace);
+        _cardTable = static_cast<uint8_t *>(cardTableSpace);
     }
 
     OnThreadInit();
@@ -242,51 +220,35 @@ X64WriteBarrierCardTableManager::Initialize()
     return _cardTable;
 }
 
-bool
-RecyclerWriteBarrierManager::OnThreadInit()
-{
-    return x64CardTableManager.OnThreadInit();
-}
+bool RecyclerWriteBarrierManager::OnThreadInit() { return x64CardTableManager.OnThreadInit(); }
 
-bool
-RecyclerWriteBarrierManager::OnSegmentAlloc(_In_ char* segmentAddress, size_t numPages)
-{
+bool RecyclerWriteBarrierManager::OnSegmentAlloc(_In_ char *segmentAddress, size_t numPages) {
     return x64CardTableManager.OnSegmentAlloc(segmentAddress, numPages);
 }
 
-bool
-RecyclerWriteBarrierManager::OnSegmentFree(_In_ char* segmentAddress, size_t numPages)
-{
+bool RecyclerWriteBarrierManager::OnSegmentFree(_In_ char *segmentAddress, size_t numPages) {
     return x64CardTableManager.OnSegmentFree(segmentAddress, numPages);
 }
 
-void
-RecyclerWriteBarrierManager::WriteBarrier(void * address)
-{
+void RecyclerWriteBarrierManager::WriteBarrier(void *address) {
     const uintptr_t index = GetCardTableIndex(address);
     cardTable[index] |= DIRTYBIT;
 }
 
-void
-RecyclerWriteBarrierManager::WriteBarrier(void * address, size_t bytes)
-{
+void RecyclerWriteBarrierManager::WriteBarrier(void *address, size_t bytes) {
     uintptr_t startIndex = GetCardTableIndex(address);
-    char * endAddress = reinterpret_cast<char*>(Math::Align<long>(reinterpret_cast<long>(static_cast<char*>(address) + bytes),
-                                                                  s_WriteBarrierPageSize));
+    char *endAddress = reinterpret_cast<char *>(
+        Math::Align<long>(reinterpret_cast<long>(static_cast<char *>(address) + bytes), s_WriteBarrierPageSize));
     uintptr_t endIndex = GetCardTableIndex(endAddress);
     Assert(startIndex <= endIndex);
     memset(cardTable + startIndex, WRITE_BARRIER_PAGE_BIT | DIRTYBIT, endIndex - startIndex);
 }
 
-bool
-RecyclerWriteBarrierManager::IsBarrierAddress(void * address)
-{
+bool RecyclerWriteBarrierManager::IsBarrierAddress(void *address) {
     return IsBarrierAddress(GetCardTableIndex(address));
 }
 
-bool
-RecyclerWriteBarrierManager::IsBarrierAddress(uintptr_t index)
-{
+bool RecyclerWriteBarrierManager::IsBarrierAddress(uintptr_t index) {
     return (cardTable[index] & WRITE_BARRIER_PAGE_BIT) == WRITE_BARRIER_PAGE_BIT;
 }
 
@@ -296,47 +258,31 @@ RecyclerWriteBarrierManager::IsBarrierAddress(uintptr_t index)
 // after SWB is widely enabled and if an annotated structure can be allocated
 // with both Heap and Recycler/Arena we'll capture the issue
 
-bool
-RecyclerWriteBarrierManager::Initialize()
-{
-    return true;
-}
+bool RecyclerWriteBarrierManager::Initialize() { return true; }
 
-uintptr_t
-RecyclerWriteBarrierManager::GetCardTableIndex(void *address)
-{
+uintptr_t RecyclerWriteBarrierManager::GetCardTableIndex(void *address) {
     return reinterpret_cast<uintptr_t>(address) / s_BytesPerCard;
 }
 
-void
-RecyclerWriteBarrierManager::ResetWriteBarrier(void * address, size_t pageCount)
-{
+void RecyclerWriteBarrierManager::ResetWriteBarrier(void *address, size_t pageCount) {
     uintptr_t cardIndex = GetCardTableIndex(address);
 
 #if DBG
-    for (size_t i = 0; i < pageCount; i++)
-    {
-        if (cardTable[cardIndex + i] & DIRTYBIT)
-        {
+    for (size_t i = 0; i < pageCount; i++) {
+        if (cardTable[cardIndex + i] & DIRTYBIT) {
             cardTable[cardIndex + i] = WRITE_BARRIER_CLEAR_MARK | (cardTable[cardIndex + i] & ~DIRTYBIT);
         }
     }
 #else
-    if (pageCount == 1)
-    {
+    if (pageCount == 1) {
         cardTable[cardIndex] = WRITE_BARRIER_PAGE_BIT;
-    }
-    else
-    {
+    } else {
         memset(&cardTable[cardIndex], WRITE_BARRIER_PAGE_BIT, pageCount);
     }
 #endif
 }
 
-uint8_t
-RecyclerWriteBarrierManager::GetWriteBarrier(void * address)
-{
+uint8_t RecyclerWriteBarrierManager::GetWriteBarrier(void *address) {
     // TODO: SWB remove after all write barrier annotation, this is in order to test the recycler change
     return cardTable[GetCardTableIndex(address)];
 }
-

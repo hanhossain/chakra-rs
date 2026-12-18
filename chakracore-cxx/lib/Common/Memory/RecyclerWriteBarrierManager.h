@@ -132,6 +132,7 @@ public:
 
     // For JIT
     static uintptr_t GetCardTableIndex(void *address);
+
     static uint8_t *GetAddressOfCardTable() { return x64CardTableManager.GetAddressOfCardTable(); }
 
     // For GC
