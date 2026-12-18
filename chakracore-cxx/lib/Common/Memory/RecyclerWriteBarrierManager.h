@@ -103,7 +103,7 @@ private:
 #define SetCommitState(state)
 #endif
 
-    static CommittedSectionBitVector committedSections;
+    static constinit BVSparse<HeapAllocator> committedSections;
 };
 
 class RecyclerWriteBarrierManager {

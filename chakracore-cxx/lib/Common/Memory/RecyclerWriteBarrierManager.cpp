@@ -18,8 +18,7 @@
 #pragma init_seg(".CRT$XCAU")
 
 X64WriteBarrierCardTableManager RecyclerWriteBarrierManager::x64CardTableManager;
-X64WriteBarrierCardTableManager::CommittedSectionBitVector
-    X64WriteBarrierCardTableManager::committedSections(&HeapAllocator::Instance);
+constinit BVSparse<HeapAllocator> X64WriteBarrierCardTableManager::committedSections{HeapAllocator::Instance};
 
 uint8_t *RecyclerWriteBarrierManager::cardTable = RecyclerWriteBarrierManager::x64CardTableManager.Initialize();
 

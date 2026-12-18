@@ -88,7 +88,8 @@ private:
 
 // Constructor
 public:
-    BVSparse(TAllocator* allocator);
+    constexpr BVSparse(TAllocator *allocator);
+    constexpr BVSparse(TAllocator &allocator) : BVSparse(&allocator) {}
     ~BVSparse();
 
 // Implementation
@@ -222,13 +223,8 @@ template <class TAllocator>
 const SparseBVUnit BVSparse<TAllocator>::s_EmptyUnit(0);
 
 template <class TAllocator>
-BVSparse<TAllocator>::BVSparse(TAllocator* allocator) :
-   alloc(allocator),
-   head(nullptr),
-   lastFoundIndex(nullptr)
-{
-    this->lastUsedNodePrevNextField = &this->head;
-}
+constexpr BVSparse<TAllocator>::BVSparse(TAllocator *allocator)
+    : head(nullptr), lastFoundIndex(nullptr), alloc(allocator), lastUsedNodePrevNextField(&head) {}
 
 template <class TAllocator>
 void
