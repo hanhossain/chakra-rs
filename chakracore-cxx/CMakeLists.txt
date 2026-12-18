@@ -202,6 +202,7 @@ if (CMAKE_BUILD_TYPE STREQUAL Debug)
         DBG_DUMP=1
         EXCEPTION_CHECK
         RECYCLER_STATS
+        RECYCLER_STRESS
     )
 else ()
     add_compile_definitions(NDEBUG)

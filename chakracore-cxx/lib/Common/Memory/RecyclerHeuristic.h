@@ -3,6 +3,13 @@
 // Licensed under the MIT license. See LICENSE.txt file in the project root for full license information.
 //-------------------------------------------------------------------------------------------------------
 #pragma once
+#include "PlatformAgnostic/CommonTypedefs.h"
+
+#include <cstddef>
+
+namespace Js {
+class ConfigFlagsTable;
+}
 
 namespace Memory
 {
