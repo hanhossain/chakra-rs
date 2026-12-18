@@ -7,6 +7,7 @@
 #include "DataStructures/QuickSort.h"
 #include "Memory/WriteBarrierPolicy.h"
 #include "Memory/Allocator.h"
+#include "Memory/RecyclerWriteBarrierManager.h"
 
 namespace Memory {
 class Recycler;

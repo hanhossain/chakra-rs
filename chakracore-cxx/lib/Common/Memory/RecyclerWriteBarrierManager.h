@@ -4,6 +4,10 @@
 // Licensed under the MIT license. See LICENSE.txt file in the project root for full license information.
 //-------------------------------------------------------------------------------------------------------
 #pragma once
+#include "DataStructures/BitVector.h"
+#include "rt/no_sal2.h"
+
+#include <mutex>
 
 namespace Memory {
 // Controls whether the JIT is software write barrier aware
