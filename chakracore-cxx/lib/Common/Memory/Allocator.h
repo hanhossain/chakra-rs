@@ -8,6 +8,8 @@
 #include "Exceptions/Throw.h"
 #include "Exceptions/ExceptionCheck.h"
 #include "Core/Api.h"
+#include "Core/AllocSizeMath.h"
+#include "Common/MathUtil.h"
 
 // Disable the warning about no matching operator delete found, we don't need those for the Arena and Recycler
 #pragma warning(disable:4291)
