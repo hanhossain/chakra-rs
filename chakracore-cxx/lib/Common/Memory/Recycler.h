@@ -4,16 +4,23 @@
 //-------------------------------------------------------------------------------------------------------
 #pragma once
 
+#include "Common/ObservableValue.h"
+#include "Memory/AutoBooleanToggle.h"
+#include "Memory/CollectionFlags.h"
+#include "Memory/CollectionState.h"
+#include "Memory/ObjectInfoBits.h"
+#include "Memory/RecyclerHeuristic.h"
+#include "Memory/RecyclerWeakReferenceRegionItem.h"
+#include "Memory/RecyclerWeakReferenceRegion.h"
+
+// old includes
+
 #include <string_view>
 
-#include "CollectionState.h"
 #include "RecyclerWaitReason.h"
-#include "Common/ObservableValue.h"
-#include "CollectionFlags.h"
 #include "Memory/ArenaAllocator.h"
 #include "DataStructures/SimpleHashTable.h"
 #include "Memory/RecyclerWriteBarrierManager.h"
-#include "Memory/RecyclerHeuristic.h"
 #include "Memory/MarkContextWrapper.h"
 
 namespace Js {
@@ -34,6 +41,7 @@ class JavascriptThreadService;
 class ThreadContext;
 
 namespace Memory {
+class RecyclerScanMemoryCallback;
 struct BigBlock;
 struct ArenaMemoryBlock;
 class ArenaData;
@@ -41,131 +49,10 @@ class ArenaData;
 template <typename T>
 class RecyclerRootPtr;
 
-class AutoBooleanToggle {
-public:
-    AutoBooleanToggle(bool *b, bool value = true, bool valueMayChange = false) : b(b) {
-        Assert(!(*b));
-        *b = value;
-#if DBG
-        this->value = value;
-        this->valueMayChange = valueMayChange;
-#endif
-    }
-
-    ~AutoBooleanToggle() {
-        if (b) {
-            Assert(valueMayChange || *b == value);
-            *b = false;
-        }
-    }
-
-    void Leave() {
-        Assert(valueMayChange || *b == value);
-        *b = false;
-        b = nullptr;
-    }
-
-private:
-    bool *b;
-#if DBG
-    bool value;
-    bool valueMayChange;
-#endif
-};
-
-template <class T>
-class AutoRestoreValue {
-public:
-    AutoRestoreValue(T *var, const T &val) : variable(var) {
-        Assert(var);
-        oldValue = (*variable);
-        (*variable) = val;
-#ifdef DEBUG
-        debugSetValue = val;
-#endif
-    }
-
-    ~AutoRestoreValue() {
-        Assert((*variable) == debugSetValue);
-        (*variable) = oldValue;
-    }
-
-private:
-#ifdef DEBUG
-    T debugSetValue;
-#endif
-
-    T *variable;
-    T oldValue;
-};
-
 class Recycler;
-
-class RecyclerScanMemoryCallback {
-public:
-    RecyclerScanMemoryCallback(Recycler *recycler) : recycler(recycler) {}
-
-    void operator()(void **obj, size_t byteCount);
-
-private:
-    Recycler *recycler;
-};
 
 template <ObjectInfoBits infoBits>
 struct InfoBitsWrapper {};
-
-template <typename T>
-static constexpr bool is_pointer = false;
-template <typename K>
-static constexpr bool is_pointer<K *> = true;
-
-template <typename T>
-class RecyclerWeakReferenceRegionItem {
-    static_assert(is_pointer<T>, "Weak references must be to pointer types");
-    friend class Recycler;
-
-public:
-    RecyclerWeakReferenceRegionItem() : ptr(T()), heapBlock(nullptr) {};
-
-    operator T() const { return ptr; };
-
-    T operator=(T newPtr) {
-        Assert(ptr ==
-               nullptr); // For safety with concurrent marking, only allow setting the pointer to non-null from null
-        heapBlock = nullptr;
-        return ptr = newPtr;
-    };
-
-    void Clear() {
-        heapBlock = nullptr;
-        ptr = nullptr;
-    };
-
-private:
-    RecyclerWeakReferenceRegionItem(RecyclerWeakReferenceRegionItem<T> &) = delete;
-
-    typename WriteBarrierFieldTypeTraits<T, _no_write_barrier_policy, _no_write_barrier_policy>::Type ptr;
-    typename WriteBarrierFieldTypeTraits<HeapBlock *, _no_write_barrier_policy, _no_write_barrier_policy>::Type
-        heapBlock; // Note: the low bit of the heapBlock is used for background marking
-};
-
-class RecyclerWeakReferenceRegion {
-    friend class Recycler;
-
-public:
-    RecyclerWeakReferenceRegionItem<void *> *GetPtr() const { return ptr; }
-
-    size_t GetCount() const { return count; }
-
-    HeapBlock *GetHeapBlock() const { return arrayHeapBlock; }
-
-private:
-    typename WriteBarrierFieldTypeTraits<RecyclerWeakReferenceRegionItem<void *> *, _no_write_barrier_policy,
-                                         _no_write_barrier_policy>::Type ptr;
-    typename WriteBarrierFieldTypeTraits<size_t, _no_write_barrier_policy, _no_write_barrier_policy>::Type count;
-    typename WriteBarrierFieldTypeTraits<HeapBlock *, _no_write_barrier_policy, _no_write_barrier_policy>::Type
-        arrayHeapBlock;
-};
 
 // Allocation macro
 
@@ -274,12 +161,6 @@ private:
 #define RecyclerHeapNew(recycler, heapInfo, T, ...) new (recycler, heapInfo) T(__VA_ARGS__)
 #define RecyclerHeapDelete(recycler, heapInfo, addr) (static_cast<Recycler *>(recycler)->HeapFree(heapInfo, addr))
 
-typedef void (*ExternalRootMarker)(void *);
-
-typedef void (*DOMWrapperTracingCallback)(_In_opt_ void *data);
-typedef bool (*DOMWrapperTracingDoneCallback)(_In_opt_ void *data);
-typedef void (*DOMWrapperTracingEnterFinalPauseCallback)(_In_opt_ void *data);
-
 class RecyclerCollectionWrapper {
 public:
     RecyclerCollectionWrapper() : _isScriptContextCloseGCPending(FALSE) {}
@@ -312,50 +193,14 @@ public:
     virtual void CheckJsReentrancyOnDispose() = 0;
 #endif
 
-    BOOL GetIsScriptContextCloseGCPending() { return _isScriptContextCloseGCPending; }
+    bool GetIsScriptContextCloseGCPending() const { return _isScriptContextCloseGCPending; }
 
-    void ClearIsScriptContextCloseGCPending() { _isScriptContextCloseGCPending = FALSE; }
+    void ClearIsScriptContextCloseGCPending() { _isScriptContextCloseGCPending = false; }
 
-    void SetIsScriptContextCloseGCPending() { _isScriptContextCloseGCPending = TRUE; }
-
-    void SetDOMWrapperTracingCallback(DOMWrapperTracingCallback callback) { wrapperTracingCallback = callback; }
-
-    void SetWrapperTracingCallbackState(void *state) { wrapperTracingCallbackState = state; }
-
-    void SetDOMWrapperTracingEnterFinalPauseCallback(DOMWrapperTracingEnterFinalPauseCallback callback) {
-        wrapperTracingEnterFinalPauseCallback = callback;
-    }
-
-    void SetDOMWrapperTracingDoneCallback(DOMWrapperTracingDoneCallback callback) {
-        wrapperTracingDoneCallback = callback;
-    }
-
-    void EndMarkDomWrapperTracingCallback() {
-        if (this->wrapperTracingCallback) {
-            this->wrapperTracingCallback(this->wrapperTracingCallbackState);
-        }
-    }
-
-    bool EndMarkDomWrapperTracingDoneCallback() {
-        if (this->wrapperTracingDoneCallback) {
-            return this->wrapperTracingDoneCallback(this->wrapperTracingCallbackState);
-        }
-
-        return true;
-    }
-
-    void EndMarkDomWrapperTracingEnterFinalPauseCallback() {
-        if (this->wrapperTracingEnterFinalPauseCallback) {
-            this->wrapperTracingEnterFinalPauseCallback(this->wrapperTracingCallbackState);
-        }
-    }
+    void SetIsScriptContextCloseGCPending() { _isScriptContextCloseGCPending = true; }
 
 protected:
-    BOOL _isScriptContextCloseGCPending;
-    void *wrapperTracingCallbackState;
-    DOMWrapperTracingCallback wrapperTracingCallback;
-    DOMWrapperTracingDoneCallback wrapperTracingDoneCallback;
-    DOMWrapperTracingEnterFinalPauseCallback wrapperTracingEnterFinalPauseCallback;
+    bool _isScriptContextCloseGCPending;
 };
 
 class DefaultRecyclerCollectionWrapper : public RecyclerCollectionWrapper {
@@ -1655,10 +1500,6 @@ public:
     typedef void(CALLBACK *ObjectBeforeCollectCallbackWrapper)(ObjectBeforeCollectCallback callback, void *object,
                                                                void *callbackState, void *threadContext);
     void ClearObjectBeforeCollectCallbacks();
-    void SetDOMWrapperTracingCallback(void *state, DOMWrapperTracingCallback tracingCallback,
-                                      DOMWrapperTracingDoneCallback tracingDoneCallback,
-                                      DOMWrapperTracingEnterFinalPauseCallback enterFinalPauseCallback);
-    void ClearDOMWrapperTracingCallback();
 
     bool IsInObjectBeforeCollectCallback() const {
         return objectBeforeCollectCallbackState != ObjectBeforeCollectCallback_None;

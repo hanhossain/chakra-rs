@@ -139,8 +139,6 @@
 // Just needs strings converted
 
 #define RECYCLER_SLOW_CHECK_ENABLED          // This can be disabled to speed up the debug build's GC
-#define RECYCLER_STRESS
-#define RECYCLER_STATS
 #define RECYCLER_FINALIZE_CHECK
 #define RECYCLER_FREE_MEM_FILL
 #define RECYCLER_DUMP_OBJECT_GRAPH

@@ -4,6 +4,8 @@
 //-------------------------------------------------------------------------------------------------------
 #include "Base/ThreadServiceWrapperBase.h"
 
+#include "Memory/AutoBooleanToggle.h"
+
 ThreadServiceWrapperBase::ThreadServiceWrapperBase() :
     threadContext(nullptr),
     needIdleCollect(false),

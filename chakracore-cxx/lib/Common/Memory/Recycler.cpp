@@ -7,6 +7,7 @@
 #include "Memory/Arena/ArenaAllocator.h"
 #include "Memory/Arena/ArenaMemoryBlock.h"
 #include "Memory/Verifier.h"
+#include "Memory/AutoRestoreValue.h"
 
 #include <print>
 
@@ -1237,9 +1238,17 @@ size_t Recycler::ScanPinnedObjects() {
     return scanRootBytes;
 }
 
-void RecyclerScanMemoryCallback::operator()(void **obj, size_t byteCount) {
-    this->recycler->ScanMemoryInline<false>(obj, byteCount);
-}
+class RecyclerScanMemoryCallback {
+public:
+    RecyclerScanMemoryCallback(Recycler *recycler) : recycler(recycler) {}
+
+    void operator()(void **obj, size_t byteCount) {
+        this->recycler->ScanMemoryInline<false>(obj, byteCount);
+    }
+
+private:
+    Recycler *recycler;
+};
 
 size_t Recycler::FindRoots() {
     size_t scanRootBytes = 0;
@@ -1838,13 +1847,8 @@ void Recycler::FinishWrapperObjectTracing() {
     // TODO:akatti:Add ETW event for this.
     //  Tracing would have generated more work for mark and marking might generate more work for tracing.
     //  We continue until we find no more pending tracing work.
-    do {
-        this->collectionWrapper->EndMarkDomWrapperTracingCallback();
-        this->ProcessMark(false);
-    } while (!this->collectionWrapper->EndMarkDomWrapperTracingDoneCallback());
+    this->ProcessMark(false);
 
-    // This is just to wait until tracing has finished.
-    this->collectionWrapper->EndMarkDomWrapperTracingCallback();
     this->ClearNeedExternalWrapperTracing();
 }
 
@@ -1856,7 +1860,6 @@ bool Recycler::EndMark() {
         // We have finished marking
         AUTO_NO_EXCEPTION_REGION;
         if (this->needExternalWrapperTracing) {
-            this->collectionWrapper->EndMarkDomWrapperTracingEnterFinalPauseCallback();
             this->FinishWrapperObjectTracing();
         }
 
@@ -5386,25 +5389,6 @@ void Recycler::SetProfiler(Js::Profiler *profiler, Js::Profiler *backgroundProfi
     this->backgroundProfiler = backgroundProfiler;
 }
 #endif
-
-void Recycler::SetDOMWrapperTracingCallback(void *state, DOMWrapperTracingCallback tracingCallback,
-                                            DOMWrapperTracingDoneCallback tracingDoneCallback,
-                                            DOMWrapperTracingEnterFinalPauseCallback enterFinalPauseCallback) {
-    Assert(state);
-    Assert(tracingCallback);
-    Assert(enterFinalPauseCallback);
-    this->collectionWrapper->SetWrapperTracingCallbackState(state);
-    this->collectionWrapper->SetDOMWrapperTracingCallback(tracingCallback);
-    this->collectionWrapper->SetDOMWrapperTracingDoneCallback(tracingDoneCallback);
-    this->collectionWrapper->SetDOMWrapperTracingEnterFinalPauseCallback(enterFinalPauseCallback);
-}
-
-void Recycler::ClearDOMWrapperTracingCallback() {
-    this->collectionWrapper->SetWrapperTracingCallbackState(nullptr);
-    this->collectionWrapper->SetDOMWrapperTracingCallback(nullptr);
-    this->collectionWrapper->SetDOMWrapperTracingDoneCallback(nullptr);
-    this->collectionWrapper->SetDOMWrapperTracingEnterFinalPauseCallback(nullptr);
-}
 
 bool Recycler::ProcessObjectBeforeCollectCallbacks(bool atShutdown /*= false*/) {
     if (this->objectBeforeCollectCallbackList == nullptr) {
