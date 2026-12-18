@@ -15,7 +15,7 @@
 //  AP DbgHelpSymbolManager
 //  AQ CFGLogger
 //  AS JavascriptDispatch/RecyclerObjectDumper
-//  AT HeapAllocator/RecyclerHeuristic
+//  AT RecyclerHeuristic
 //  AU RecyclerWriteBarrierManager
 #pragma warning(disable:4075)       // initializers put in unrecognized initialization area on purpose
 #pragma init_seg(".CRT$XCAM")

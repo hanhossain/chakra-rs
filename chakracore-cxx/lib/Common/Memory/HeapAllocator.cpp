@@ -2,23 +2,13 @@
 // Copyright (C) Microsoft. All rights reserved.
 // Licensed under the MIT license. See LICENSE.txt file in the project root for full license information.
 //-------------------------------------------------------------------------------------------------------
-#include <string>
 #include "HeapAllocator.h"
 
-// Initialization order
-//  AB AutoSystemInfo
-//  AM Output/Configuration
-//  AP DbgHelpSymbolManager
-//  AQ CFGLogger
-//  AS JavascriptDispatch/RecyclerObjectDumper
-//  AT HeapAllocator/RecyclerHeuristic
-//  AU RecyclerWriteBarrierManager
-#pragma warning(disable:4075)       // initializers put in unrecognized initialization area on purpose
-#pragma init_seg(".CRT$XCAT")
+#include <string>
 
-HeapAllocator HeapAllocator::Instance;
-NoThrowHeapAllocator NoThrowHeapAllocator::Instance;
-NoCheckHeapAllocator NoCheckHeapAllocator::Instance;
+constinit HeapAllocator HeapAllocator::Instance{};
+constinit NoThrowHeapAllocator NoThrowHeapAllocator::Instance{};
+constinit NoCheckHeapAllocator NoCheckHeapAllocator::Instance{};
 
 template <bool noThrow>
 char * HeapAllocator::AllocT(size_t byteSize)
@@ -62,13 +52,4 @@ void NoThrowHeapAllocator::Free(void * buffer, size_t byteSize)
 HeapAllocator * HeapAllocator::GetNoMemProtectInstance()
 {
     return &Instance;
-}
-
-HeapAllocator::HeapAllocator(bool useAllocMemProtect)
-    : m_privateHeap(nullptr)
-{
-}
-
-HeapAllocator::~HeapAllocator()
-{
 }
