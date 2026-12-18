@@ -4,7 +4,6 @@
 // Licensed under the MIT license. See LICENSE.txt file in the project root for full license information.
 //-------------------------------------------------------------------------------------------------------
 #pragma once
-#include "DataStructures/SparseBitVector.h"
 
 namespace Memory {
 // Controls whether the JIT is software write barrier aware
@@ -96,13 +95,6 @@ private:
 #else
 #define SetCommitState(state)
 #endif
-
-    // In our card table scheme, 4KB of memory is mapped to 1 byte indicating whether
-    // it's written to or not. A page in Windows is also 4KB. Therefore, a page's worth
-    // of memory in the card table will track the state of 16MB of memory, which is what
-    // we term as a section. A bit set in this bit vector tracks whether a page corresponding
-    // to said 16MB is committed in the card table.
-    static constinit BVSparse<HeapAllocator> committedSections;
 };
 
 class RecyclerWriteBarrierManager {

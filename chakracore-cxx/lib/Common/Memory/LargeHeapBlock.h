@@ -4,6 +4,7 @@
 //-------------------------------------------------------------------------------------------------------
 #pragma once
 #include "Memory/SmallFinalizableHeapBlock.h"
+#include "DataStructures/SparseBitVector.h"
 
 #define UINT_PAD_64BIT(x) uint x
 

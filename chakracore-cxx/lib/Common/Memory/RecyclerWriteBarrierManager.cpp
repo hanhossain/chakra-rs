@@ -18,7 +18,13 @@
 #pragma init_seg(".CRT$XCAU")
 
 constinit X64WriteBarrierCardTableManager RecyclerWriteBarrierManager::x64CardTableManager{};
-constinit BVSparse<HeapAllocator> X64WriteBarrierCardTableManager::committedSections{HeapAllocator::Instance};
+
+// In our card table scheme, 4KB of memory is mapped to 1 byte indicating whether
+// it's written to or not. A page in Windows is also 4KB. Therefore, a page's worth
+// of memory in the card table will track the state of 16MB of memory, which is what
+// we term as a section. A bit set in this bit vector tracks whether a page corresponding
+// to said 16MB is committed in the card table.
+static constinit BVSparse<HeapAllocator> committedSections{HeapAllocator::Instance};
 
 uint8_t *RecyclerWriteBarrierManager::cardTable = RecyclerWriteBarrierManager::x64CardTableManager.Initialize();
 
