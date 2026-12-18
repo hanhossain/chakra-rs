@@ -3,10 +3,18 @@
 // Licensed under the MIT license. See LICENSE.txt file in the project root for full license information.
 //-------------------------------------------------------------------------------------------------------
 #pragma once
+#include "Common/vtinfo.h"
 #include "Interface/EnumClassHelp.h"
+#include "Memory/RecyclerPointers.h"
+#include "PlatformAgnostic/CommonTypedefs.h"
+
+#include <cstdint>
 
 namespace Js
 {
+using ArgSlot = uint16_t;
+using Var = void *;
+
     enum CallFlags : unsigned
     {
         CallFlags_None    = 0,
