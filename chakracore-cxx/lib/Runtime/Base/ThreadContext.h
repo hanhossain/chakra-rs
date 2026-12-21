@@ -298,8 +298,6 @@ private:
         typename WriteBarrierFieldTypeTraits<uint>::Type refCount;              // For every script context using this cache, there is a ref count added.
     };
 
-    typedef JsUtil::BaseDictionary<const char16_t*, SourceDynamicProfileManagerCache*, Recycler, PowerOf2SizePolicy> SourceProfileManagersByUrlMap;
-
     static ThreadContext * globalListLast;
 
     ThreadContextFlags threadContextFlags;
