@@ -203,6 +203,7 @@ class ThreadContext :
 private:
     struct PropertyGuardEntry;
     class ThreadContextImpl;
+    class SourceDynamicProfileManagerCache;
 
     std::shared_ptr<ThreadContextImpl> impl_;
 public:
@@ -283,20 +284,7 @@ private:
 #if ENABLE_NATIVE_CODEGEN
     BVSparse<HeapAllocator> * m_jitNumericProperties;
 #endif
-    typedef JsUtil::BaseDictionary<uint, Js::SourceDynamicProfileManager*, Recycler, PowerOf2SizePolicy> SourceDynamicProfileManagerMap;
     typedef JsUtil::BaseDictionary<Js::HashedCharacterBuffer<char16_t>*, const Js::PropertyRecord*, Recycler, PowerOf2SizePolicy, Js::PropertyRecordStringHashComparer> SymbolRegistrationMap;
-
-    class SourceDynamicProfileManagerCache
-    {
-    public:
-        SourceDynamicProfileManagerCache() : refCount(0), sourceProfileManagerMap(nullptr) {}
-
-        typename WriteBarrierFieldTypeTraits<SourceDynamicProfileManagerMap*>::Type sourceProfileManagerMap;
-        void AddRef() { refCount++; }
-        uint Release() { Assert(refCount > 0); return --refCount; }
-    private:
-        typename WriteBarrierFieldTypeTraits<uint>::Type refCount;              // For every script context using this cache, there is a ref count added.
-    };
 
     static ThreadContext * globalListLast;
 

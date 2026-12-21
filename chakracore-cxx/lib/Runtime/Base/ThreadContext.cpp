@@ -52,8 +52,8 @@ private:
     using ActiveFunctionSet = BVSparse<ArenaAllocator>;
 
     using SourceProfileManagersByUrlMap =
-        std::unordered_map<const char16_t *, SourceDynamicProfileManagerCache *, std::hash<const char16_t *>,
-                           std::equal_to<const char16_t *>,
+        std::unordered_map<const char16_t *, SourceDynamicProfileManagerCache *, std::hash<std::u16string_view>,
+                           std::equal_to<std::u16string_view>,
                            StdRecyclerAllocator<std::pair<const char16_t * const, SourceDynamicProfileManagerCache *>>>;
 
     struct RecyclableData {
@@ -133,6 +133,27 @@ private:
 
     static void DoInvalidateProtoTypePropertyCaches(Js::PropertyId propertyId, TypeHashSet *typeHashSet);
     void GetActiveFunctions(ActiveFunctionSet * pActive);
+};
+
+class ThreadContext::SourceDynamicProfileManagerCache {
+public:
+    SourceDynamicProfileManagerCache() : sourceProfileManagerMap(nullptr), refCount(0) {}
+
+    using SourceDynamicProfileManagerMap =
+        std::unordered_map<uint, Js::SourceDynamicProfileManager *, std::hash<uint>, std::equal_to<uint>,
+                           StdRecyclerAllocator<std::pair<const uint, Js::SourceDynamicProfileManager *>>>;
+    WriteBarrierFieldTypeTraits<SourceDynamicProfileManagerMap *>::Type sourceProfileManagerMap;
+
+    void AddRef() { refCount++; }
+
+    uint Release() {
+        Assert(refCount > 0);
+        return --refCount;
+    }
+
+private:
+    // For every script context using this cache, there is a ref count added.
+    typename WriteBarrierFieldTypeTraits<uint>::Type refCount;
 };
 
 const Js::PropertyRecord * const ThreadContext::builtInPropertyRecords[] =
@@ -3948,16 +3969,20 @@ Js::SourceDynamicProfileManager *ThreadContext::GetSourceDynamicProfileManager(_
     bool createProfileManager;
     if (!managerCache->sourceProfileManagerMap) {
         managerCache->sourceProfileManagerMap =
-            RecyclerNew(this->GetRecycler(), SourceDynamicProfileManagerMap, this->GetRecycler());
+            RecyclerNew(this->GetRecycler(), SourceDynamicProfileManagerCache::SourceDynamicProfileManagerMap, this->GetRecycler());
         createProfileManager = true;
     } else {
-        createProfileManager = !managerCache->sourceProfileManagerMap->TryGetValue(hash, &profileManager);
+        auto it = managerCache->sourceProfileManagerMap->find(hash);
+        createProfileManager = it == managerCache->sourceProfileManagerMap->end();
+        if (!createProfileManager) {
+            profileManager = it->second;
+        }
     }
 
     if (createProfileManager) {
-        if (managerCache->sourceProfileManagerMap->Count() < INMEMORY_CACHE_MAX_PROFILE_MANAGER) {
+        if (managerCache->sourceProfileManagerMap->size() < INMEMORY_CACHE_MAX_PROFILE_MANAGER) {
             profileManager = RecyclerNewZ(this->GetRecycler(), Js::SourceDynamicProfileManager, this->GetRecycler());
-            managerCache->sourceProfileManagerMap->Add(hash, profileManager);
+            managerCache->sourceProfileManagerMap->emplace(hash, profileManager);
         }
     } else {
         profileManager->Reuse();
