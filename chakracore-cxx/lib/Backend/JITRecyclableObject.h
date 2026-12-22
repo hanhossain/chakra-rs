@@ -4,6 +4,7 @@
 //-------------------------------------------------------------------------------------------------------
 
 #pragma once
+#include <string_view>
 
 class JITRecyclableObject
 {
@@ -39,6 +40,8 @@ public:
     {
         return m_charLength;
     }
+
+    std::u16string_view get_string_view() const { return {m_pszValue, m_charLength}; }
 
     static bool Equals(JITJavascriptString* aLeft, JITJavascriptString* aRight)
     {

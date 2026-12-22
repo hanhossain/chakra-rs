@@ -308,7 +308,7 @@ namespace Js
     BOOL JavascriptString::BufferEquals(__in_ecount(otherLength) const char16_t* otherBuffer, charcount_t otherLength)
     {
         return otherLength == this->GetLength() &&
-            JsUtil::CharacterBuffer<char16_t>::StaticEquals(this->GetString(), otherBuffer, otherLength);
+            this->get_string_view() == std::u16string_view{otherBuffer, otherLength};
     }
 
     BOOL JavascriptString::HasItemAt(charcount_t index)
@@ -2754,6 +2754,10 @@ case_2:
         return m_pszValue;
     }
 
+    std::u16string_view JavascriptString::get_string_view() {
+        return {GetString(), GetLength()};
+    }
+
     void const * JavascriptString::GetOriginalStringReference()
     {
         // Just return the string buffer
@@ -3882,7 +3886,7 @@ case_2:
             return false;
         }
 
-        return JsUtil::CharacterBuffer<char16_t>::StaticEquals(aLeft->GetString(), aRight->GetString(), aLeft->GetLength());
+        return aLeft->get_string_view() == aRight->get_string_view();
     }
 
 #if ENABLE_NATIVE_CODEGEN

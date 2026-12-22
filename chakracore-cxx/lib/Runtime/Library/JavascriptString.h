@@ -69,6 +69,7 @@ namespace Js
         const char16_t* UnsafeGetBuffer() const;
         const char16_t* GetSzCopy(ArenaAllocator* alloc);   // Copy to an Arena
         const char16_t* GetString(); // Get string, may not be NULL terminated
+        std::u16string_view get_string_view();
 
         // NumberUtil::FIntRadStrToDbl and parts of GlobalObject::EntryParseInt were refactored into ToInteger
         Var ToInteger(int radix = 0);
@@ -360,19 +361,19 @@ namespace Js
         inline static bool Equals(JavascriptString * str1, JavascriptString * str2)
         {
             return (str1->GetLength() == str2->GetLength() &&
-                JsUtil::CharacterBuffer<char16_t>::StaticEquals(str1->GetString(), str2->GetString(), str1->GetLength()));
+                str1->get_string_view() == str2->get_string_view());
         }
 
         inline static bool Equals(JavascriptString * str1, JsUtil::CharacterBuffer<char16_t> const & str2)
         {
             return (str1->GetLength() == str2.GetLength() &&
-                JsUtil::CharacterBuffer<char16_t>::StaticEquals(str1->GetString(), str2.GetBuffer(), str1->GetLength()));
+                str1->get_string_view() == str2.get_string_view());
         }
 
         inline static bool Equals(JavascriptString * str1, PropertyRecord const * str2)
         {
             return (str1->GetLength() == str2->GetLength() && !Js::IsInternalPropertyId(str2->GetPropertyId()) &&
-                JsUtil::CharacterBuffer<char16_t>::StaticEquals(str1->GetString(), str2->GetBuffer(), str1->GetLength()));
+                str1->get_string_view() == str2->get_string_view());
         }
 
         inline static hash_t GetHashCode(JavascriptString * str)
@@ -384,7 +385,7 @@ namespace Js
     inline bool PropertyRecordStringHashComparer<PropertyRecord const *>::Equals(PropertyRecord const * str1, JavascriptString * str2)
     {
         return (str1->GetLength() == str2->GetLength() && !Js::IsInternalPropertyId(str1->GetPropertyId()) &&
-            JsUtil::CharacterBuffer<char16_t>::StaticEquals(str1->GetBuffer(), str2->GetString(), str1->GetLength()));
+            str1->get_string_view() == str2->get_string_view());
     }
 
     template <typename T>
