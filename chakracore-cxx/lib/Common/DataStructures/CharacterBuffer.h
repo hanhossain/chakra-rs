@@ -8,6 +8,8 @@
 #include "DataStructures/Comparer.h"
 #include "Memory/RecyclerPointers.h"
 
+#include <string_view>
+
 namespace JsUtil
 {
     static const charcount_t MAX_FAST_HASH_LENGTH = 256;
@@ -28,7 +30,7 @@ namespace JsUtil
             {
                 return false;
             }
-            return this->string == other.string || StaticEquals(string, other.string, this->len);
+            return this->string == other.string || std::u16string_view{string, len} == std::u16string_view{other.string, len};
         }
 
         operator hash_t() const
@@ -51,7 +53,9 @@ namespace JsUtil
             return *this;
         }
 
-        static bool StaticEquals(__in_z T const * s1, __in_z T const* s2, charcount_t length);
+        std::basic_string_view<T> get_string_view() const {
+            return {GetBuffer(), GetLength()};
+        }
 
         static hash_t StaticGetHashCode(__in_z T const * s, charcount_t length)
         {
@@ -80,18 +84,4 @@ namespace JsUtil
         typename WriteBarrierFieldTypeTraits<T const *>::Type string;
         typename WriteBarrierFieldTypeTraits<charcount_t>::Type len;
     };
-
-    template<>
-    inline bool
-    CharacterBuffer<char16_t>::StaticEquals(__in_z char16_t const * s1, __in_z char16_t const * s2, charcount_t length)
-    {
-        return (s1 == s2) || PAL_wmemcmp(s1, s2, length) == 0;
-    }
-
-    template<>
-    inline bool
-    CharacterBuffer<unsigned char>::StaticEquals(__in_z unsigned char const * s1, __in_z unsigned char const *s2, charcount_t length)
-    {
-        return (s1 == s2) || memcmp(s1, s2, length) == 0;
-    }
 }
