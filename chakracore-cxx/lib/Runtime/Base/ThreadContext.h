@@ -5,6 +5,7 @@
 #pragma once
 #include "Base/CallInfo.h"
 #include "Base/ThreadConfiguration.h"
+#include "Memory/DefaultRecyclerCollectionWrapper.h"
 
 #include <cstdint>
 
@@ -196,7 +197,7 @@ public:
     AutoTagNativeLibraryEntry __tag(function, callInfo, name, _AddressOfReturnAddress())
 
 class ThreadContext :
-    public DefaultRecyclerCollectionWrapper,
+    public Memory::DefaultRecyclerCollectionWrapper,
     public JsUtil::DoublyLinkedListElement<ThreadContext>,
     public ThreadContextInfo
 {
