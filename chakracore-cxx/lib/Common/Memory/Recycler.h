@@ -13,8 +13,7 @@
 #include "Memory/RecyclerWeakReferenceRegionItem.h"
 #include "Memory/RecyclerWeakReferenceRegion.h"
 
-// old includes
-
+// old includes - start
 #include <string_view>
 
 #include "RecyclerWaitReason.h"
@@ -24,15 +23,20 @@
 #include "Memory/MarkContextWrapper.h"
 
 #include <functional>
+// old includes - end
 
+// new forward declares - start
+namespace JsUtil {
+class ThreadService;
+};
+// new forward declares - end
+
+// old forward declares - start
 namespace Js {
 class Profiler;
 enum Phase : unsigned short;
 }; // namespace Js
 
-namespace JsUtil {
-class ThreadService;
-};
 
 #ifdef STACK_BACK_TRACE
 class StackBackTraceNode;
@@ -53,6 +57,7 @@ template <typename T>
 class RecyclerRootPtr;
 
 class Recycler;
+// old forward declares - end
 
 template <ObjectInfoBits infoBits>
 struct InfoBitsWrapper {};
