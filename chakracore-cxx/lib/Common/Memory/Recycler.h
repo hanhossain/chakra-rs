@@ -47,6 +47,7 @@ class RecyclerScanMemoryCallback;
 struct BigBlock;
 struct ArenaMemoryBlock;
 class ArenaData;
+class RecyclerCollectionWrapper;
 
 template <typename T>
 class RecyclerRootPtr;
@@ -162,100 +163,6 @@ struct InfoBitsWrapper {};
 
 #define RecyclerHeapNew(recycler, heapInfo, T, ...) new (recycler, heapInfo) T(__VA_ARGS__)
 #define RecyclerHeapDelete(recycler, heapInfo, addr) (static_cast<Recycler *>(recycler)->HeapFree(heapInfo, addr))
-
-class RecyclerCollectionWrapper {
-public:
-    RecyclerCollectionWrapper() : _isScriptContextCloseGCPending(FALSE) {}
-
-    using CollectionFunction = std::function<BOOL(Recycler *, CollectionFlags flags)>;
-    virtual void PreCollectionCallBack(CollectionFlags flags) = 0;
-    virtual void PreSweepCallback() = 0;
-    virtual void PreRescanMarkCallback() = 0;
-    virtual size_t RootMarkCallback(RecyclerScanMemoryCallback &scanMemoryCallback, BOOL *stacksScannedByRuntime) = 0;
-    virtual void RescanMarkTimeoutCallback() = 0;
-    virtual void EndMarkCallback() = 0;
-    virtual void ConcurrentCallback() = 0;
-    virtual void WaitCollectionCallBack() = 0;
-    virtual void PostCollectionCallBack() = 0;
-    virtual BOOL ExecuteRecyclerCollectionFunction(Recycler *recycler, CollectionFunction function,
-                                                   CollectionFlags flags) = 0;
-    virtual uint GetRandomNumber() = 0;
-    virtual bool DoSpecialMarkOnScanStack() = 0;
-    virtual void OnScanStackCallback(void **stackTop, size_t byteCount, void **registers,
-                                     size_t registersByteCount) = 0;
-    virtual void PostSweepRedeferralCallBack() = 0;
-
-    virtual void DisposeObjects(Recycler *recycler) = 0;
-    virtual void PreDisposeObjectsCallBack() = 0;
-#if DBG || defined(PROFILE_EXEC)
-    virtual bool AsyncHostOperationStart(void *) = 0;
-    virtual void AsyncHostOperationEnd(bool wasInAsync, void *) = 0;
-#endif
-#if DBG
-    virtual void CheckJsReentrancyOnDispose() = 0;
-#endif
-
-    bool GetIsScriptContextCloseGCPending() const { return _isScriptContextCloseGCPending; }
-
-    void ClearIsScriptContextCloseGCPending() { _isScriptContextCloseGCPending = false; }
-
-    void SetIsScriptContextCloseGCPending() { _isScriptContextCloseGCPending = true; }
-
-protected:
-    bool _isScriptContextCloseGCPending;
-};
-
-class DefaultRecyclerCollectionWrapper : public RecyclerCollectionWrapper {
-public:
-    virtual void PreCollectionCallBack(CollectionFlags flags) override {}
-
-    virtual void PreSweepCallback() override {}
-
-    virtual void PreRescanMarkCallback() override {}
-
-    virtual void RescanMarkTimeoutCallback() override {}
-
-    virtual void EndMarkCallback() override {}
-
-    virtual size_t RootMarkCallback(RecyclerScanMemoryCallback &scanMemoryCallback,
-                                    BOOL *stacksScannedByRuntime) override {
-        *stacksScannedByRuntime = FALSE;
-        return 0;
-    }
-
-    virtual void ConcurrentCallback() override {}
-
-    virtual void WaitCollectionCallBack() override {}
-
-    virtual void PostCollectionCallBack() override {}
-
-    virtual BOOL ExecuteRecyclerCollectionFunction(Recycler *recycler, CollectionFunction function,
-                                                   CollectionFlags flags) override;
-
-    virtual uint GetRandomNumber() override { return 0; }
-
-    virtual bool DoSpecialMarkOnScanStack() override { return false; }
-
-    virtual void OnScanStackCallback(void **stackTop, size_t byteCount, void **registers,
-                                     size_t registersByteCount) override {};
-
-    virtual void PostSweepRedeferralCallBack() override {}
-
-    virtual void DisposeObjects(Recycler *recycler) override;
-    virtual void PreDisposeObjectsCallBack() override {};
-#if DBG || defined(PROFILE_EXEC)
-    virtual bool AsyncHostOperationStart(void *) override { return false; };
-
-    virtual void AsyncHostOperationEnd(bool wasInAsync, void *) override {};
-#endif
-#if DBG
-    virtual void CheckJsReentrancyOnDispose() override {}
-#endif
-    static DefaultRecyclerCollectionWrapper Instance;
-
-private:
-    static bool IsCollectionDisabled(Recycler *recycler);
-};
 
 #ifdef RECYCLER_STATS
 struct RecyclerCollectionStats {
