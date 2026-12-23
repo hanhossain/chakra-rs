@@ -3,6 +3,7 @@
 // Licensed under the MIT license. See LICENSE.txt file in the project root for full license information.
 //-------------------------------------------------------------------------------------------------------
 #include "RecyclerSweepManager.h"
+#include "Memory/RecyclerCollectionWrapper.h"
 
 #define KILOBYTES * 1024
 #define MEGABYTES * 1024 KILOBYTES

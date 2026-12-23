@@ -8,6 +8,8 @@
 
 #include "DataStructures/InternalStringNoCaseComparer.h"
 
+#include <string_view>
+
 #ifdef PROPERTY_RECORD_TRACE
 #define PropertyRecordTrace(...) \
     if (Js::Configuration::Global.flags.Trace.IsEnabled(Js::PropertyRecordPhase)) \
@@ -72,6 +74,12 @@ namespace Js
             return (const char16_t *)(this + 1);
         }
 
+        std::u16string_view get_string_view() const {
+            const auto *buffer = (const char16_t *)(this + 1);
+            auto length = byteCount / sizeof(char16_t);
+            return std::u16string_view{buffer, length};
+        }
+
         bool IsNumeric() const { return isNumeric; }
         uint32_t GetNumericValue() const;
 
@@ -88,14 +96,14 @@ namespace Js
         bool Equals(JsUtil::CharacterBuffer<char16_t> const & str) const
         {
             return (this->GetLength() == str.GetLength() && !Js::IsInternalPropertyId(this->GetPropertyId()) &&
-                JsUtil::CharacterBuffer<char16_t>::StaticEquals(this->GetBuffer(), str.GetBuffer(), this->GetLength()));
+                get_string_view() == str.get_string_view());
         }
 
         bool Equals(PropertyRecord const & propertyRecord) const
         {
             return (this->GetLength() == propertyRecord.GetLength() &&
                 Js::IsInternalPropertyId(this->GetPropertyId()) == Js::IsInternalPropertyId(propertyRecord.GetPropertyId()) &&
-                JsUtil::CharacterBuffer<char16_t>::StaticEquals(this->GetBuffer(), propertyRecord.GetBuffer(), this->GetLength()));
+                get_string_view() == propertyRecord.get_string_view());
         }
 
     public:
@@ -156,7 +164,7 @@ namespace Js
         bool Equals(const char16_t * str, const charcount_t length) const
         {
             return (LEN - 1 == length &&
-                JsUtil::CharacterBuffer<char16_t>::StaticEquals(buffer, str, LEN - 1));
+                std::u16string_view{buffer, length} == std::u16string_view{str, length});
         }
     };
 
@@ -209,7 +217,7 @@ namespace Js
         inline static bool Equals(PropertyRecord const * str1, JsUtil::CharacterBuffer<char16_t> const * str2)
         {
             return (str1->GetLength() == str2->GetLength() && !Js::IsInternalPropertyId(str1->GetPropertyId()) &&
-                JsUtil::CharacterBuffer<char16_t>::StaticEquals(str1->GetBuffer(), str2->GetBuffer(), str1->GetLength()));
+                str1->get_string_view() == str2->get_string_view());
         }
 
         inline static hash_t GetHashCode(PropertyRecord const * str)
@@ -252,7 +260,7 @@ namespace Js
             return (!str1->IsSymbol() &&
                 str1->GetLength() == str2.GetLength() &&
                 !Js::IsInternalPropertyId(str1->GetPropertyId()) &&
-                JsUtil::CharacterBuffer<char16_t>::StaticEquals(str1->GetBuffer(), str2.GetBuffer(), str1->GetLength()));
+                str1->get_string_view() == str2.get_string_view());
         }
 
         inline static bool Equals(PropertyRecord const * str1, HashedCharacterBuffer<char16_t> const & str2)
@@ -261,7 +269,7 @@ namespace Js
                 str1->GetHashCode() == str2.GetHashCode() &&
                 str1->GetLength() == str2.GetLength() &&
                 !Js::IsInternalPropertyId(str1->GetPropertyId()) &&
-                JsUtil::CharacterBuffer<char16_t>::StaticEquals(str1->GetBuffer(), str2.GetBuffer(), str1->GetLength()));
+                str1->get_string_view() == str2.get_string_view());
         }
 
         inline static bool Equals(PropertyRecord const * str1, JavascriptString * str2);
@@ -278,7 +286,7 @@ namespace Js
         inline static bool Equals(JsUtil::CharacterBuffer<char16_t> const & str1, JsUtil::CharacterBuffer<char16_t> const & str2)
         {
             return (str1.GetLength() == str2.GetLength() &&
-                JsUtil::CharacterBuffer<char16_t>::StaticEquals(str1.GetBuffer(), str2.GetBuffer(), str1.GetLength()));
+                str1.get_string_view() == str2.get_string_view());
         }
 
         inline static hash_t GetHashCode(JsUtil::CharacterBuffer<char16_t> const & str)
@@ -303,7 +311,7 @@ namespace Js
         {
             return (str1->GetLength() == str2->GetLength() &&
                 str1->GetHashCode() == str2->GetHashCode() &&
-                JsUtil::CharacterBuffer<char16_t>::StaticEquals(str1->GetBuffer(), str2->GetBuffer(), str1->GetLength()));
+                str1->get_string_view() == str2->get_string_view());
         }
 
         inline static hash_t GetHashCode(HashedCharacterBuffer<char16_t>* const str)

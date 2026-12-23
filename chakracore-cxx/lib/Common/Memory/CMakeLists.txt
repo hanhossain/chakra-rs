@@ -11,7 +11,9 @@ set (CCM_SOURCE_FILES ${CCM_SOURCE_FILES}
     Arena/InPlaceFreeListPolicy.cpp
     Arena/JitArenaAllocator.cpp
     Arena/StandAloneFreeListPolicy.cpp
+    AutoBooleanToggle.cpp
     CustomHeap.cpp
+    DefaultRecyclerCollectionWrapper.cpp
     FfiRecycler.cpp
     ForcedMemoryConstraints.cpp
     HeapAllocator.cpp

@@ -7,6 +7,9 @@
 #include "Memory/Arena/ArenaAllocator.h"
 #include "Memory/Arena/ArenaMemoryBlock.h"
 #include "Memory/Verifier.h"
+#include "Memory/AutoRestoreValue.h"
+#include "Memory/DefaultRecyclerCollectionWrapper.h"
+#include "Memory/RecyclerCollectionWrapper.h"
 
 #include <print>
 
@@ -35,45 +38,6 @@
 constexpr size_t MaxSingleAllocSizeInMB = 2048;
 
 namespace Memory {
-DefaultRecyclerCollectionWrapper DefaultRecyclerCollectionWrapper::Instance;
-
-inline bool DefaultRecyclerCollectionWrapper::IsCollectionDisabled(Recycler *recycler) {
-    // GC shouldn't be triggered during heap enum, unless we missed a case where it allocate memory (which
-    // shouldn't happen during heap enum) or for the case we explicitly allow allocation
-    // REVIEW: isHeapEnumInProgress should have been a collection state and checked before to avoid a check here.
-    // Collection will be disabled in VarDispEx because it could be called from projection re-entrance as ASTA allows
-    // QI/AddRef/Release to come back.
-    bool collectionDisabled = recycler->IsCollectionDisabled();
-#if DBG
-    if (collectionDisabled) {
-        // disabled collection should only happen if we allowed allocation during heap enum
-        Assert(recycler->IsHeapEnumInProgress() && recycler->AllowAllocationDuringHeapEnum());
-    }
-#endif
-    return collectionDisabled;
-}
-
-BOOL DefaultRecyclerCollectionWrapper::ExecuteRecyclerCollectionFunction(Recycler *recycler,
-                                                                         CollectionFunction function,
-                                                                         CollectionFlags flags) {
-    if (IsCollectionDisabled(recycler)) {
-        return FALSE;
-    }
-    BOOL ret = FALSE;
-    BEGIN_NO_EXCEPTION { ret = (recycler->*(function))(flags); }
-    END_NO_EXCEPTION;
-    return ret;
-}
-
-void DefaultRecyclerCollectionWrapper::DisposeObjects(Recycler *recycler) {
-    if (IsCollectionDisabled(recycler)) {
-        return;
-    }
-
-    BEGIN_NO_EXCEPTION { recycler->DisposeObjects(); }
-    END_NO_EXCEPTION;
-}
-
 static void *GetStackBase();
 
 template char *Recycler::AllocWithAttributesInlined<NoBit, false>(size_t size);
@@ -1237,9 +1201,17 @@ size_t Recycler::ScanPinnedObjects() {
     return scanRootBytes;
 }
 
-void RecyclerScanMemoryCallback::operator()(void **obj, size_t byteCount) {
-    this->recycler->ScanMemoryInline<false>(obj, byteCount);
-}
+class RecyclerScanMemoryCallback {
+public:
+    RecyclerScanMemoryCallback(Recycler *recycler) : recycler(recycler) {}
+
+    void operator()(void **obj, size_t byteCount) {
+        this->recycler->ScanMemoryInline<false>(obj, byteCount);
+    }
+
+private:
+    Recycler *recycler;
+};
 
 size_t Recycler::FindRoots() {
     size_t scanRootBytes = 0;
@@ -1838,13 +1810,8 @@ void Recycler::FinishWrapperObjectTracing() {
     // TODO:akatti:Add ETW event for this.
     //  Tracing would have generated more work for mark and marking might generate more work for tracing.
     //  We continue until we find no more pending tracing work.
-    do {
-        this->collectionWrapper->EndMarkDomWrapperTracingCallback();
-        this->ProcessMark(false);
-    } while (!this->collectionWrapper->EndMarkDomWrapperTracingDoneCallback());
+    this->ProcessMark(false);
 
-    // This is just to wait until tracing has finished.
-    this->collectionWrapper->EndMarkDomWrapperTracingCallback();
     this->ClearNeedExternalWrapperTracing();
 }
 
@@ -1856,7 +1823,6 @@ bool Recycler::EndMark() {
         // We have finished marking
         AUTO_NO_EXCEPTION_REGION;
         if (this->needExternalWrapperTracing) {
-            this->collectionWrapper->EndMarkDomWrapperTracingEnterFinalPauseCallback();
             this->FinishWrapperObjectTracing();
         }
 
@@ -5386,25 +5352,6 @@ void Recycler::SetProfiler(Js::Profiler *profiler, Js::Profiler *backgroundProfi
     this->backgroundProfiler = backgroundProfiler;
 }
 #endif
-
-void Recycler::SetDOMWrapperTracingCallback(void *state, DOMWrapperTracingCallback tracingCallback,
-                                            DOMWrapperTracingDoneCallback tracingDoneCallback,
-                                            DOMWrapperTracingEnterFinalPauseCallback enterFinalPauseCallback) {
-    Assert(state);
-    Assert(tracingCallback);
-    Assert(enterFinalPauseCallback);
-    this->collectionWrapper->SetWrapperTracingCallbackState(state);
-    this->collectionWrapper->SetDOMWrapperTracingCallback(tracingCallback);
-    this->collectionWrapper->SetDOMWrapperTracingDoneCallback(tracingDoneCallback);
-    this->collectionWrapper->SetDOMWrapperTracingEnterFinalPauseCallback(enterFinalPauseCallback);
-}
-
-void Recycler::ClearDOMWrapperTracingCallback() {
-    this->collectionWrapper->SetWrapperTracingCallbackState(nullptr);
-    this->collectionWrapper->SetDOMWrapperTracingCallback(nullptr);
-    this->collectionWrapper->SetDOMWrapperTracingDoneCallback(nullptr);
-    this->collectionWrapper->SetDOMWrapperTracingEnterFinalPauseCallback(nullptr);
-}
 
 bool Recycler::ProcessObjectBeforeCollectCallbacks(bool atShutdown /*= false*/) {
     if (this->objectBeforeCollectCallbackList == nullptr) {

@@ -20,6 +20,8 @@
 #include "Base/ScriptMemoryDumper.h"
 #include "Memory/RecyclerWatsonTelemetry.h"
 #include "DataStructures/Stack.h"
+#include "Memory/AutoRestoreValue.h"
+#include "Memory/StdRecyclerAllocator.h"
 #include <memory>
 
 const int TotalNumberOfBuiltInProperties = Js::PropertyIds::_countJSOnlyProperty;
@@ -48,6 +50,11 @@ private:
 
     using TypeHashSet = JsUtil::WeaklyReferencedKeyDictionary<Js::Type, bool>;
     using ActiveFunctionSet = BVSparse<ArenaAllocator>;
+
+    using SourceProfileManagersByUrlMap =
+        std::unordered_map<const char16_t *, SourceDynamicProfileManagerCache *, std::hash<std::u16string_view>,
+                           std::equal_to<std::u16string_view>,
+                           StdRecyclerAllocator<std::pair<const char16_t * const, SourceDynamicProfileManagerCache *>>>;
 
     struct RecyclableData {
         RecyclableData(Recycler *const recycler);
@@ -126,6 +133,27 @@ private:
 
     static void DoInvalidateProtoTypePropertyCaches(Js::PropertyId propertyId, TypeHashSet *typeHashSet);
     void GetActiveFunctions(ActiveFunctionSet * pActive);
+};
+
+class ThreadContext::SourceDynamicProfileManagerCache {
+public:
+    SourceDynamicProfileManagerCache() : sourceProfileManagerMap(nullptr), refCount(0) {}
+
+    using SourceDynamicProfileManagerMap =
+        std::unordered_map<uint, Js::SourceDynamicProfileManager *, std::hash<uint>, std::equal_to<uint>,
+                           StdRecyclerAllocator<std::pair<const uint, Js::SourceDynamicProfileManager *>>>;
+    WriteBarrierFieldTypeTraits<SourceDynamicProfileManagerMap *>::Type sourceProfileManagerMap;
+
+    void AddRef() { refCount++; }
+
+    uint Release() {
+        Assert(refCount > 0);
+        return --refCount;
+    }
+
+private:
+    // For every script context using this cache, there is a ref count added.
+    typename WriteBarrierFieldTypeTraits<uint>::Type refCount;
 };
 
 const Js::PropertyRecord * const ThreadContext::builtInPropertyRecords[] =
@@ -468,7 +496,7 @@ ThreadContext::~ThreadContext()
         // If all scriptContext's have been closed, then the sourceProfileManagersByUrl
         // should have been released
         AssertMsg(impl_->recyclableData->sourceProfileManagersByUrl == nullptr ||
-            impl_->recyclableData->sourceProfileManagersByUrl->Count() == 0, "There seems to have been a refcounting imbalance.");
+            impl_->recyclableData->sourceProfileManagersByUrl->empty(), "There seems to have been a refcounting imbalance.");
 
         impl_->recyclableData->sourceProfileManagersByUrl = nullptr;
         impl_->recyclableData->oldEntryPointInfo = nullptr;
@@ -3912,7 +3940,7 @@ void ThreadContext::EnsureSourceProfileManagersByUrlMap()
     if(impl_->recyclableData->sourceProfileManagersByUrl == nullptr)
     {
         this->EnsureRecycler();
-        impl_->recyclableData->sourceProfileManagersByUrl = RecyclerNew(GetRecycler(), SourceProfileManagersByUrlMap, GetRecycler());
+        impl_->recyclableData->sourceProfileManagersByUrl = RecyclerNew(GetRecycler(), ThreadContextImpl::SourceProfileManagersByUrlMap, GetRecycler());
     }
 }
 
@@ -3920,59 +3948,59 @@ void ThreadContext::EnsureSourceProfileManagersByUrlMap()
 // Returns the cache profile manager for the URL and hash combination for a particular dynamic script. There is a ref count added for every script context
 // that references the shared profile manager info.
 //
-Js::SourceDynamicProfileManager* ThreadContext::GetSourceDynamicProfileManager(_In_z_ const char16_t* url, _In_ uint hash, _Inout_ bool* addRef)
-{
-      EnsureSourceProfileManagersByUrlMap();
-      Js::SourceDynamicProfileManager* profileManager = nullptr;
-      SourceDynamicProfileManagerCache* managerCache = nullptr;
-      bool newCache = false;
-      if(!impl_->recyclableData->sourceProfileManagersByUrl->TryGetValue(url, &managerCache))
-      {
-          if(impl_->recyclableData->sourceProfileManagersByUrl->Count() >= INMEMORY_CACHE_MAX_URL)
-          {
-              return nullptr;
-          }
-          managerCache = RecyclerNewZ(this->GetRecycler(), SourceDynamicProfileManagerCache);
-          newCache = true;
-      }
-      bool createProfileManager = false;
-      if(!managerCache->sourceProfileManagerMap)
-      {
-          managerCache->sourceProfileManagerMap = RecyclerNew(this->GetRecycler(), SourceDynamicProfileManagerMap, this->GetRecycler());
-          createProfileManager = true;
-      }
-      else
-      {
-          createProfileManager = !managerCache->sourceProfileManagerMap->TryGetValue(hash, &profileManager);
-      }
-      if(createProfileManager)
-      {
-          if(managerCache->sourceProfileManagerMap->Count() < INMEMORY_CACHE_MAX_PROFILE_MANAGER)
-          {
-              profileManager = RecyclerNewZ(this->GetRecycler(), Js::SourceDynamicProfileManager, this->GetRecycler());
-              managerCache->sourceProfileManagerMap->Add(hash, profileManager);
-          }
-      }
-      else
-      {
-          profileManager->Reuse();
-      }
+Js::SourceDynamicProfileManager *ThreadContext::GetSourceDynamicProfileManager(_In_z_ const char16_t *url,
+                                                                               _In_ uint hash, _Inout_ bool *addRef) {
+    EnsureSourceProfileManagersByUrlMap();
+    Js::SourceDynamicProfileManager *profileManager = nullptr;
+    SourceDynamicProfileManagerCache *managerCache;
+    bool newCache = false;
 
-      if(!*addRef)
-      {
-          managerCache->AddRef();
-          *addRef = true;
-      }
+    if (const auto it = impl_->recyclableData->sourceProfileManagersByUrl->find(url);
+        it != impl_->recyclableData->sourceProfileManagersByUrl->end()) {
+        managerCache = it->second;
+    } else {
+        if (impl_->recyclableData->sourceProfileManagersByUrl->size() >= INMEMORY_CACHE_MAX_URL) {
+            return nullptr;
+        }
+        managerCache = RecyclerNewZ(this->GetRecycler(), SourceDynamicProfileManagerCache);
+        newCache = true;
+    }
 
-      if (newCache)
-      {
-          // Let's make a copy of the URL because there is no guarantee this URL will remain alive in the future.
-          size_t lengthInChars = std::u16string(url).length() + 1;
-          char16_t* urlCopy = RecyclerNewArrayLeaf(GetRecycler(), char16_t, lengthInChars);
-          js_memcpy_s(urlCopy, lengthInChars * sizeof(char16_t), url, lengthInChars * sizeof(char16_t));
-          impl_->recyclableData->sourceProfileManagersByUrl->Add(urlCopy, managerCache);
-      }
-      return profileManager;
+    bool createProfileManager;
+    if (!managerCache->sourceProfileManagerMap) {
+        managerCache->sourceProfileManagerMap =
+            RecyclerNew(this->GetRecycler(), SourceDynamicProfileManagerCache::SourceDynamicProfileManagerMap, this->GetRecycler());
+        createProfileManager = true;
+    } else {
+        auto it = managerCache->sourceProfileManagerMap->find(hash);
+        createProfileManager = it == managerCache->sourceProfileManagerMap->end();
+        if (!createProfileManager) {
+            profileManager = it->second;
+        }
+    }
+
+    if (createProfileManager) {
+        if (managerCache->sourceProfileManagerMap->size() < INMEMORY_CACHE_MAX_PROFILE_MANAGER) {
+            profileManager = RecyclerNewZ(this->GetRecycler(), Js::SourceDynamicProfileManager, this->GetRecycler());
+            managerCache->sourceProfileManagerMap->emplace(hash, profileManager);
+        }
+    } else {
+        profileManager->Reuse();
+    }
+
+    if (!*addRef) {
+        managerCache->AddRef();
+        *addRef = true;
+    }
+
+    if (newCache) {
+        // Let's make a copy of the URL because there is no guarantee this URL will remain alive in the future.
+        size_t lengthInChars = std::u16string(url).length() + 1;
+        char16_t *urlCopy = RecyclerNewArrayLeaf(GetRecycler(), char16_t, lengthInChars);
+        js_memcpy_s(urlCopy, lengthInChars * sizeof(char16_t), url, lengthInChars * sizeof(char16_t));
+        impl_->recyclableData->sourceProfileManagersByUrl->emplace(urlCopy, managerCache);
+    }
+    return profileManager;
 }
 
 //
@@ -3983,15 +4011,17 @@ uint ThreadContext::ReleaseSourceDynamicProfileManagers(const char16_t* url)
     // If we've already freed the recyclable data, we're shutting down the thread context so skip clean up
     if (impl_->recyclableData == nullptr) return 0;
 
-    SourceDynamicProfileManagerCache* managerCache = impl_->recyclableData->sourceProfileManagersByUrl->Lookup(url, nullptr);
+    auto &sourceProfileManagersByUrl = impl_->recyclableData->sourceProfileManagersByUrl;
+
     uint refCount = 0;
-    if(managerCache)  // manager cache may be null we exceeded -INMEMORY_CACHE_MAX_URL
+    if(const auto it = sourceProfileManagersByUrl->find(url); it != sourceProfileManagersByUrl->end())  // manager cache may be null we exceeded -INMEMORY_CACHE_MAX_URL
     {
+        SourceDynamicProfileManagerCache* managerCache = it->second;
         refCount = managerCache->Release();
         Output::Flush();
         if(refCount == 0)
         {
-            impl_->recyclableData->sourceProfileManagersByUrl->Remove(url);
+            impl_->recyclableData->sourceProfileManagersByUrl->erase(it);
         }
     }
     return refCount;

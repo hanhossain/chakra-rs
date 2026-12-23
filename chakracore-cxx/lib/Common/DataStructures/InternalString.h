@@ -6,6 +6,8 @@
 #include "DataStructures/CharacterBuffer.h"
 #include "Memory/ArenaAllocator.h"
 
+#include <string_view>
+
 namespace Js
 {
     class InternalString
@@ -32,6 +34,10 @@ namespace Js
         {
             return m_content + m_offset;
         }
+
+        inline std::u16string_view get_string_view() const {
+            return {GetBuffer(), GetLength()};
+        }
     };
 
     struct InternalStringComparer
@@ -39,7 +45,7 @@ namespace Js
         inline static bool Equals(InternalString const& str1, InternalString const& str2)
         {
             return str1.GetLength() == str2.GetLength() &&
-                JsUtil::CharacterBuffer<char16_t>::StaticEquals(str1.GetBuffer(), str2.GetBuffer(), str1.GetLength());
+                str1.get_string_view() == str2.get_string_view();
         }
 
         inline static hash_t GetHashCode(InternalString const& str)
