@@ -23,6 +23,8 @@
 #include "Memory/RecyclerWriteBarrierManager.h"
 #include "Memory/MarkContextWrapper.h"
 
+#include <functional>
+
 namespace Js {
 class Profiler;
 enum Phase : unsigned short;
@@ -165,7 +167,7 @@ class RecyclerCollectionWrapper {
 public:
     RecyclerCollectionWrapper() : _isScriptContextCloseGCPending(FALSE) {}
 
-    typedef BOOL (Recycler::*CollectionFunction)(CollectionFlags flags);
+    using CollectionFunction = std::function<BOOL(Recycler *, CollectionFlags flags)>;
     virtual void PreCollectionCallBack(CollectionFlags flags) = 0;
     virtual void PreSweepCallback() = 0;
     virtual void PreRescanMarkCallback() = 0;

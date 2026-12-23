@@ -61,7 +61,7 @@ BOOL DefaultRecyclerCollectionWrapper::ExecuteRecyclerCollectionFunction(Recycle
         return FALSE;
     }
     BOOL ret = FALSE;
-    BEGIN_NO_EXCEPTION { ret = (recycler->*(function))(flags); }
+    BEGIN_NO_EXCEPTION { ret = function(recycler, flags); }
     END_NO_EXCEPTION;
     return ret;
 }
