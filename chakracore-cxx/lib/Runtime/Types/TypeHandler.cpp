@@ -248,6 +248,12 @@ using namespace Js;
         this->SetInstanceTypeHandler(instance);
     }
 
+    bool DynamicTypeHandler::ShouldFixMethodProperties() { return !PHASE_OFF1(FixMethodPropsPhase); }
+
+    bool DynamicTypeHandler::ShouldFixDataProperties() { return !PHASE_OFF1(FixDataPropsPhase); }
+
+    bool DynamicTypeHandler::ShouldFixAccessorProperties() { return !PHASE_OFF1(FixAccessorPropsPhase); }
+
     BOOL
     DynamicTypeHandler::FindNextProperty(ScriptContext* scriptContext, BigPropertyIndex& index, JavascriptString** propertyString,
         PropertyId* propertyId, PropertyAttributes* attributes, Type* type, DynamicType *typeToEnumerate, EnumeratorFlags flags, DynamicObject* instance, PropertyValueInfo* info)

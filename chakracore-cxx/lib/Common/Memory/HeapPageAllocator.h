@@ -1,4 +1,5 @@
 #pragma once
+#include "Interface/EnumHelp.h"
 #include "Memory/PageAllocatorBase.h"
 
 namespace Memory {

@@ -5,6 +5,7 @@
 #pragma once
 
 #include "Exceptions/ExceptionBase.h"
+#include "Interface/EnumHelp.h"
 
 class ThreadContext;
 

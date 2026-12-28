@@ -11,7 +11,11 @@
 
 namespace Memory
 {
+class Allocator;
 class ArenaAllocator;
+class VirtualAllocWrapper;
+template <typename TVirtualAlloc>
+class PageAllocatorBase;
 
 class ArenaMemoryTracking
 {

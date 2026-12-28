@@ -22,8 +22,10 @@
 #include "DataStructures/SimpleHashTable.h"
 #include "Memory/RecyclerWriteBarrierManager.h"
 #include "Memory/MarkContextWrapper.h"
+#include "DataStructures/BaseDictionary.h"
 
 #include <functional>
+#include <memory>
 // old includes - end
 
 // new forward declares - start
