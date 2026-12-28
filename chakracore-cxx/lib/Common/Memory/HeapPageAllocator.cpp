@@ -1,5 +1,7 @@
 #include "HeapPageAllocator.h"
 
+#include "SecondaryAllocator.h"
+
 #if PDATA_ENABLED
 #include "Memory/XDataAllocator.h"
 #endif
