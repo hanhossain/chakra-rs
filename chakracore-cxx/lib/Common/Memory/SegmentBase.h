@@ -1,17 +1,18 @@
 #pragma once
 
 namespace Memory {
+class SecondaryAllocator;
 class PageAllocatorBaseCommon;
 
-class SegmentBaseCommon
-{
+class SegmentBaseCommon {
     // Disable create instance of PageAllocatorBaseCommon directly
 protected:
-    SegmentBaseCommon(PageAllocatorBaseCommon* allocator);
+    SegmentBaseCommon(PageAllocatorBaseCommon *allocator);
+
     ~SegmentBaseCommon() {}
 
 protected:
-    PageAllocatorBaseCommon* allocator;
+    PageAllocatorBaseCommon *allocator;
 
 public:
     bool IsInPreReservedHeapPageAllocator() const;
@@ -23,82 +24,55 @@ public:
  * It'll allocate the pageCount * page size number of bytes, the latter being
  * a system-wide constant.
  */
-template<typename TVirtualAlloc>
-class SegmentBase: public SegmentBaseCommon
-{
+template <typename TVirtualAlloc>
+class SegmentBase : public SegmentBaseCommon {
     PREVENT_STANDALONE_HEAPINSTANCE();
+
 public:
-    SegmentBase(PageAllocatorBase<TVirtualAlloc> * allocator, size_t pageCount, bool enableWriteBarrier);
+    SegmentBase(PageAllocatorBase<TVirtualAlloc> *allocator, size_t pageCount, bool enableWriteBarrier);
     ~SegmentBase();
 
-    size_t GetPageCount() const { return segmentPageCount; }
+    size_t GetPageCount() const;
 
     // Some pages are reserved upfront for secondary allocations
     // which are done by a secondary allocator as opposed to the PageAllocator
-    size_t GetAvailablePageCount() const { return segmentPageCount - secondaryAllocPageCount; }
-
-    char* GetSecondaryAllocStartAddress() const { return (this->address + GetAvailablePageCount() * AutoSystemInfo::PageSize); }
-    uint GetSecondaryAllocSize() const { return this->secondaryAllocPageCount * AutoSystemInfo::PageSize; }
-    uint GetSecondaryAllocPageCount() const { return this->secondaryAllocPageCount; }
-
-    char* GetAddress() const { return address; }
-    char* GetEndAddress() const { return GetSecondaryAllocStartAddress(); }
-
-    bool CanAllocSecondary() { Assert(secondaryAllocator); return secondaryAllocator->CanAllocate(); }
-
-    PageAllocatorBase<TVirtualAlloc>* GetAllocator() const
-    {
-        return static_cast<PageAllocatorBase<TVirtualAlloc>*>(allocator);
-    }
-
+    size_t GetAvailablePageCount() const;
+    char *GetSecondaryAllocStartAddress() const;
+    uint GetSecondaryAllocSize() const;
+    uint GetSecondaryAllocPageCount() const;
+    char *GetAddress() const;
+    char *GetEndAddress() const;
+    bool CanAllocSecondary();
+    PageAllocatorBase<TVirtualAlloc> *GetAllocator() const;
     bool Initialize(uint32_t allocFlags, bool excludeGuardPages);
 
 #if DBG
-    bool IsPageSegment() const
-    {
-        return isPageSegment;
-    }
+    bool IsPageSegment() const;
 #endif
 
-    bool IsInSegment(void* address) const
-    {
-        void* start = static_cast<void*>(GetAddress());
-        void* end = static_cast<void*>(GetEndAddress());
-        return (address >= start && address < end);
-    }
-
-    bool IsInCustomHeapAllocator() const
-    {
-        return this->GetAllocator()->type == PageAllocatorType::PageAllocatorType_CustomHeap;
-    }
-
-    SecondaryAllocator* GetSecondaryAllocator() { return secondaryAllocator; }
-
-    bool IsWriteBarrierAllowed()
-    {
-        return isWriteBarrierAllowed;
-    }
-    bool IsWriteBarrierEnabled()
-    {
-        return this->isWriteBarrierEnabled;
-    }
+    bool IsInSegment(void *address) const;
+    bool IsInCustomHeapAllocator() const;
+    SecondaryAllocator *GetSecondaryAllocator() const;
+    bool IsWriteBarrierAllowed() const;
+    bool IsWriteBarrierEnabled() const;
 
 protected:
-    static const uint VirtualAllocThreshold = 1048576; // 1MB As per spec : when we cross this threshold of bytes, we should add guard pages
-    static const uint maxGuardPages = 15;
-    static const uint minGuardPages =  1;
+    static constexpr uint VirtualAllocThreshold =
+        1048576; // 1MB As per spec : when we cross this threshold of bytes, we should add guard pages
+    static constexpr uint maxGuardPages = 15;
+    static constexpr uint minGuardPages = 1;
 
-    SecondaryAllocator* secondaryAllocator;
-    char * address;
+    SecondaryAllocator *secondaryAllocator;
+    char *address;
     size_t segmentPageCount;
     uint trailingGuardPageCount;
     uint leadingGuardPageCount;
-    uint   secondaryAllocPageCount;
+    uint secondaryAllocPageCount;
 
-    bool   isWriteBarrierAllowed : 1;
-    bool   isWriteBarrierEnabled : 1;
+    bool isWriteBarrierAllowed : 1;
+    bool isWriteBarrierEnabled : 1;
 #if DBG
-    bool   isPageSegment : 1;
+    bool isPageSegment : 1;
 #endif
 };
 

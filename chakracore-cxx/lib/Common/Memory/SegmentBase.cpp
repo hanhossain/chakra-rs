@@ -49,6 +49,52 @@ SegmentBase<T>::~SegmentBase() {
     }
 }
 
+template <typename TVirtualAlloc>
+size_t SegmentBase<TVirtualAlloc>::GetPageCount() const {
+    return segmentPageCount;
+}
+
+template <typename TVirtualAlloc>
+size_t SegmentBase<TVirtualAlloc>::GetAvailablePageCount() const {
+    return segmentPageCount - secondaryAllocPageCount;
+}
+
+template <typename TVirtualAlloc>
+char *SegmentBase<TVirtualAlloc>::GetSecondaryAllocStartAddress() const {
+    return (this->address + GetAvailablePageCount() * AutoSystemInfo::PageSize);
+}
+
+template <typename TVirtualAlloc>
+uint SegmentBase<TVirtualAlloc>::GetSecondaryAllocSize() const {
+    return this->secondaryAllocPageCount * AutoSystemInfo::PageSize;
+}
+
+template <typename TVirtualAlloc>
+uint SegmentBase<TVirtualAlloc>::GetSecondaryAllocPageCount() const {
+    return this->secondaryAllocPageCount;
+}
+
+template <typename TVirtualAlloc>
+char *SegmentBase<TVirtualAlloc>::GetAddress() const {
+    return address;
+}
+
+template <typename TVirtualAlloc>
+char *SegmentBase<TVirtualAlloc>::GetEndAddress() const {
+    return GetSecondaryAllocStartAddress();
+}
+
+template <typename TVirtualAlloc>
+bool SegmentBase<TVirtualAlloc>::CanAllocSecondary() {
+    Assert(secondaryAllocator);
+    return secondaryAllocator->CanAllocate();
+}
+
+template <typename TVirtualAlloc>
+PageAllocatorBase<TVirtualAlloc> *SegmentBase<TVirtualAlloc>::GetAllocator() const {
+    return static_cast<PageAllocatorBase<TVirtualAlloc> *>(allocator);
+}
+
 template <typename T>
 bool SegmentBase<T>::Initialize(uint32_t allocFlags, bool excludeGuardPages) {
     Assert(this->address == nullptr);
@@ -129,6 +175,40 @@ bool SegmentBase<T>::Initialize(uint32_t allocFlags, bool excludeGuardPages) {
 
     this->isWriteBarrierAllowed = true;
     return true;
+}
+
+#if DBG
+template <typename TVirtualAlloc>
+bool SegmentBase<TVirtualAlloc>::IsPageSegment() const {
+    return isPageSegment;
+}
+#endif
+
+template <typename TVirtualAlloc>
+bool SegmentBase<TVirtualAlloc>::IsInSegment(void *address) const {
+    void *start = static_cast<void *>(GetAddress());
+    void *end = static_cast<void *>(GetEndAddress());
+    return (address >= start && address < end);
+}
+
+template <typename TVirtualAlloc>
+bool SegmentBase<TVirtualAlloc>::IsInCustomHeapAllocator() const {
+    return this->GetAllocator()->type == PageAllocatorType::PageAllocatorType_CustomHeap;
+}
+
+template <typename TVirtualAlloc>
+SecondaryAllocator *SegmentBase<TVirtualAlloc>::GetSecondaryAllocator() const {
+    return secondaryAllocator;
+}
+
+template <typename TVirtualAlloc>
+bool SegmentBase<TVirtualAlloc>::IsWriteBarrierAllowed() const {
+    return isWriteBarrierAllowed;
+}
+
+template <typename TVirtualAlloc>
+bool SegmentBase<TVirtualAlloc>::IsWriteBarrierEnabled() const {
+    return this->isWriteBarrierEnabled;
 }
 
 template class SegmentBase<VirtualAllocWrapper>;

@@ -1,4 +1,6 @@
 #pragma once
+#include "Memory/SegmentBase.h"
+
 namespace Memory {
 /*
  * Page Segments allows a client to deal with virtual memory on a page level
