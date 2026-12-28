@@ -40,9 +40,9 @@ struct BlockInfoStack
 };
 
 #if DEBUG
-Parser::Parser(Js::ScriptContext* scriptContext, BOOL strictMode, PageAllocator *alloc, bool isBackground, size_t size)
+Parser::Parser(Js::ScriptContext* scriptContext, BOOL strictMode, PageAllocatorBase<VirtualAllocWrapper> *alloc, bool isBackground, size_t size)
 #else
-Parser::Parser(Js::ScriptContext* scriptContext, BOOL strictMode, PageAllocator *alloc, bool isBackground)
+Parser::Parser(Js::ScriptContext* scriptContext, BOOL strictMode, PageAllocatorBase<VirtualAllocWrapper> *alloc, bool isBackground)
 #endif
     : m_nodeAllocator(u"Parser", alloc ? alloc : scriptContext->GetThreadContext()->GetPageAllocator(), Parser::OutOfMemory),
     m_cactIdentToNodeLookup(0),

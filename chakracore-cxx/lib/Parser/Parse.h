@@ -214,9 +214,9 @@ class Parser
 
 public:
 #if DEBUG
-    Parser(Js::ScriptContext* scriptContext, BOOL strictMode = FALSE, PageAllocator *alloc = nullptr, bool isBackground = false, size_t size = sizeof(Parser));
+    Parser(Js::ScriptContext* scriptContext, BOOL strictMode = FALSE, PageAllocatorBase<VirtualAllocWrapper> *alloc = nullptr, bool isBackground = false, size_t size = sizeof(Parser));
 #else
-    Parser(Js::ScriptContext* scriptContext, BOOL strictMode = FALSE, PageAllocator *alloc = nullptr, bool isBackground = false);
+    Parser(Js::ScriptContext* scriptContext, BOOL strictMode = FALSE, PageAllocatorBase<VirtualAllocWrapper> *alloc = nullptr, bool isBackground = false);
 #endif
     ~Parser(void);
 

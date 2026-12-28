@@ -108,11 +108,11 @@ struct Allocation
         XDataAllocator* allocator;
         if (!this->IsLargeAllocation())
         {
-            allocator = static_cast<XDataAllocator*>(static_cast<Segment*>(this->page->segment)->GetSecondaryAllocator());
+            allocator = static_cast<XDataAllocator*>(static_cast<SegmentBase<VirtualAllocWrapper>*>(this->page->segment)->GetSecondaryAllocator());
         }
         else
         {
-            allocator = static_cast<XDataAllocator*>(static_cast<Segment*>(largeObjectAllocation.segment)->GetSecondaryAllocator());
+            allocator = static_cast<XDataAllocator*>(static_cast<SegmentBase<VirtualAllocWrapper>*>(largeObjectAllocation.segment)->GetSecondaryAllocator());
         }
         return allocator;
     }
@@ -388,7 +388,7 @@ public:
     // 2. Parent segment cannot allocate any more XDATA
     bool ShouldBeInFullList(Page* page)
     {
-        return page->HasNoSpace() || (codePageAllocators->AllocXdata() && !static_cast<Segment*>(page->segment)->CanAllocSecondary());
+        return page->HasNoSpace() || (codePageAllocators->AllocXdata() && !static_cast<SegmentBase<VirtualAllocWrapper>*>(page->segment)->CanAllocSecondary());
     }
 
     BOOL ProtectAllocation(Allocation* allocation, uint32_t dwVirtualProtectFlags, uint32_t desiredOldProtectFlag, __in_opt char* addressInPage = nullptr);

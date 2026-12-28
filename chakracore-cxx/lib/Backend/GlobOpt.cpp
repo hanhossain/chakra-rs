@@ -191,7 +191,7 @@ GlobOpt::Optimize()
         // The backward phase needs the glob opt's allocator to allocate the propertyTypeValueMap
         // in GlobOpt::EnsurePropertyTypeValue and ranges of instructions where int overflow may be ignored.
         // (see BackwardPass::TrackIntUsage)
-        PageAllocator * pageAllocator = this->func->m_alloc->GetPageAllocator();
+        PageAllocatorBase<VirtualAllocWrapper> * pageAllocator = this->func->m_alloc->GetPageAllocator();
         NoRecoverMemoryJitArenaAllocator localAlloc(u"BE-GlobOpt", pageAllocator, Js::Throw::OutOfMemory);
         this->alloc = &localAlloc;
 

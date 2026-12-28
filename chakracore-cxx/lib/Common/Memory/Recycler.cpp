@@ -55,7 +55,7 @@ class Recycler::RecyclerImpl {
 };
 
 struct Recycler::GuestArenaAllocator : public ArenaAllocator {
-    GuestArenaAllocator(__in_z char16_t const *name, PageAllocator *pageAllocator, void (*outOfMemoryFunc)())
+    GuestArenaAllocator(__in_z char16_t const *name, PageAllocatorBase<VirtualAllocWrapper> *pageAllocator, void (*outOfMemoryFunc)())
         : ArenaAllocator(name, pageAllocator, outOfMemoryFunc), pendingDelete(false) {}
 
     bool pendingDelete;

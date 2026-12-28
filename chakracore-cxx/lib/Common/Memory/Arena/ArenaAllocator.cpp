@@ -1,11 +1,11 @@
 #include "ArenaAllocator.h"
 
 namespace Memory {
-ArenaAllocator::ArenaAllocator(const char16_t *name, PageAllocator *pageAllocator, void (*outOfMemoryFunc)(),
+ArenaAllocator::ArenaAllocator(const char16_t *name, PageAllocatorBase<VirtualAllocWrapper> *pageAllocator, void (*outOfMemoryFunc)(),
                                void (*recoverMemoryFunc)())
     : ArenaAllocatorBase(name, pageAllocator, outOfMemoryFunc, recoverMemoryFunc) {}
 
-ArenaAllocator::ArenaAllocator(const char16_t *name, PageAllocator *pageAllocator, void (*outOfMemoryFunc)())
+ArenaAllocator::ArenaAllocator(const char16_t *name, PageAllocatorBase<VirtualAllocWrapper> *pageAllocator, void (*outOfMemoryFunc)())
     : ArenaAllocator(name, pageAllocator, outOfMemoryFunc, JsUtil::ExternalApi::RecoverUnusedMemory) {}
 
 char *ArenaAllocator::Alloc(size_t requestedBytes) { return AllocInternal(requestedBytes); }

@@ -106,22 +106,22 @@ void PageTracking::Activate()
     // Called to activate page allocator tracking
 }
 
-void PageTracking::PageAllocatorCreated(PageAllocator *pageAllocator)
+void PageTracking::PageAllocatorCreated(PageAllocatorBase<VirtualAllocWrapper> *pageAllocator)
 {
     // Called when a page allocator is created.
 }
 
-void PageTracking::PageAllocatorDestroyed(PageAllocator *pageAllocator)
+void PageTracking::PageAllocatorDestroyed(PageAllocatorBase<VirtualAllocWrapper> *pageAllocator)
 {
     // Called when a page allocator is destroyed.
 }
 
-void PageTracking::ReportAllocation(PageAllocator *pageAllocator, void *address, size_t size)
+void PageTracking::ReportAllocation(PageAllocatorBase<VirtualAllocWrapper> *pageAllocator, void *address, size_t size)
 {
     // Called when size bytes are allocated at address.
 }
 
-void PageTracking::ReportFree(PageAllocator *pageAllocator, void *address, size_t size)
+void PageTracking::ReportFree(PageAllocatorBase<VirtualAllocWrapper> *pageAllocator, void *address, size_t size)
 {
     // Called when size bytes are freed at address.
 }

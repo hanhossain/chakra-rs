@@ -14,14 +14,14 @@ namespace Memory
 class PagePoolPage
 {
 private:
-    PageAllocator * pageAllocator;
-    PageSegment * pageSegment;
+    PageAllocatorBase<VirtualAllocWrapper> * pageAllocator;
+    PageSegmentBase<VirtualAllocWrapper> *pageSegment;
     bool isReserved;
 
 public:
-    static PagePoolPage * New(PageAllocator * pageAllocator, bool isReserved = false)
+    static PagePoolPage * New(PageAllocatorBase<VirtualAllocWrapper> * pageAllocator, bool isReserved = false)
     {
-        PageSegment * pageSegment;
+        PageSegmentBase<VirtualAllocWrapper> *pageSegment;
         PagePoolPage * newPage = reinterpret_cast<PagePoolPage*>(pageAllocator->AllocPages(1, &pageSegment));
         if (newPage == nullptr)
         {
@@ -55,7 +55,7 @@ private:
         PagePoolFreePage * nextFreePage;
     };
 
-    PageAllocator pageAllocator;
+    PageAllocatorBase<VirtualAllocWrapper> pageAllocator;
     PagePoolFreePage * freePageList;
 
     // List of pre-allocated pages that are
@@ -65,9 +65,9 @@ private:
 public:
     PagePool(Js::ConfigFlagsTable& flagsTable) :
         pageAllocator(NULL, flagsTable, PageAllocatorType_GCThread,
-            PageAllocator::DefaultMaxFreePageCount, false,
+            PageAllocatorBase<VirtualAllocWrapper>::DefaultMaxFreePageCount, false,
             nullptr,
-            PageAllocator::DefaultMaxAllocPageCount, 0, true),
+            PageAllocatorBase<VirtualAllocWrapper>::DefaultMaxAllocPageCount, 0, true),
         freePageList(nullptr),
         reservedPageList(nullptr)
     {
@@ -103,7 +103,7 @@ public:
         }
     }
 
-    PageAllocator * GetPageAllocator() { return &this->pageAllocator; }
+    PageAllocatorBase<VirtualAllocWrapper> * GetPageAllocator() { return &this->pageAllocator; }
 
     PagePoolPage * GetPage(bool useReservedPages = false)
     {

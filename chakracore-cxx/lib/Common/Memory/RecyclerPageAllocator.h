@@ -13,7 +13,7 @@ class RecyclerPageAllocator : public IdleDecommitPageAllocator
 {
 public:
     RecyclerPageAllocator(HeapInfo * heapInfo, AllocationPolicyManager * policyManager,
-        Js::ConfigFlagsTable& flagTable, uint maxFreePageCount, uint maxAllocPageCount = PageAllocator::DefaultMaxAllocPageCount, bool enableWriteBarrier = false);
+        Js::ConfigFlagsTable& flagTable, uint maxFreePageCount, uint maxAllocPageCount = PageAllocatorBase<VirtualAllocWrapper>::DefaultMaxAllocPageCount, bool enableWriteBarrier = false);
 
     static uint const DefaultPrimePageCount = 0x1000; // 16MB
 

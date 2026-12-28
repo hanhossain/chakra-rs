@@ -33,7 +33,7 @@ namespace Js
         uint32_t mEncodeBufferSize;
         uint8_t* mEncodeBuffer;
         uint8_t* mPc;
-        PageAllocator* mPageAllocator;
+        PageAllocatorBase<VirtualAllocWrapper>* mPageAllocator;
         InProcCodeGenAllocators* mForegroundAllocators;
         FunctionBody* mFunctionBody;
         RelocLabelMap* mRelocLabelMap;
@@ -48,8 +48,8 @@ namespace Js
     public:
         void* Encode( FunctionBody* functionBody );
         void* GetTemplateData() { return mTemplateData; }
-        inline PageAllocator* GetPageAllocator() const{return mPageAllocator;}
-        inline void SetPageAllocator( PageAllocator* val ){mPageAllocator = val;}
+        inline PageAllocatorBase<VirtualAllocWrapper>* GetPageAllocator() const{return mPageAllocator;}
+        inline void SetPageAllocator( PageAllocatorBase<VirtualAllocWrapper>* val ){mPageAllocator = val;}
         inline InProcCodeGenAllocators* GetCodeGenAllocator() const{return mForegroundAllocators;}
         inline void SetCodeGenAllocator( InProcCodeGenAllocators* val ){mForegroundAllocators = val;}
         FunctionBody* GetFunctionBody() { return mFunctionBody; }

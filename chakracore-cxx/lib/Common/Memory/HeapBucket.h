@@ -125,7 +125,7 @@ public:
     HeapBucketT();
     ~HeapBucketT();
 
-    bool IntegrateBlock(char * blockAddress, PageSegment * segment, Recycler * recycler);
+    bool IntegrateBlock(char * blockAddress, PageSegmentBase<VirtualAllocWrapper> * segment, Recycler * recycler);
 
     template <ObjectInfoBits attributes, bool nothrow>
     inline char * RealAlloc(Recycler * recycler, size_t sizeCat, size_t size);

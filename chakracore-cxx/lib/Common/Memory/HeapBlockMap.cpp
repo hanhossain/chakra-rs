@@ -526,7 +526,7 @@ template <class Fn>
 void
 HeapBlockMap32::ForEachSegment(Recycler * recycler, Fn func)
 {
-    Segment * currentSegment = nullptr;
+    SegmentBase<VirtualAllocWrapper> *currentSegment = nullptr;
 
     for (uint i = 0; i < L1Count; i++)
     {
@@ -559,7 +559,7 @@ HeapBlockMap32::ForEachSegment(Recycler * recycler, Fn func)
             char * segmentStart = currentSegment->GetAddress();
             size_t segmentLength = currentSegment->GetPageCount() * PageSize;
 
-            PageAllocator* segmentPageAllocator = currentSegment->GetAllocator();
+            PageAllocatorBase<VirtualAllocWrapper>* segmentPageAllocator = currentSegment->GetAllocator();
 
             Assert(segmentPageAllocator == block->GetPageAllocator(block->GetHeapInfo()));
             // On 64 bit, the segment may span multiple HeapBlockMap32 structures.
@@ -585,7 +585,7 @@ HeapBlockMap32::ForEachSegment(Recycler * recycler, Fn func)
 void
 HeapBlockMap32::ResetDirtyPages(Recycler * recycler)
 {
-    this->ForEachSegment(recycler, [=](char * segmentStart, size_t segmentLength, Segment * segment, PageAllocator * segmentPageAllocator) {
+    this->ForEachSegment(recycler, [=](char * segmentStart, size_t segmentLength, SegmentBase<VirtualAllocWrapper> * segment, PageAllocatorBase<VirtualAllocWrapper> * segmentPageAllocator) {
 
         Assert(segmentLength % AutoSystemInfo::PageSize == 0);
         if (segment->IsWriteBarrierEnabled())
@@ -702,7 +702,7 @@ HeapBlockMap32::Rescan(Recycler * recycler, bool resetWriteWatch)
     uint scannedPageCount = 0;
     bool anyObjectsScannedOnPage = false;
 
-    this->ForEachSegment(recycler, [&](char * segmentStart, size_t segmentLength, Segment * currentSegment, PageAllocator * segmentPageAllocator)
+    this->ForEachSegment(recycler, [&](char * segmentStart, size_t segmentLength, SegmentBase<VirtualAllocWrapper> * currentSegment, PageAllocatorBase<VirtualAllocWrapper> * segmentPageAllocator)
     {
         Assert(segmentLength % AutoSystemInfo::PageSize == 0);
 
@@ -747,7 +747,7 @@ HeapBlockMap32::OOMRescan(Recycler * recycler)
 
     // Loop through segments and find pages that need OOM Rescan.
 
-    this->ForEachSegment(recycler, [=, this, &noHeapBlockNeedsRescan] (char * segmentStart, size_t segmentLength, Segment * currentSegment, PageAllocator * segmentPageAllocator) {
+    this->ForEachSegment(recycler, [=, this, &noHeapBlockNeedsRescan] (char * segmentStart, size_t segmentLength, SegmentBase<VirtualAllocWrapper> * currentSegment, PageAllocatorBase<VirtualAllocWrapper> * segmentPageAllocator) {
         Assert(segmentLength % AutoSystemInfo::PageSize == 0);
 
         // Process Small non-leaf segments (including write barrier blocks).

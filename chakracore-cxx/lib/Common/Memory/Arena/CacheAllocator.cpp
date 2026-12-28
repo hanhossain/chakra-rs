@@ -4,7 +4,7 @@
 #include "Memory/Arena/ArenaMemoryBlock.h"
 
 namespace Memory {
-CacheAllocator::CacheAllocator(const char16_t *name, PageAllocator *pageAllocator, void (*outOfMemoryFunc)())
+CacheAllocator::CacheAllocator(const char16_t *name, PageAllocatorBase<VirtualAllocWrapper> *pageAllocator, void (*outOfMemoryFunc)())
     : ArenaAllocatorBase(name, pageAllocator, outOfMemoryFunc)
 #if DBG
       ,

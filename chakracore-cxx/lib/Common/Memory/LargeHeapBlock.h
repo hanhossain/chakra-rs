@@ -121,7 +121,7 @@ public:
     LargeHeapBlock * GetNextBlock() { return next; }
     void SetNextBlock(LargeHeapBlock * next) { this->next = next; }
     size_t GetFreeSize() const { return addressEnd - allocAddressEnd; }
-    static LargeHeapBlock * New(char * address, size_t pageCount, Segment * segment, uint objectCount, LargeHeapBucket* bucket);
+    static LargeHeapBlock * New(char * address, size_t pageCount, SegmentBase<VirtualAllocWrapper> * segment, uint objectCount, LargeHeapBucket* bucket);
     static void Delete(LargeHeapBlock * heapBlock);
     bool IsInPendingDisposeList() { return isInPendingDisposeList; }
     void SetIsInPendingDisposeList(bool isInPendingDisposeList) { this->isInPendingDisposeList = isInPendingDisposeList; }
@@ -181,7 +181,7 @@ private:
     friend class Recycler;
 #endif
 
-    LargeHeapBlock(char * address, size_t pageCount, Segment * segment, uint objectCount, LargeHeapBucket* bucket);
+    LargeHeapBlock(char * address, size_t pageCount, SegmentBase<VirtualAllocWrapper> * segment, uint objectCount, LargeHeapBucket* bucket);
     static LargeObjectHeader * GetHeaderFromAddress(void * address);
     LargeObjectHeader * GetHeader(void * address) const;
     LargeObjectHeader ** HeaderList() const;

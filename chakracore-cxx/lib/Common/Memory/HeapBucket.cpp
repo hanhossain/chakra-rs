@@ -222,7 +222,7 @@ HeapBucketT<TBlockType>::ClearAllocator(TBlockAllocatorType * allocator)
 
 template <typename TBlockType>
 bool
-HeapBucketT<TBlockType>::IntegrateBlock(char * blockAddress, PageSegment * segment, Recycler * recycler)
+HeapBucketT<TBlockType>::IntegrateBlock(char * blockAddress, PageSegmentBase<VirtualAllocWrapper> * segment, Recycler * recycler)
 {
     // Add a new heap block
     TBlockType * heapBlock = GetUnusedHeapBlock();

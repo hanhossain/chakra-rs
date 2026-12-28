@@ -36,7 +36,7 @@ namespace Js
     }
 
     void
-    ScriptContextProfiler::Initialize(PageAllocator * pageAllocator, Recycler * recycler)
+    ScriptContextProfiler::Initialize(PageAllocatorBase<VirtualAllocWrapper> * pageAllocator, Recycler * recycler)
     {
         Assert(!IsInitialized());
         profilerArena = HeapNew(ArenaAllocator, u"Profiler", pageAllocator, Js::Throw::OutOfMemory);

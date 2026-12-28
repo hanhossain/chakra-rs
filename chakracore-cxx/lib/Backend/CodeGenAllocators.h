@@ -9,7 +9,7 @@ template <typename TAlloc, typename TPreReservedAlloc>
 class CodeGenAllocators {
     // emitBufferManager depends on allocator which in turn depends on pageAllocator, make sure the sequence is right
 private:
-    PageAllocator pageAllocator;
+    PageAllocatorBase<VirtualAllocWrapper> pageAllocator;
     NoRecoverMemoryArenaAllocator allocator;
 
 public:

@@ -3,6 +3,7 @@
 namespace Memory {
 class SecondaryAllocator;
 class PageAllocatorBaseCommon;
+class VirtualAllocWrapper;
 
 class SegmentBaseCommon {
     // Disable create instance of PageAllocatorBaseCommon directly
@@ -75,5 +76,4 @@ protected:
     bool isPageSegment : 1;
 #endif
 };
-
 } // namespace Memory

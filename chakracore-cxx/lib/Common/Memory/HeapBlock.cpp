@@ -273,7 +273,7 @@ SmallHeapBlockT<TBlockAttributes>::ReassignPages(Recycler * recycler)
     Assert(this->address == nullptr);
     Assert(this->segment == nullptr);
 
-    PageSegment * segment;
+    PageSegmentBase<VirtualAllocWrapper> * segment;
 
     auto pageAllocator = this->GetPageAllocator();
     uint pagecount = this->GetPageCount();
@@ -311,7 +311,7 @@ SmallHeapBlockT<TBlockAttributes>::ReassignPages(Recycler * recycler)
 
 template <class TBlockAttributes>
 BOOL
-SmallHeapBlockT<TBlockAttributes>::SetPage(__in_ecount_pagesize char * baseAddress, PageSegment * pageSegment, Recycler * recycler)
+SmallHeapBlockT<TBlockAttributes>::SetPage(__in_ecount_pagesize char * baseAddress, PageSegmentBase<VirtualAllocWrapper> * pageSegment, Recycler * recycler)
 {
     char* address = baseAddress;
 

@@ -46,7 +46,7 @@ void HeapPageAllocator<T>::ReleaseDecommitted(void *address, size_t pageCount, v
         this->ReleaseDecommittedSegment(segment);
     } else {
         Assert(pageCount <= UINT_MAX);
-        this->TrackDecommittedPages(address, static_cast<uint>(pageCount), reinterpret_cast<PageSegment *>(segment));
+        this->TrackDecommittedPages(address, static_cast<uint>(pageCount), reinterpret_cast<PageSegmentBase<VirtualAllocWrapper> *>(segment));
     }
 }
 

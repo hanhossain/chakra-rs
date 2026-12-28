@@ -134,7 +134,7 @@ LargeHeapBucket::PageHeapAlloc(Recycler * recycler, size_t sizeCat, size_t size,
     Assert(pageCount != 0);
     size_t actualPageCount = pageCount + 1; // 1 for guard page
     auto pageAllocator = heapInfo->GetRecyclerLargeBlockPageAllocator();
-    Segment * segment;
+    SegmentBase<VirtualAllocWrapper> *segment;
     char * baseAddress = pageAllocator->Alloc(&actualPageCount, &segment);
     Assert(reinterpret_cast<size_t>(baseAddress)%AutoSystemInfo::PageSize == 0);
     if (baseAddress == nullptr)
@@ -260,7 +260,7 @@ LargeHeapBlock*
 LargeHeapBucket::AddLargeHeapBlock(size_t size, bool nothrow)
 {
     Recycler* recycler = this->heapInfo->recycler;
-    Segment * segment;
+    SegmentBase<VirtualAllocWrapper> *segment;
     size_t pageCount = LargeHeapBlock::GetPagesNeeded(size, this->supportFreeList);
     if (pageCount == 0)
     {

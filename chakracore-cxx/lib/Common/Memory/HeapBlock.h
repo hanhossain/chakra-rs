@@ -35,12 +35,9 @@ template <typename TBlockType> class HeapBucketT;
 class  RecyclerSweep;
 class MarkContext;
 class VirtualAllocWrapper;
-template<typename TVirtualAlloc> class SegmentBase;
-typedef SegmentBase<VirtualAllocWrapper> Segment;
 struct FreeObject;
 
 template<typename TVirtualAlloc> class PageSegmentBase;
-typedef PageSegmentBase<VirtualAllocWrapper> PageSegment;
 
 #if defined(RECYCLER_MEMORY_VERIFY) || defined(MEMSPECT_TRACKING)
 #define RECYCLER_TRACK_NATIVE_ALLOCATED_OBJECTS
@@ -159,7 +156,7 @@ public:
 
     bool IsLargeHeapBlock() const { return this->GetHeapBlockType() == LargeBlockType; }
     char * GetAddress() const { return address; }
-    Segment * GetSegment() const { return segment; }
+    SegmentBase<VirtualAllocWrapper> *GetSegment() const { return segment; }
 
     template <typename TBlockAttributes>
     SmallNormalHeapBlockT<TBlockAttributes> * AsNormalBlock();
@@ -178,7 +175,7 @@ public:
 
 protected:
     char * address;
-    Segment * segment;
+    SegmentBase<VirtualAllocWrapper> *segment;
     HeapBlockType const heapBlockType;
     bool needOOMRescan;                             // Set if we OOMed while marking a particular object
     bool isPendingConcurrentSweep;
@@ -346,7 +343,7 @@ public:
         return this->freeObjectList == this->lastFreeObjectHead;
     }
 
-    PageSegment * GetPageSegment() const { return (PageSegment *)GetSegment(); }
+    PageSegmentBase<VirtualAllocWrapper> * GetPageSegment() const { return (PageSegmentBase<VirtualAllocWrapper> *)GetSegment(); }
 public:
     ~SmallHeapBlockT();
 
@@ -506,7 +503,7 @@ public:
 #endif
     void TransferProcessedObjects(FreeObject * list, FreeObject * tail);
     BOOL ReassignPages(Recycler * recycler);
-    BOOL SetPage(__in_ecount_pagesize char * baseAddress, PageSegment * pageSegment, Recycler * recycler);
+    BOOL SetPage(__in_ecount_pagesize char * baseAddress, PageSegmentBase<VirtualAllocWrapper> * pageSegment, Recycler * recycler);
 
     void ReleasePages(Recycler * recycler);
     void ReleasePagesSweep(Recycler * recycler);

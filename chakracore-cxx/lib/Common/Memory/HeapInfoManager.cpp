@@ -524,7 +524,7 @@ HeapInfoManager::GetAllocationPolicyManager()
 }
 
 bool
-HeapInfoManager::IsRecyclerPageAllocator(PageAllocator * pageAllocator)
+HeapInfoManager::IsRecyclerPageAllocator(PageAllocatorBase<VirtualAllocWrapper> * pageAllocator)
 {
     return IsAnyHeapInfo([=](HeapInfo& heapInfo)
     {
@@ -533,7 +533,7 @@ HeapInfoManager::IsRecyclerPageAllocator(PageAllocator * pageAllocator)
 }
 
 bool
-HeapInfoManager::IsRecyclerLeafPageAllocator(PageAllocator * pageAllocator)
+HeapInfoManager::IsRecyclerLeafPageAllocator(PageAllocatorBase<VirtualAllocWrapper> * pageAllocator)
 {
     return IsAnyHeapInfo([=](HeapInfo& heapInfo)
     {
@@ -542,7 +542,7 @@ HeapInfoManager::IsRecyclerLeafPageAllocator(PageAllocator * pageAllocator)
 }
 
 bool
-HeapInfoManager::IsRecyclerLargeBlockPageAllocator(PageAllocator * pageAllocator)
+HeapInfoManager::IsRecyclerLargeBlockPageAllocator(PageAllocatorBase<VirtualAllocWrapper> * pageAllocator)
 {
     return IsAnyHeapInfo([=](HeapInfo& heapInfo)
     {
@@ -551,7 +551,7 @@ HeapInfoManager::IsRecyclerLargeBlockPageAllocator(PageAllocator * pageAllocator
 }
 
 bool
-HeapInfoManager::IsRecyclerWithBarrierPageAllocator(PageAllocator * pageAllocator)
+HeapInfoManager::IsRecyclerWithBarrierPageAllocator(PageAllocatorBase<VirtualAllocWrapper> * pageAllocator)
 {
     return IsAnyHeapInfo([=](HeapInfo& heapInfo)
     {

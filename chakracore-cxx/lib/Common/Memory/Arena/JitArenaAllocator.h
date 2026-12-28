@@ -34,9 +34,9 @@ private:
     BVSparseNode *bvFreeList;
 
 public:
-    JitArenaAllocator(const char16_t *name, PageAllocator *pageAllocator, void (*outOfMemoryFunc)(),
+    JitArenaAllocator(const char16_t *name, PageAllocatorBase<VirtualAllocWrapper> *pageAllocator, void (*outOfMemoryFunc)(),
                       void (*recoverMemoryFunc)());
-    JitArenaAllocator(const char16_t *name, PageAllocator *pageAllocator, void (*outOfMemoryFunc)());
+    JitArenaAllocator(const char16_t *name, PageAllocatorBase<VirtualAllocWrapper> *pageAllocator, void (*outOfMemoryFunc)());
     char *Alloc(size_t requestedBytes);
     void Free(void *buffer, size_t byteSize);
     void FreeInline(void *buffer, size_t byteSize);

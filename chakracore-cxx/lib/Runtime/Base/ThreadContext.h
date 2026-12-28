@@ -313,7 +313,7 @@ private:
     uint callRootLevel;
 
     // The thread page allocator is used by the recycler and need the background page queue
-    PageAllocator::BackgroundPageQueue backgroundPageQueue;
+    PageAllocatorBase<VirtualAllocWrapper>::BackgroundPageQueue backgroundPageQueue;
     IdleDecommitPageAllocator pageAllocator;
     Recycler* recycler;
 
@@ -482,7 +482,7 @@ public:
     bool IsInScript() const;
     uint GetCallRootLevel() const;
 
-    PageAllocator *GetPageAllocator();
+    PageAllocatorBase<VirtualAllocWrapper> *GetPageAllocator();
     AllocationPolicyManager *GetAllocationPolicyManager() const;
 
     // used for diagnosing abnormally high number of closed, but still formally reachable script contexts

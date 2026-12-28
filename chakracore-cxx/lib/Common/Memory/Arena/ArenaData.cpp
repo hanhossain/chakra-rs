@@ -5,7 +5,7 @@
 #include <cstddef>
 
 namespace Memory {
-ArenaData::ArenaData(PageAllocator *pageAllocator)
+ArenaData::ArenaData(PageAllocatorBase<VirtualAllocWrapper> *pageAllocator)
     : pageAllocator(pageAllocator), bigBlocks(nullptr), mallocBlocks(nullptr), fullBlocks(nullptr),
       cacheBlockCurrent(nullptr), lockBlockList(false) {}
 
@@ -45,7 +45,7 @@ BigBlock *ArenaData::GetFullBlocks() const { return fullBlocks; }
 
 ArenaMemoryBlock *ArenaData::GetMemoryBlocks() const { return mallocBlocks; }
 
-PageAllocator *ArenaData::GetPageAllocator() const { return pageAllocator; }
+PageAllocatorBase<VirtualAllocWrapper> *ArenaData::GetPageAllocator() const { return pageAllocator; }
 
 bool ArenaData::IsBlockListLocked() const { return lockBlockList; }
 

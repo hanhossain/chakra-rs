@@ -29,7 +29,7 @@ protected:
     friend class Iterator;
 
 private:
-    PageAllocator *const pageAllocator;
+    PageAllocatorBase<VirtualAllocWrapper> *const pageAllocator;
     PageAllocation *pageAllocation;
     size_t bufferSize;
 
@@ -37,7 +37,7 @@ protected:
     size_t nextTop;
 
 protected:
-    inline ContinuousPageStack(PageAllocator *const pageAllocator, void (*const outOfMemoryFunc)());
+    inline ContinuousPageStack(PageAllocatorBase<VirtualAllocWrapper> *const pageAllocator, void (*const outOfMemoryFunc)());
     ~ContinuousPageStack();
 
     inline char *Buffer() const;
@@ -83,7 +83,7 @@ public:
     friend class Iterator;
 
 public:
-    inline ContinuousPageStackOfFixedElements(PageAllocator *const pageAllocator, void (*const outOfMemoryFunc)());
+    inline ContinuousPageStackOfFixedElements(PageAllocatorBase<VirtualAllocWrapper> *const pageAllocator, void (*const outOfMemoryFunc)());
 
 public:
     inline char* Push();
@@ -138,7 +138,7 @@ private:
     size_t topElementSize;
 
 public:
-    inline ContinuousPageStackOfVariableElements(PageAllocator *const pageAllocator, void (*const outOfMemoryFunc)());
+    inline ContinuousPageStackOfVariableElements(PageAllocatorBase<VirtualAllocWrapper> *const pageAllocator, void (*const outOfMemoryFunc)());
 
 public:
     template<class ActualT> inline char* Push();
@@ -180,7 +180,7 @@ inline ContinuousPageStack<InitialPageCount>::Iterator::operator bool() const
 
 template<const size_t InitialPageCount>
 inline ContinuousPageStack<InitialPageCount>::ContinuousPageStack(
-    PageAllocator *const pageAllocator,
+    PageAllocatorBase<VirtualAllocWrapper> *const pageAllocator,
     void (*const outOfMemoryFunc)())
     : Allocator(outOfMemoryFunc), pageAllocator(pageAllocator), bufferSize(0), nextTop(0)
 {
@@ -353,7 +353,7 @@ inline typename ContinuousPageStackOfFixedElements<T, InitialPageCount>::Iterato
 
 template<class T, const size_t InitialPageCount>
 inline ContinuousPageStackOfFixedElements<T, InitialPageCount>::ContinuousPageStackOfFixedElements(
-    PageAllocator *const pageAllocator,
+    PageAllocatorBase<VirtualAllocWrapper> *const pageAllocator,
     void (*const outOfMemoryFunc)())
     : ContinuousPageStack<InitialPageCount>(pageAllocator, outOfMemoryFunc)
 {
@@ -471,7 +471,7 @@ inline char* ContinuousPageStackOfVariableElements<T, InitialPageCount>::Variabl
 
 template<class T, const size_t InitialPageCount>
 inline ContinuousPageStackOfVariableElements<T, InitialPageCount>::ContinuousPageStackOfVariableElements(
-    PageAllocator *const pageAllocator,
+    PageAllocatorBase<VirtualAllocWrapper> *const pageAllocator,
     void (*const outOfMemoryFunc)())
     : ContinuousPageStack<InitialPageCount>(pageAllocator, outOfMemoryFunc)
 {

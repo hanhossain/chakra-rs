@@ -14,7 +14,7 @@ namespace Js
         typename WriteBarrierFieldTypeTraits<ArenaData **, _no_write_barrier_policy, _no_write_barrier_policy>::Type externalGuestArenaRef;
         typename WriteBarrierFieldTypeTraits<Recycler *, _no_write_barrier_policy, _no_write_barrier_policy>::Type recycler;
 
-        TempArenaAllocatorWrapper(const char16_t* name, PageAllocator * pageAllocator, void (*outOfMemoryFunc)());
+        TempArenaAllocatorWrapper(const char16_t* name, PageAllocatorBase<VirtualAllocWrapper> * pageAllocator, void (*outOfMemoryFunc)());
 
     public:
 

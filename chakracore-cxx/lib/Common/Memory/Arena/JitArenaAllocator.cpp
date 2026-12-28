@@ -1,10 +1,10 @@
 #include "JitArenaAllocator.h"
 
 namespace Memory {
-JitArenaAllocator::JitArenaAllocator(const char16_t *name, PageAllocator *pageAllocator, void (*outOfMemoryFunc)(),
+JitArenaAllocator::JitArenaAllocator(const char16_t *name, PageAllocatorBase<VirtualAllocWrapper> *pageAllocator, void (*outOfMemoryFunc)(),
                                      void (*recoverMemoryFunc)())
     : bvFreeList(nullptr), ArenaAllocator(name, pageAllocator, outOfMemoryFunc, recoverMemoryFunc) {}
-JitArenaAllocator::JitArenaAllocator(const char16_t *name, PageAllocator *pageAllocator, void (*outOfMemoryFunc)())
+JitArenaAllocator::JitArenaAllocator(const char16_t *name, PageAllocatorBase<VirtualAllocWrapper> *pageAllocator, void (*outOfMemoryFunc)())
     : JitArenaAllocator(name, pageAllocator, outOfMemoryFunc, JsUtil::ExternalApi::RecoverUnusedMemory) {}
 
 char *JitArenaAllocator::Alloc(size_t requestedBytes) {

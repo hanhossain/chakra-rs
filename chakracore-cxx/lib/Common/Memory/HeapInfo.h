@@ -73,7 +73,7 @@ public:
     template <ObjectInfoBits attributes, bool nothrow>
     char * RealAlloc(Recycler * recycler, size_t sizeCat, size_t size);
     template <ObjectInfoBits attributes>
-    bool IntegrateBlock(char * blockAddress, PageSegment * segment, Recycler * recycler, size_t sizeCat);
+    bool IntegrateBlock(char * blockAddress, PageSegmentBase<VirtualAllocWrapper> * segment, Recycler * recycler, size_t sizeCat);
     template <typename SmallHeapBlockAllocatorType>
     void AddSmallAllocator(SmallHeapBlockAllocatorType * allocator, size_t sizeCat);
     template <typename SmallHeapBlockAllocatorType>
@@ -507,7 +507,7 @@ HeapInfo::FreeMediumObject(void* object, size_t sizeCat)
 
 template <ObjectInfoBits attributes>
 bool
-HeapInfo::IntegrateBlock(char * blockAddress, PageSegment * segment, Recycler * recycler, size_t sizeCat)
+HeapInfo::IntegrateBlock(char * blockAddress, PageSegmentBase<VirtualAllocWrapper> * segment, Recycler * recycler, size_t sizeCat)
 {
     // We only support no bit and leaf bit right now, where we don't need to set the object info in either case
     static_assert(attributes == NoBit || attributes == LeafBit);

@@ -133,7 +133,7 @@ namespace JsUtil
         // JobProcessor (particularly background jobProcessor) can invoke multiple threads to process the jobs.
         // Manager will get one call back for each spawned thread before the AddManager call completes.
         // This is called outside any lock.
-        virtual void ProcessorThreadSpecificCallBack(PageAllocator *pageAllocator);
+        virtual void ProcessorThreadSpecificCallBack(PageAllocatorBase<VirtualAllocWrapper> *pageAllocator);
 
         // Called when background thread page allocator is decommitted (currently after 1 idle second).
         virtual void OnDecommit(ParallelThreadData *threadData);
@@ -366,8 +366,8 @@ namespace JsUtil
             const TJobHolder holder,
             void* function = nullptr);
 
-        virtual void AssociatePageAllocator(PageAllocator* const pageAllocator) = 0;
-        virtual void DissociatePageAllocator(PageAllocator* const pageAllocator) = 0;
+        virtual void AssociatePageAllocator(PageAllocatorBase<VirtualAllocWrapper>* const pageAllocator) = 0;
+        virtual void DissociatePageAllocator(PageAllocatorBase<VirtualAllocWrapper>* const pageAllocator) = 0;
 
     protected:
         void JobProcessed(JobManager *const manager, Job *const job, const bool succeeded);
@@ -416,8 +416,8 @@ namespace JsUtil
 
         virtual void Close() override;
 
-        virtual void AssociatePageAllocator(PageAllocator* const pageAllocator) override;
-        virtual void DissociatePageAllocator(PageAllocator* const pageAllocator) override;
+        virtual void AssociatePageAllocator(PageAllocatorBase<VirtualAllocWrapper>* const pageAllocator) override;
+        virtual void DissociatePageAllocator(PageAllocatorBase<VirtualAllocWrapper>* const pageAllocator) override;
     };
 
     // -------------------------------------------------------------------------------------------------------------------------
@@ -432,7 +432,7 @@ namespace JsUtil
         bool canDecommit;
         Job *currentJob;
         Event threadStartedOrClosing; //This is only used for shutdown scenario to indicate background thread is shutting down or starting
-        PageAllocator backgroundPageAllocator;
+        PageAllocatorBase<VirtualAllocWrapper> backgroundPageAllocator;
         ArenaAllocator *threadArena;
         BackgroundJobProcessor *processor;
         Parser *parser;
@@ -441,7 +441,7 @@ namespace JsUtil
 
         ParallelThreadData(AllocationPolicyManager* policyManager);
 
-        PageAllocator* GetPageAllocator() { return &backgroundPageAllocator; }
+        PageAllocatorBase<VirtualAllocWrapper>* GetPageAllocator() { return &backgroundPageAllocator; }
         bool CanDecommit() const { return canDecommit; }
     };
 
@@ -532,8 +532,8 @@ namespace JsUtil
 
     public:
         virtual void Close() override;
-        virtual void AssociatePageAllocator(PageAllocator* const pageAllocator) override;
-        virtual void DissociatePageAllocator(PageAllocator* const pageAllocator) override;
+        virtual void AssociatePageAllocator(PageAllocatorBase<VirtualAllocWrapper>* const pageAllocator) override;
+        virtual void DissociatePageAllocator(PageAllocatorBase<VirtualAllocWrapper>* const pageAllocator) override;
 
     private:
         static unsigned int StaticThreadProc(void *lpParam, HANDLE threadHandle);
