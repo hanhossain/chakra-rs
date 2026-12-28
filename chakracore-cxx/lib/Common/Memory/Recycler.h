@@ -8,6 +8,7 @@
 #include "Memory/AutoBooleanToggle.h"
 #include "Memory/CollectionFlags.h"
 #include "Memory/CollectionState.h"
+#include "Memory/HeapBlock.h"
 #include "Memory/ObjectInfoBits.h"
 #include "Memory/RecyclerHeuristic.h"
 #include "Memory/RecyclerWeakReferenceRegionItem.h"
