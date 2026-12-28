@@ -2,10 +2,12 @@
 // Copyright (C) Microsoft. All rights reserved.
 // Licensed under the MIT license. See LICENSE.txt file in the project root for full license information.
 //-------------------------------------------------------------------------------------------------------
+#pragma once
+#include "Memory/SecondaryAllocator.h"
+
 #if !defined(_M_X64)
 static_assert(false)
 #endif
-#pragma once
 
 namespace Memory
 {
