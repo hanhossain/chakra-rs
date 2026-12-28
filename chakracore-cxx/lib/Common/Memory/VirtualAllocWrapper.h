@@ -83,16 +83,11 @@ private:
 
 #endif
 
-template<typename TVirtualAlloc = VirtualAllocWrapper>
-class PageSegmentBase;
+template<typename TVirtualAlloc> class PageSegmentBase;
+template<typename TVirtualAlloc> class SegmentBase;
+template<typename TVirtualAlloc> class PageAllocatorBase;
 
-template<typename TVirtualAlloc = VirtualAllocWrapper>
-class SegmentBase;
-
-template<typename TVirtualAlloc = VirtualAllocWrapper, typename TSegment = SegmentBase<TVirtualAlloc>, typename TPageSegment = PageSegmentBase<TVirtualAlloc>>
-class PageAllocatorBase;
-
-typedef PageAllocatorBase<> PageAllocator;
-typedef PageSegmentBase<> PageSegment;
-typedef SegmentBase<> Segment;
+typedef PageAllocatorBase<VirtualAllocWrapper> PageAllocator;
+typedef PageSegmentBase<VirtualAllocWrapper> PageSegment;
+typedef SegmentBase<VirtualAllocWrapper> Segment;
 }

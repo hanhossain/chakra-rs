@@ -12,7 +12,7 @@ class PageAllocation;
  * This class also controls the idle decommit thread, which decommits pages
  * when they're no longer needed
  */
-template <typename TVirtualAlloc, typename TSegment, typename TPageSegment>
+template <typename TVirtualAlloc>
 class PageAllocatorBase : public PageAllocatorBaseCommon {
     // Allowing recycler to report external memory allocation.
     friend class HeapInfo;
@@ -130,15 +130,15 @@ public:
     void ReleaseAllocation(PageAllocation *allocation);
     void ReleaseAllocationNoSuspend(PageAllocation *allocation);
 
-    char *Alloc(size_t *pageCount, TSegment **segment);
+    char *Alloc(size_t *pageCount, SegmentBase<TVirtualAlloc> **segment);
 
     void Release(void *address, size_t pageCount, void *segment);
 
-    char *AllocPages(uint pageCount, TPageSegment **pageSegment);
-    char *AllocPagesPageAligned(uint pageCount, TPageSegment **pageSegment);
+    char *AllocPages(uint pageCount, PageSegmentBase<TVirtualAlloc> **pageSegment);
+    char *AllocPagesPageAligned(uint pageCount, PageSegmentBase<TVirtualAlloc> **pageSegment);
 
     void ReleasePages(void *address, uint pageCount, void *pageSegment);
-    void BackgroundReleasePages(void *address, uint pageCount, TPageSegment *pageSegment);
+    void BackgroundReleasePages(void *address, uint pageCount, PageSegmentBase<TVirtualAlloc> *pageSegment);
     void MemSetLocal(_In_ void *dst, int val, size_t sizeInBytes);
 
     // Decommit
@@ -210,46 +210,46 @@ public:
 protected:
     void InitVirtualAllocator(TVirtualAlloc *virtualAllocator);
 
-    TSegment *AllocSegment(size_t pageCount);
-    void ReleaseSegment(TSegment *segment);
+    SegmentBase<TVirtualAlloc> *AllocSegment(size_t pageCount);
+    void ReleaseSegment(SegmentBase<TVirtualAlloc> *segment);
 
     template <bool doPageAlign>
-    char *AllocInternal(size_t *pageCount, TSegment **segment);
+    char *AllocInternal(size_t *pageCount, SegmentBase<TVirtualAlloc> **segment);
 
     template <bool notPageAligned>
-    char *SnailAllocPages(uint pageCount, TPageSegment **pageSegment);
-    void OnAllocFromNewSegment(uint pageCount, void *pages, TSegment *segment);
+    char *SnailAllocPages(uint pageCount, PageSegmentBase<TVirtualAlloc> **pageSegment);
+    void OnAllocFromNewSegment(uint pageCount, void *pages, SegmentBase<TVirtualAlloc> *segment);
 
     template <bool notPageAligned>
-    char *TryAllocFreePages(uint pageCount, TPageSegment **pageSegment);
-    char *TryAllocFromZeroPagesList(uint pageCount, TPageSegment **pageSegment, BackgroundPageQueue *bgPageQueue,
+    char *TryAllocFreePages(uint pageCount, PageSegmentBase<TVirtualAlloc> **pageSegment);
+    char *TryAllocFromZeroPagesList(uint pageCount, PageSegmentBase<TVirtualAlloc> **pageSegment, BackgroundPageQueue *bgPageQueue,
                                     bool isPendingZeroList);
-    char *TryAllocFromZeroPages(uint pageCount, TPageSegment **pageSegment);
+    char *TryAllocFromZeroPages(uint pageCount, PageSegmentBase<TVirtualAlloc> **pageSegment);
 
     template <bool notPageAligned>
-    char *TryAllocDecommittedPages(uint pageCount, TPageSegment **pageSegment);
+    char *TryAllocDecommittedPages(uint pageCount, PageSegmentBase<TVirtualAlloc> **pageSegment);
 
-    DListBase<TPageSegment> *GetSegmentList(TPageSegment *segment);
-    void TransferSegment(TPageSegment *segment, DListBase<TPageSegment> *fromSegmentList);
+    DListBase<PageSegmentBase<TVirtualAlloc>> *GetSegmentList(PageSegmentBase<TVirtualAlloc> *segment);
+    void TransferSegment(PageSegmentBase<TVirtualAlloc> *segment, DListBase<PageSegmentBase<TVirtualAlloc>> *fromSegmentList);
 
     void FillAllocPages(void *address, uint pageCount);
     void FillFreePages(void *address, uint pageCount);
 
-    bool IsPageSegment(TSegment *segment) { return segment->GetAvailablePageCount() <= maxAllocPageCount; }
+    bool IsPageSegment(SegmentBase<TVirtualAlloc> *segment) { return segment->GetAvailablePageCount() <= maxAllocPageCount; }
 
 #if DBG_DUMP
     virtual void DumpStats() const;
 #endif
-    TPageSegment *AddPageSegment(DListBase<TPageSegment> &segmentList);
-    static TPageSegment *AllocPageSegment(DListBase<TPageSegment> &segmentList,
-                                          PageAllocatorBase<TVirtualAlloc, TSegment, TPageSegment> *pageAllocator,
+    PageSegmentBase<TVirtualAlloc> *AddPageSegment(DListBase<PageSegmentBase<TVirtualAlloc>> &segmentList);
+    static PageSegmentBase<TVirtualAlloc> *AllocPageSegment(DListBase<PageSegmentBase<TVirtualAlloc>> &segmentList,
+                                          PageAllocatorBase<TVirtualAlloc> *pageAllocator,
                                           void *address, uint pageCount, uint committedCount, bool enableWriteBarrier);
-    static TPageSegment *AllocPageSegment(DListBase<TPageSegment> &segmentList,
-                                          PageAllocatorBase<TVirtualAlloc, TSegment, TPageSegment> *pageAllocator,
+    static PageSegmentBase<TVirtualAlloc> *AllocPageSegment(DListBase<PageSegmentBase<TVirtualAlloc>> &segmentList,
+                                          PageAllocatorBase<TVirtualAlloc> *pageAllocator,
                                           bool committed, bool allocated, bool enableWriteBarrier);
 
     // Zero Pages
-    void AddPageToZeroQueue(void *address, uint pageCount, TPageSegment *pageSegment);
+    void AddPageToZeroQueue(void *address, uint pageCount, PageSegmentBase<TVirtualAlloc> *pageSegment);
     bool HasZeroPageQueue() const;
 
     bool ZeroPages() const { return zeroPages; }
@@ -265,12 +265,12 @@ protected:
 
 protected:
     // Data
-    DListBase<TPageSegment> segments;
-    DListBase<TPageSegment> fullSegments;
-    DListBase<TPageSegment> emptySegments;
-    DListBase<TPageSegment> decommitSegments;
+    DListBase<PageSegmentBase<TVirtualAlloc>> segments;
+    DListBase<PageSegmentBase<TVirtualAlloc>> fullSegments;
+    DListBase<PageSegmentBase<TVirtualAlloc>> emptySegments;
+    DListBase<PageSegmentBase<TVirtualAlloc>> decommitSegments;
 
-    DListBase<TSegment> largeSegments;
+    DListBase<SegmentBase<TVirtualAlloc>> largeSegments;
 
     uint maxAllocPageCount;
     uint32_t allocFlags;
@@ -328,27 +328,27 @@ protected:
     bool disablePageReuse;
 #endif
 
-    friend TSegment;
-    friend TPageSegment;
+    friend SegmentBase<TVirtualAlloc>;
+    friend PageSegmentBase<TVirtualAlloc>;
     friend class IdleDecommit;
 
 protected:
-    virtual bool CreateSecondaryAllocator(TSegment *segment, bool committed, SecondaryAllocator **allocator) {
+    virtual bool CreateSecondaryAllocator(SegmentBase<TVirtualAlloc> *segment, bool committed, SecondaryAllocator **allocator) {
         *allocator = nullptr;
         return true;
     }
 
-    bool IsAddressInSegment(void *address, const TPageSegment &segment);
-    bool IsAddressInSegment(void *address, const TSegment &segment);
+    bool IsAddressInSegment(void *address, const PageSegmentBase<TVirtualAlloc> &segment);
+    bool IsAddressInSegment(void *address, const SegmentBase<TVirtualAlloc> &segment);
 
 private:
     uint GetSecondaryAllocPageCount() const { return this->secondaryAllocPageCount; }
 
-    void IntegrateSegments(DListBase<TPageSegment> &segmentList, uint segmentCount, size_t pageCount);
-    void QueuePages(void *address, uint pageCount, TPageSegment *pageSegment);
+    void IntegrateSegments(DListBase<PageSegmentBase<TVirtualAlloc>> &segmentList, uint segmentCount, size_t pageCount);
+    void QueuePages(void *address, uint pageCount, PageSegmentBase<TVirtualAlloc> *pageSegment);
 
     template <bool notPageAligned>
-    char *AllocPagesInternal(uint pageCount, TPageSegment **pageSegment);
+    char *AllocPagesInternal(uint pageCount, PageSegmentBase<TVirtualAlloc> **pageSegment);
 
     size_t usedBytes;
     PageAllocatorType type;
@@ -405,11 +405,11 @@ private:
 
 protected:
     // Instrumentation
-    void LogAllocSegment(TSegment *segment);
+    void LogAllocSegment(SegmentBase<TVirtualAlloc> *segment);
     void LogAllocSegment(uint segmentCount, size_t pageCount);
-    void LogFreeSegment(TSegment *segment);
-    void LogFreeDecommittedSegment(TSegment *segment);
-    void LogFreePartiallyDecommittedPageSegment(TPageSegment *pageSegment);
+    void LogFreeSegment(SegmentBase<TVirtualAlloc> *segment);
+    void LogFreeDecommittedSegment(SegmentBase<TVirtualAlloc> *segment);
+    void LogFreePartiallyDecommittedPageSegment(PageSegmentBase<TVirtualAlloc> *pageSegment);
 
     void LogAllocPages(size_t pageCount);
     void LogFreePages(size_t pageCount);
