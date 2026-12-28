@@ -68,7 +68,7 @@ public:
             || HasPendingTrackObjects();
     }
 
-    PageAllocator * GetPageAllocator() { return this->pagePool->GetPageAllocator(); }
+    PageAllocatorBase<VirtualAllocWrapper> * GetPageAllocator() { return this->pagePool->GetPageAllocator(); }
 
     bool IsEmpty()
     {

@@ -47,7 +47,7 @@ GenerateFunction(NativeCodeGenerator * nativeCodeGen, Js::FunctionBody * fn, Js:
 {
     nativeCodeGen->GenerateFunction(fn, function);
 }
-InProcCodeGenAllocators* GetForegroundAllocator(NativeCodeGenerator * nativeCodeGen, PageAllocator* pageallocator)
+InProcCodeGenAllocators* GetForegroundAllocator(NativeCodeGenerator * nativeCodeGen, PageAllocatorBase<VirtualAllocWrapper>* pageallocator)
 {
     return nativeCodeGen->GetCodeGenAllocator(pageallocator);
 }

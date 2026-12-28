@@ -20,7 +20,7 @@ namespace Js
         ~ScriptContextProfiler();
 
         bool IsInitialized() const { return profilerArena != nullptr; }
-        void Initialize(PageAllocator * pageAllocator, Recycler * recycler);
+        void Initialize(PageAllocatorBase<VirtualAllocWrapper> * pageAllocator, Recycler * recycler);
 
         uint32_t AddRef();
         uint32_t Release();
@@ -41,7 +41,7 @@ namespace Js
         Profiler * backgroundRecyclerProfiler;
         uint refcount;
         Recycler * recycler;
-        PageAllocator *pageAllocator;
+        PageAllocatorBase<VirtualAllocWrapper> *pageAllocator;
         ScriptContextProfiler *next;
 
 #endif

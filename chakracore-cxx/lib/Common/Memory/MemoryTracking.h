@@ -43,9 +43,9 @@ class PageTracking
 {
 public:
     static void Activate();
-    static void PageAllocatorCreated(PageAllocator *pageAllocator);
-    static void PageAllocatorDestroyed(PageAllocator *pageAllocator);
-    static void ReportAllocation(PageAllocator *pageAllocator, void *address, size_t size);
-    static void ReportFree(PageAllocator *pageAllocator, void *address, size_t size);
+    static void PageAllocatorCreated(PageAllocatorBase<VirtualAllocWrapper> *pageAllocator);
+    static void PageAllocatorDestroyed(PageAllocatorBase<VirtualAllocWrapper> *pageAllocator);
+    static void ReportAllocation(PageAllocatorBase<VirtualAllocWrapper> *pageAllocator, void *address, size_t size);
+    static void ReportFree(PageAllocatorBase<VirtualAllocWrapper> *pageAllocator, void *address, size_t size);
 };
 }

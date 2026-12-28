@@ -86,8 +86,4 @@ private:
 template<typename TVirtualAlloc> class PageSegmentBase;
 template<typename TVirtualAlloc> class SegmentBase;
 template<typename TVirtualAlloc> class PageAllocatorBase;
-
-typedef PageAllocatorBase<VirtualAllocWrapper> PageAllocator;
-typedef PageSegmentBase<VirtualAllocWrapper> PageSegment;
-typedef SegmentBase<VirtualAllocWrapper> Segment;
 }

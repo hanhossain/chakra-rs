@@ -10,7 +10,7 @@
 
 template <class TFreeListPolicy, size_t ObjectAlignmentBitShiftArg, bool RequireObjectAlignment, size_t MaxObjectSize>
 Memory::ArenaAllocatorBase<TFreeListPolicy, ObjectAlignmentBitShiftArg, RequireObjectAlignment,
-                           MaxObjectSize>::ArenaAllocatorBase(const char16_t *name, PageAllocator *pageAllocator,
+                           MaxObjectSize>::ArenaAllocatorBase(const char16_t *name, PageAllocatorBase<VirtualAllocWrapper> *pageAllocator,
                                                               void (*outOfMemoryFunc)(), void (*recoverMemoryFunc)())
     : Allocator(outOfMemoryFunc, recoverMemoryFunc), ArenaData(pageAllocator),
 #ifdef ARENA_ALLOCATOR_FREE_LIST_SIZE
@@ -26,7 +26,7 @@ Memory::ArenaAllocatorBase<TFreeListPolicy, ObjectAlignmentBitShiftArg, RequireO
 template <class TFreeListPolicy, std::size_t ObjectAlignmentBitShiftArg, bool RequireObjectAlignment,
           size_t MaxObjectSize>
 Memory::ArenaAllocatorBase<TFreeListPolicy, ObjectAlignmentBitShiftArg, RequireObjectAlignment,
-                   MaxObjectSize>::ArenaAllocatorBase(char16_t const *name, PageAllocator *pageAllocator,
+                   MaxObjectSize>::ArenaAllocatorBase(char16_t const *name, PageAllocatorBase<VirtualAllocWrapper> *pageAllocator,
                                                       void (*outOfMemoryFunc)())
     : ArenaAllocatorBase(name, pageAllocator, outOfMemoryFunc, JsUtil::ExternalApi::RecoverUnusedMemory) {}
 

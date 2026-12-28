@@ -4,7 +4,7 @@
 //-------------------------------------------------------------------------------------------------------
 namespace Js {
 template <typename T>
-ThreadCacheRegistry<T>::ThreadCacheRegistry(_In_ PageAllocator *pageAllocator)
+ThreadCacheRegistry<T>::ThreadCacheRegistry(_In_ PageAllocatorBase<VirtualAllocWrapper> *pageAllocator)
     : arena(u"PrototypeChainCacheRegistry", pageAllocator, Throw::OutOfMemory) {}
 
 template <typename T>

@@ -658,7 +658,7 @@ private:
 #ifdef PROFILE_EXEC
     Js::Profiler *profiler;
     Js::Profiler *backgroundProfiler;
-    PageAllocator backgroundProfilerPageAllocator;
+    PageAllocatorBase<VirtualAllocWrapper> backgroundProfilerPageAllocator;
     DListBase<ArenaAllocator> backgroundProfilerArena;
 #endif
 
@@ -1291,7 +1291,7 @@ private:
     void CleanupPendingUnroot();
 
     template <ObjectInfoBits attributes>
-    bool IntegrateBlock(char *blockAddress, PageSegment *segment, size_t allocSize, size_t objectSize);
+    bool IntegrateBlock(char *blockAddress, PageSegmentBase<VirtualAllocWrapper> *segment, size_t allocSize, size_t objectSize);
 
     template <class TBlockAttributes>
     friend class SmallHeapBlockT;

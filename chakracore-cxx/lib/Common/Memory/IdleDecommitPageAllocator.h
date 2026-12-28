@@ -14,7 +14,7 @@ enum IdleDecommitSignal
     IdleDecommitSignal_NeedSignal
 };
 
-class IdleDecommitPageAllocator : public PageAllocator
+class IdleDecommitPageAllocator : public PageAllocatorBase<VirtualAllocWrapper>
 {
 public:
     IdleDecommitPageAllocator(AllocationPolicyManager * policyManager, PageAllocatorType type,
@@ -23,7 +23,7 @@ public:
         uint maxIdleFreePageCount = DefaultMaxFreePageCount,
         bool zeroPages = false,
         BackgroundPageQueue * backgroundPageQueue = nullptr,
-        uint maxAllocPageCount = PageAllocator::DefaultMaxAllocPageCount,
+        uint maxAllocPageCount = PageAllocatorBase<VirtualAllocWrapper>::DefaultMaxAllocPageCount,
         bool enableWriteBarrier = false);
 
     void EnterIdleDecommit();
@@ -80,12 +80,12 @@ private:
 public:
     virtual void UpdateThreadContextHandle(ThreadContextId threadContextHandle) override
     {
-        PageAllocator::UpdateThreadContextHandle(threadContextHandle);
+        PageAllocatorBase<VirtualAllocWrapper>::UpdateThreadContextHandle(threadContextHandle);
     }
 
     virtual void SetDisableThreadAccessCheck() override
     {
-        PageAllocator::SetDisableThreadAccessCheck();
+        PageAllocatorBase<VirtualAllocWrapper>::SetDisableThreadAccessCheck();
     }
 
     virtual void SetEnableThreadAccessCheck() override

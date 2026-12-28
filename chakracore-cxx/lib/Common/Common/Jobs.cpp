@@ -84,7 +84,7 @@ namespace JsUtil
     {
     }
 
-    void JobManager::ProcessorThreadSpecificCallBack(PageAllocator *pageAllocator)
+    void JobManager::ProcessorThreadSpecificCallBack(PageAllocatorBase<VirtualAllocWrapper> *pageAllocator)
     {
     }
 
@@ -466,12 +466,12 @@ namespace JsUtil
         JobProcessor::Close();
     }
 
-    void ForegroundJobProcessor::AssociatePageAllocator(PageAllocator* const pageAllocator)
+    void ForegroundJobProcessor::AssociatePageAllocator(PageAllocatorBase<VirtualAllocWrapper>* const pageAllocator)
     {
         // Do nothing
     }
 
-    void ForegroundJobProcessor::DissociatePageAllocator(PageAllocator* const pageAllocator)
+    void ForegroundJobProcessor::DissociatePageAllocator(PageAllocatorBase<VirtualAllocWrapper>* const pageAllocator)
     {
         // Do nothing
     }
@@ -490,7 +490,7 @@ namespace JsUtil
         currentJob(nullptr),
         threadStartedOrClosing(false),
         backgroundPageAllocator(policyManager, Js::Configuration::Global.flags, PageAllocatorType_BGJIT,
-            PageAllocator::DefaultMaxFreePageCount),
+            PageAllocatorBase<VirtualAllocWrapper>::DefaultMaxFreePageCount),
         threadArena(nullptr),
         processor(nullptr),
         parser(nullptr),
@@ -1335,14 +1335,14 @@ namespace JsUtil
         return isBeingProcessed;
     }
 
-    void BackgroundJobProcessor::AssociatePageAllocator(PageAllocator* const pageAllocator)
+    void BackgroundJobProcessor::AssociatePageAllocator(PageAllocatorBase<VirtualAllocWrapper>* const pageAllocator)
     {
 #if DBG
         pageAllocator->SetConcurrentThreadId(::GetCurrentThreadId());
 #endif
     }
 
-    void BackgroundJobProcessor::DissociatePageAllocator(PageAllocator* const pageAllocator)
+    void BackgroundJobProcessor::DissociatePageAllocator(PageAllocatorBase<VirtualAllocWrapper>* const pageAllocator)
     {
         // This function is called from the foreground thread
 #if DBG

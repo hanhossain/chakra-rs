@@ -1725,7 +1725,7 @@ namespace UnifiedRegex
     class ContStack : public ContinuousPageStackOfVariableElements<Cont>, private Chars<char16_t>
     {
     public:
-        inline ContStack(PageAllocator *const pageAllocator, void (*const outOfMemoryFunc)())
+        inline ContStack(PageAllocatorBase<VirtualAllocWrapper> *const pageAllocator, void (*const outOfMemoryFunc)())
             : ContinuousPageStackOfVariableElements(pageAllocator, outOfMemoryFunc)
         {
         }
@@ -1738,7 +1738,7 @@ namespace UnifiedRegex
     class AssertionStack : public ContinuousPageStackOfFixedElements<AssertionInfo>
     {
     public:
-        inline AssertionStack(PageAllocator *const pageAllocator, void (*const outOfMemoryFunc)())
+        inline AssertionStack(PageAllocatorBase<VirtualAllocWrapper> *const pageAllocator, void (*const outOfMemoryFunc)())
             : ContinuousPageStackOfFixedElements(pageAllocator, outOfMemoryFunc)
         {
         }
@@ -1750,7 +1750,7 @@ namespace UnifiedRegex
 
     struct RegexStacks
     {
-        RegexStacks(PageAllocator * pageAllocator) :
+        RegexStacks(PageAllocatorBase<VirtualAllocWrapper> * pageAllocator) :
             contStack(pageAllocator, Js::Throw::OutOfMemory),
             assertionStack(pageAllocator, Js::Throw::OutOfMemory) {};
 

@@ -35,9 +35,9 @@ namespace Memory {
 // help the allocation.
 class ArenaAllocator : public ArenaAllocatorBase<InPlaceFreeListPolicy> {
 public:
-    ArenaAllocator(const char16_t *name, PageAllocator *pageAllocator, void (*outOfMemoryFunc)(),
+    ArenaAllocator(const char16_t *name, PageAllocatorBase<VirtualAllocWrapper> *pageAllocator, void (*outOfMemoryFunc)(),
                    void (*recoverMemoryFunc)());
-    ArenaAllocator(const char16_t *name, PageAllocator *pageAllocator, void (*outOfMemoryFunc)());
+    ArenaAllocator(const char16_t *name, PageAllocatorBase<VirtualAllocWrapper> *pageAllocator, void (*outOfMemoryFunc)());
     char *Alloc(size_t requestedBytes);
     char *AllocZero(size_t nbytes);
     char *AllocLeaf(size_t requestedBytes);

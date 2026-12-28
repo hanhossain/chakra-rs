@@ -92,10 +92,10 @@ public:
 #endif
 
     AllocationPolicyManager * GetAllocationPolicyManager();
-    bool IsRecyclerPageAllocator(PageAllocator * pageAllocator);
-    bool IsRecyclerLeafPageAllocator(PageAllocator * pageAllocator);
-    bool IsRecyclerLargeBlockPageAllocator(PageAllocator * pageAllocator);
-    bool IsRecyclerWithBarrierPageAllocator(PageAllocator * pageAllocator);
+    bool IsRecyclerPageAllocator(PageAllocatorBase<VirtualAllocWrapper> * pageAllocator);
+    bool IsRecyclerLeafPageAllocator(PageAllocatorBase<VirtualAllocWrapper> * pageAllocator);
+    bool IsRecyclerLargeBlockPageAllocator(PageAllocatorBase<VirtualAllocWrapper> * pageAllocator);
+    bool IsRecyclerWithBarrierPageAllocator(PageAllocatorBase<VirtualAllocWrapper> * pageAllocator);
     size_t GetUsedBytes();
     size_t GetReservedBytes();
     size_t GetCommittedBytes();

@@ -103,7 +103,7 @@ public:
 
     bool IsClosed() { return isClosed; }
     void AddWorkItem(CodeGenWorkItem* workItem);
-    InProcCodeGenAllocators* GetCodeGenAllocator(PageAllocator* pageallocator){ return EnsureForegroundAllocators(pageallocator); }
+    InProcCodeGenAllocators* GetCodeGenAllocator(PageAllocatorBase<VirtualAllocWrapper>* pageallocator){ return EnsureForegroundAllocators(pageallocator); }
 
 #if DBG_DUMP
     FILE * asmFile;
@@ -120,15 +120,15 @@ public:
 
 private:
 
-    void CodeGen(PageAllocator * pageAllocator, CodeGenWorkItem* workItem, const bool foreground);
-    void CodeGen(PageAllocator* pageAllocator, CodeGenWorkItemIDL* workItemData, _Out_ JITOutputIDL& jitWriteData, const bool foreground, Js::EntryPointInfo* epInfo = nullptr);
+    void CodeGen(PageAllocatorBase<VirtualAllocWrapper> * pageAllocator, CodeGenWorkItem* workItem, const bool foreground);
+    void CodeGen(PageAllocatorBase<VirtualAllocWrapper>* pageAllocator, CodeGenWorkItemIDL* workItemData, _Out_ JITOutputIDL& jitWriteData, const bool foreground, Js::EntryPointInfo* epInfo = nullptr);
 
-    InProcCodeGenAllocators *CreateAllocators(PageAllocator *const pageAllocator)
+    InProcCodeGenAllocators *CreateAllocators(PageAllocatorBase<VirtualAllocWrapper> *const pageAllocator)
     {
         return HeapNew(InProcCodeGenAllocators, pageAllocator->GetAllocationPolicyManager(), scriptContext, scriptContext->GetThreadContext(), scriptContext->GetThreadContext()->GetCodePageAllocators());
     }
 
-    InProcCodeGenAllocators *EnsureForegroundAllocators(PageAllocator * pageAllocator)
+    InProcCodeGenAllocators *EnsureForegroundAllocators(PageAllocatorBase<VirtualAllocWrapper> * pageAllocator)
     {
         if (this->foregroundAllocators == nullptr)
         {
@@ -140,16 +140,16 @@ private:
     }
 
 
-    InProcCodeGenAllocators * GetBackgroundAllocator(PageAllocator *pageAllocator)
+    InProcCodeGenAllocators * GetBackgroundAllocator(PageAllocatorBase<VirtualAllocWrapper> *pageAllocator)
     {
         return this->backgroundAllocators;
     }
 
-    Js::ScriptContextProfiler * GetBackgroundCodeGenProfiler(PageAllocator *allocator);
+    Js::ScriptContextProfiler * GetBackgroundCodeGenProfiler(PageAllocatorBase<VirtualAllocWrapper> *allocator);
 
-    void  AllocateBackgroundCodeGenProfiler(PageAllocator * pageAllocator);
+    void  AllocateBackgroundCodeGenProfiler(PageAllocatorBase<VirtualAllocWrapper> * pageAllocator);
 
-    void AllocateBackgroundAllocators(PageAllocator * pageAllocator)
+    void AllocateBackgroundAllocators(PageAllocatorBase<VirtualAllocWrapper> * pageAllocator)
     {
         if (!this->backgroundAllocators)
         {
@@ -159,7 +159,7 @@ private:
         AllocateBackgroundCodeGenProfiler(pageAllocator);
     }
 
-    virtual void ProcessorThreadSpecificCallBack(PageAllocator * pageAllocator) override
+    virtual void ProcessorThreadSpecificCallBack(PageAllocatorBase<VirtualAllocWrapper> * pageAllocator) override
     {
         {
             AllocateBackgroundAllocators(pageAllocator);

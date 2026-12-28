@@ -245,7 +245,7 @@ void ThreadContextManagerBase::ShutdownThreadContext(
 {
 
 #if DBG
-    PageAllocator* pageAllocator = threadContext->GetPageAllocator();
+    PageAllocatorBase<VirtualAllocWrapper>* pageAllocator = threadContext->GetPageAllocator();
     if (pageAllocator)
     {
         pageAllocator->SetConcurrentThreadId(::GetCurrentThreadId());

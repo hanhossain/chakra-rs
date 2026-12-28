@@ -7,7 +7,6 @@ struct ArenaMemoryBlock;
 template <typename TVirtualAlloc>
 class PageAllocatorBase;
 class VirtualAllocWrapper;
-typedef PageAllocatorBase<VirtualAllocWrapper> PageAllocator;
 
 // Basic data layout of arena allocators. This data should be all that is needed
 // to perform operations that traverse all allocated memory in the arena:
@@ -15,7 +14,7 @@ typedef PageAllocatorBase<VirtualAllocWrapper> PageAllocator;
 // allocator uses this to zero out allocated memory.
 class ArenaData {
 protected:
-    ArenaData(PageAllocator *pageAllocator);
+    ArenaData(PageAllocatorBase<VirtualAllocWrapper> *pageAllocator);
 
 public:
     ArenaData(const ArenaData &other) = delete;
@@ -28,7 +27,7 @@ protected:
     BigBlock *bigBlocks;
     BigBlock *fullBlocks;
     ArenaMemoryBlock *mallocBlocks;
-    PageAllocator *pageAllocator;
+    PageAllocatorBase<VirtualAllocWrapper> *pageAllocator;
     char *cacheBlockCurrent;
     bool lockBlockList;
 
@@ -36,7 +35,7 @@ public:
     BigBlock *GetBigBlocks(bool background) const;
     BigBlock *GetFullBlocks() const;
     ArenaMemoryBlock *GetMemoryBlocks() const;
-    PageAllocator *GetPageAllocator() const;
+    PageAllocatorBase<VirtualAllocWrapper> *GetPageAllocator() const;
 
     bool IsBlockListLocked() const;
     void SetLockBlockList(bool lock);

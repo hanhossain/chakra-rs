@@ -3755,7 +3755,7 @@ void ThreadContext::ThreadContextImpl::DoInvalidateProtoTypePropertyCaches(const
 }
 
 uint ThreadContext::GetCallRootLevel() const { return callRootLevel; }
-PageAllocator *ThreadContext::GetPageAllocator() { return &pageAllocator; }
+PageAllocatorBase<VirtualAllocWrapper> *ThreadContext::GetPageAllocator() { return &pageAllocator; }
 AllocationPolicyManager *ThreadContext::GetAllocationPolicyManager() const { return allocationPolicyManager; }
 
 #if ENABLE_NATIVE_CODEGEN

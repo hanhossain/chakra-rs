@@ -30,7 +30,7 @@ public:
     // Max size of GetWriteWatch batching.
     // This must be >= PageSegment page count for small heap block segments,
     // so set it to the MaxPageCount for PageSegments.
-    static const uint MaxGetWriteWatchPages = PageSegment::MaxPageCount;
+    static const uint MaxGetWriteWatchPages = PageSegmentBase<VirtualAllocWrapper>::MaxPageCount;
 
     HeapBlockMap32(char * startAddress);
     ~HeapBlockMap32();

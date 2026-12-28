@@ -6,7 +6,7 @@ namespace Js {
 template <typename T>
 class ThreadCacheRegistry {
 public:
-    ThreadCacheRegistry(_In_ PageAllocator *pageAllocator);
+    ThreadCacheRegistry(_In_ PageAllocatorBase<VirtualAllocWrapper> *pageAllocator);
     ScriptCacheRegistry<T> **Register(_In_ ScriptCacheRegistry<T> *cache);
     void Unregister(_In_ ScriptCacheRegistry<T> **cache);
     void Clear();

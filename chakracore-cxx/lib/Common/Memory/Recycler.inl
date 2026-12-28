@@ -10,7 +10,7 @@
 
 template <ObjectInfoBits attributes>
 bool
-Recycler::IntegrateBlock(char * blockAddress, PageSegment * segment, size_t allocSize, size_t objectSize)
+Recycler::IntegrateBlock(char * blockAddress, PageSegmentBase<VirtualAllocWrapper> *segment, size_t allocSize, size_t objectSize)
 {
     // We only support no bit and leaf bit right now, where we don't need to set the object info in either case
     static_assert(attributes == NoBit || attributes == LeafBit);

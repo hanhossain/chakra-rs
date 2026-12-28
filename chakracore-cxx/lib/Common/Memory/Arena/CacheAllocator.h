@@ -5,7 +5,7 @@
 namespace Memory {
 class CacheAllocator : public ArenaAllocatorBase<StandAloneFreeListPolicy> {
 public:
-    CacheAllocator(const char16_t *name, PageAllocator *pageAllocator, void (*outOfMemoryFunc)());
+    CacheAllocator(const char16_t *name, PageAllocatorBase<VirtualAllocWrapper> *pageAllocator, void (*outOfMemoryFunc)());
     char *Alloc(size_t requestedBytes);
     char *AllocZero(size_t nbytes);
 

@@ -12,7 +12,7 @@ public:
     // Zeroing and freeing w/o leaking is not implemented for large objects
     static_assert(MaxObjectSize <= MaxSmallObjectSize);
 
-    InlineCacheAllocator(const char16_t *name, PageAllocator *pageAllocator, void (*outOfMemoryFunc)(),
+    InlineCacheAllocator(const char16_t *name, PageAllocatorBase<VirtualAllocWrapper> *pageAllocator, void (*outOfMemoryFunc)(),
                          void (*recoverMemoryFunc)() = JsUtil::ExternalApi::RecoverUnusedMemory)
         : ArenaAllocatorBase(name, pageAllocator, outOfMemoryFunc, recoverMemoryFunc), hasUsedInlineCache(false),
           hasProtoOrStoreFieldInlineCache(false)

@@ -31,9 +31,9 @@ public:
     static constexpr bool FakeZeroLengthArray = true;
     static constexpr size_t MaxSmallObjectSize = 1024;
 
-    ArenaAllocatorBase(char16_t const *name, PageAllocator *pageAllocator, void (*outOfMemoryFunc)(),
+    ArenaAllocatorBase(char16_t const *name, PageAllocatorBase<VirtualAllocWrapper> *pageAllocator, void (*outOfMemoryFunc)(),
                        void (*recoverMemoryFunc)());
-    ArenaAllocatorBase(char16_t const *name, PageAllocator *pageAllocator, void (*outOfMemoryFunc)());
+    ArenaAllocatorBase(char16_t const *name, PageAllocatorBase<VirtualAllocWrapper> *pageAllocator, void (*outOfMemoryFunc)());
     ~ArenaAllocatorBase();
 
     ArenaAllocatorBase(const ArenaAllocatorBase &other) = delete;

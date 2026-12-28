@@ -37,7 +37,7 @@ IdleDecommitPageAllocator::IdleDecommitPageAllocator(AllocationPolicyManager * p
     idleDecommitTryEnterWaitFactor(0),
     hasDecommitTimer(false),
     hadDecommitTimer(false),
-    PageAllocator(policyManager, flagTable, type, maxFreePageCount, zeroPages,
+    PageAllocatorBase<VirtualAllocWrapper>(policyManager, flagTable, type, maxFreePageCount, zeroPages,
     backgroundPageQueue,
     maxAllocPageCount, 0, false, false, enableWriteBarrier),
     maxIdleDecommitFreePageCount(maxIdleFreePageCount),
@@ -155,7 +155,7 @@ IdleDecommitPageAllocator::LeaveIdleDecommit(bool allowTimer)
         return idleDecommitSignal;
     }
     this->maxFreePageCount = maxNonIdleDecommitFreePageCount;
-    PageAllocator::DecommitNow();
+    PageAllocatorBase<VirtualAllocWrapper>::DecommitNow();
     ClearMinFreePageCount();
     return IdleDecommitSignal_None;
 }
@@ -170,7 +170,7 @@ IdleDecommitPageAllocator::DecommitNow(bool all)
     if (maxFreePageCount == maxNonIdleDecommitFreePageCount)
         all = true;
 
-    PageAllocator::DecommitNow(all);
+    PageAllocatorBase<VirtualAllocWrapper>::DecommitNow(all);
 
     if (all)
     {
@@ -237,7 +237,7 @@ IdleDecommitPageAllocator::IdleDecommit()
 #if DBG_DUMP
             idleDecommitCount++;
 #endif
-            PageAllocator::DecommitNow();
+            PageAllocatorBase<VirtualAllocWrapper>::DecommitNow();
             hasDecommitTimer = false;
             ClearMinFreePageCount();
             this->maxFreePageCount = maxNonIdleDecommitFreePageCount;
@@ -252,7 +252,7 @@ IdleDecommitPageAllocator::Prime(uint primePageCount)
 {
     while (this->freePageCount < primePageCount)
     {
-        PageSegment * segment = AddPageSegment(emptySegments);
+        PageSegmentBase<VirtualAllocWrapper> * segment = AddPageSegment(emptySegments);
         if (segment == nullptr)
         {
             return;
@@ -283,7 +283,7 @@ IdleDecommitPageAllocator::ShutdownIdleDecommit()
 void
 IdleDecommitPageAllocator::DumpStats() const
 {
-    PageAllocator::DumpStats();
+    PageAllocatorBase<VirtualAllocWrapper>::DumpStats();
     Output::Print(u"  Idle Decommit Count       : %4d\n",
         this->idleDecommitCount);
 }

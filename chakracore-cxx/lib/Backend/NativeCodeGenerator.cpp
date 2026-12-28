@@ -615,7 +615,7 @@ NativeCodeGenerator::IsValidVar(const Js::Var var, Recycler *const recycler)
 
 volatile unsigned long NativeCodeGenerator::CodegenFailureSeed = 0;
 
-void NativeCodeGenerator::CodeGen(PageAllocator* pageAllocator, CodeGenWorkItemIDL* workItemData, _Out_ JITOutputIDL& jitWriteData, const bool foreground, Js::EntryPointInfo* epInfo /*= nullptr*/)
+void NativeCodeGenerator::CodeGen(PageAllocatorBase<VirtualAllocWrapper>* pageAllocator, CodeGenWorkItemIDL* workItemData, _Out_ JITOutputIDL& jitWriteData, const bool foreground, Js::EntryPointInfo* epInfo /*= nullptr*/)
 {
     {
         InProcCodeGenAllocators *const allocators =
@@ -645,7 +645,7 @@ void NativeCodeGenerator::CodeGen(PageAllocator* pageAllocator, CodeGenWorkItemI
 }
 
 void
-NativeCodeGenerator::CodeGen(PageAllocator * pageAllocator, CodeGenWorkItem* workItem, const bool foreground)
+NativeCodeGenerator::CodeGen(PageAllocatorBase<VirtualAllocWrapper> * pageAllocator, CodeGenWorkItem* workItem, const bool foreground)
 {
     if(foreground)
     {
@@ -1318,7 +1318,7 @@ bool
 NativeCodeGenerator::Process(JsUtil::Job *const job, JsUtil::ParallelThreadData *threadData)
 {
     const bool foreground = !threadData;
-    PageAllocator *pageAllocator;
+    PageAllocatorBase<VirtualAllocWrapper> *pageAllocator;
     if (foreground)
     {
         pageAllocator = scriptContext->GetThreadContext()->GetPageAllocator();
@@ -2834,7 +2834,7 @@ void NativeCodeGenerator::AddWorkItem(CodeGenWorkItem* workitem)
     workItems.LinkToEnd(workitem);
 }
 
-Js::ScriptContextProfiler * NativeCodeGenerator::GetBackgroundCodeGenProfiler(PageAllocator *allocator)
+Js::ScriptContextProfiler * NativeCodeGenerator::GetBackgroundCodeGenProfiler(PageAllocatorBase<VirtualAllocWrapper> *allocator)
 {
 #ifdef  PROFILE_EXEC
     if (Js::Configuration::Global.flags.IsEnabled(Js::ProfileFlag))
@@ -2860,7 +2860,7 @@ Js::ScriptContextProfiler * NativeCodeGenerator::GetBackgroundCodeGenProfiler(Pa
 #endif
 }
 
-void NativeCodeGenerator::AllocateBackgroundCodeGenProfiler(PageAllocator *pageAllocator)
+void NativeCodeGenerator::AllocateBackgroundCodeGenProfiler(PageAllocatorBase<VirtualAllocWrapper> *pageAllocator)
 {
 #ifdef PROFILE_EXEC
 if (Js::Configuration::Global.flags.IsEnabled(Js::ProfileFlag))
