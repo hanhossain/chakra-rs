@@ -1119,24 +1119,8 @@ namespace Js
 
         bool GetDisplayNameIsRecyclerAllocated() const { return m_displayNameIsRecyclerAllocated; }
 
-        bool IsJitLoopBodyPhaseEnabled() const
-        {
-            return !PHASE_OFF(JITLoopBodyPhase, this) && !PHASE_OFF(FullJitPhase, this) &&
-                (!this->IsCoroutine() || !CONFIG_FLAG(JitES6Generators) || this->IsModule());
-                // Jitting loop bodies is currently disabled when testing the Jitting of whole generator functions
-        }
-
-        bool IsJitLoopBodyPhaseForced() const
-        {
-            return
-                IsJitLoopBodyPhaseEnabled() &&
-                (
-                    PHASE_FORCE(JITLoopBodyPhase, this)
-                #ifdef ENABLE_PREJIT
-                    || Configuration::Global.flags.Prejit
-                #endif
-                );
-        }
+        bool IsJitLoopBodyPhaseEnabled() const;
+        bool IsJitLoopBodyPhaseForced() const;
 
         uint32_t GetHostStartLine() const;
         uint32_t GetHostStartColumn() const;
@@ -2672,7 +2656,8 @@ namespace Js
         void SetDisableInlineApply(bool set);
 
         bool IsInlineSpreadDisabled()  const  { return disableInlineSpread; }
-        void InitDisableInlineSpread()        { disableInlineSpread = this->GetLocalFunctionId() != Js::Constants::NoFunctionId && PHASE_OFF(Js::InlinePhase, this); }
+        void InitDisableInlineSpread();
+
         void SetDisableInlineSpread(bool set) { disableInlineSpread = set; }
 
         bool CheckCalleeContextForInlining(FunctionProxy* calleeFunctionProxy);
@@ -2770,13 +2755,7 @@ namespace Js
         FunctionBodyPolymorphicInlineCache * GetPolymorphicInlineCachesHead() { return this->GetAuxPtr<AuxPointerType::PolymorphicInlineCachesHead>(); }
         void SetPolymorphicInlineCachesHead(FunctionBodyPolymorphicInlineCache * cache) { this->SetAuxPtr<AuxPointerType::PolymorphicInlineCachesHead>(cache); }
 
-        bool PolyInliningUsingFixedMethodsAllowedByConfigFlags(FunctionBody* topFunctionBody)
-        {
-            return  !PHASE_OFF(Js::InlinePhase, this) && !PHASE_OFF(Js::InlinePhase, topFunctionBody) &&
-                !PHASE_OFF(Js::PolymorphicInlinePhase, this) && !PHASE_OFF(Js::PolymorphicInlinePhase, topFunctionBody) &&
-                !PHASE_OFF(Js::FixedMethodsPhase, this) && !PHASE_OFF(Js::FixedMethodsPhase, topFunctionBody) &&
-                !PHASE_OFF(Js::PolymorphicInlineFixedMethodsPhase, this) && !PHASE_OFF(Js::PolymorphicInlineFixedMethodsPhase, topFunctionBody);
-        }
+        bool PolyInliningUsingFixedMethodsAllowedByConfigFlags(FunctionBody* topFunctionBody);
 
         Js::PropertyIdOnRegSlotsContainer * GetPropertyIdOnRegSlotsContainer() const
         {
@@ -2831,8 +2810,8 @@ namespace Js
             return false;
         }
 #endif
-        bool DoStackFrameDisplay() const { return DoStackClosure(this) && !PHASE_OFF(StackClosurePhase, this); }
-        bool DoStackScopeSlots() const { return DoStackClosure(this) && !PHASE_OFF(StackClosurePhase, this); }
+        bool DoStackFrameDisplay() const;
+        bool DoStackScopeSlots() const;
 
         bool GetIsFirstFunctionObject() const { return m_firstFunctionObject; }
         void SetIsNotFirstFunctionObject() { m_firstFunctionObject = false; }

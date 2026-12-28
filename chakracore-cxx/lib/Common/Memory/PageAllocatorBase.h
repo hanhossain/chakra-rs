@@ -2,6 +2,9 @@
 #include "DataStructures/DList.h"
 #include "PageAllocatorBaseCommon.h"
 
+namespace Js {
+class ConfigFlagsTable;
+}
 class AllocationPolicyManager;
 
 namespace Memory {

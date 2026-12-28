@@ -6,6 +6,8 @@
 // Common definitions used outside parser so that we don't have to include the whole Parser.h.
 
 #pragma once
+#include "DataStructures/BaseDictionary.h"
+#include "DataStructures/SList.h"
 #include "Memory/ArenaAllocator.h"
 
 namespace Js

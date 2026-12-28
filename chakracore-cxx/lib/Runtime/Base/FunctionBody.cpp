@@ -2660,6 +2660,21 @@ namespace Js
         return finalshorterName;
     }
 
+    bool FunctionProxy::IsJitLoopBodyPhaseEnabled() const {
+        return !PHASE_OFF(JITLoopBodyPhase, this) && !PHASE_OFF(FullJitPhase, this) &&
+            (!this->IsCoroutine() || !CONFIG_FLAG(JitES6Generators) || this->IsModule());
+        // Jitting loop bodies is currently disabled when testing the Jitting of whole generator functions
+    }
+
+    bool FunctionProxy::IsJitLoopBodyPhaseForced() const {
+        return IsJitLoopBodyPhaseEnabled() &&
+            (PHASE_FORCE(JITLoopBodyPhase, this)
+#ifdef ENABLE_PREJIT
+             || Configuration::Global.flags.Prejit
+#endif
+            );
+    }
+
     /*static*/
     bool FunctionProxy::IsConstantFunctionName(const char16_t* srcName)
     {
@@ -3814,6 +3829,12 @@ namespace Js
 
         this->SetAuxPtr<AuxPointerType::StackNestedFuncParent>(this->GetScriptContext()->GetRecycler()->CreateWeakReferenceHandle(parentFunctionInfo));
     }
+
+    bool FunctionBody::DoStackFrameDisplay() const {
+        return DoStackClosure(this) && !PHASE_OFF(StackClosurePhase, this);
+    }
+
+    bool FunctionBody::DoStackScopeSlots() const { return DoStackClosure(this) && !PHASE_OFF(StackClosurePhase, this); }
 
     FunctionInfo * FunctionBody::GetStackNestedFuncParentStrongRef()
     {
@@ -5909,6 +5930,14 @@ namespace Js
     }
 #endif
 
+    bool FunctionBody::PolyInliningUsingFixedMethodsAllowedByConfigFlags(FunctionBody *topFunctionBody) {
+        return !PHASE_OFF(Js::InlinePhase, this) && !PHASE_OFF(Js::InlinePhase, topFunctionBody) &&
+            !PHASE_OFF(Js::PolymorphicInlinePhase, this) && !PHASE_OFF(Js::PolymorphicInlinePhase, topFunctionBody) &&
+            !PHASE_OFF(Js::FixedMethodsPhase, this) && !PHASE_OFF(Js::FixedMethodsPhase, topFunctionBody) &&
+            !PHASE_OFF(Js::PolymorphicInlineFixedMethodsPhase, this) &&
+            !PHASE_OFF(Js::PolymorphicInlineFixedMethodsPhase, topFunctionBody);
+    }
+
     void FunctionBody::ResetProfileIds()
     {
 #if ENABLE_PROFILE_INFO
@@ -7050,6 +7079,11 @@ namespace Js
     void FunctionBody::SetDisableInlineApply(bool set)
     {
         this->disableInlineApply = set;
+    }
+
+    void FunctionBody::InitDisableInlineSpread() {
+        disableInlineSpread =
+            this->GetLocalFunctionId() != Js::Constants::NoFunctionId && PHASE_OFF(Js::InlinePhase, this);
     }
 
     void FunctionBody::InitDisableInlineApply()

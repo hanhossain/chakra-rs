@@ -559,9 +559,9 @@ namespace Js
 
         virtual bool IsObjectCopyable() const { return false; }
 
-        static bool ShouldFixMethodProperties() { return !PHASE_OFF1(FixMethodPropsPhase); }
-        static bool ShouldFixDataProperties() { return !PHASE_OFF1(FixDataPropsPhase); }
-        static bool ShouldFixAccessorProperties() { return !PHASE_OFF1(FixAccessorPropsPhase); }
+        static bool ShouldFixMethodProperties();
+        static bool ShouldFixDataProperties();
+        static bool ShouldFixAccessorProperties();
         static bool ShouldFixAnyProperties() { return ShouldFixDataProperties() || ShouldFixMethodProperties() || ShouldFixAccessorProperties(); }
         static bool AreSingletonInstancesNeeded() { return ShouldFixAnyProperties(); }
 

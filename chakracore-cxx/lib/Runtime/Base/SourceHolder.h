@@ -92,10 +92,6 @@ namespace Js
         }
 
         void Unload() override { }
-
-        bool IsDeferrable() override
-        {
-            return CONFIG_FLAG(DeferLoadingAvailableSource);
-        }
+        bool IsDeferrable() override;
     };
 }

@@ -12,6 +12,8 @@
 
 namespace Memory
 {
+class VirtualAllocWrapper;
+
 class PagePoolPage
 {
 private:

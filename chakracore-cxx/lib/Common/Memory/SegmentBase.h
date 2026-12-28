@@ -1,4 +1,5 @@
 #pragma once
+#include "Interface/EnumHelp.h"
 
 namespace Memory {
 class SecondaryAllocator;

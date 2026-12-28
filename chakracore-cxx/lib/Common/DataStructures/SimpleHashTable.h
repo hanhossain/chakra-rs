@@ -4,6 +4,7 @@
 //-------------------------------------------------------------------------------------------------------
 #pragma once
 #include "Memory/ArenaAllocator.h"
+#include "DataStructures/SizePolicy.h"
 
 template<typename TKey, typename TData>
 struct SimpleHashEntry {
