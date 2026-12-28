@@ -7,6 +7,7 @@
 
 #include "Memory/Arena/ArenaAllocator.h"
 #include "ParseFlags.h"
+#include "DataStructures/DList.h"
 
 namespace Js
 {

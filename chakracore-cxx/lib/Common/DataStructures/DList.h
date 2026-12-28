@@ -8,6 +8,7 @@
 //
 // Template for Doubly Linked List
 //----------------------------------------------------------------------------
+#pragma once
 
 template <typename TData, typename TCount = DefaultCount> class DListBase;
 template <typename TData> class DListNode;
