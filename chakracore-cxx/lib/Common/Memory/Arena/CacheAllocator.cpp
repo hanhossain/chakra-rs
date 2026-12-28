@@ -2,6 +2,7 @@
 
 #include "Memory/Verifier.h"
 #include "Memory/Arena/ArenaMemoryBlock.h"
+#include "Memory/PageAllocation.h"
 
 namespace Memory {
 CacheAllocator::CacheAllocator(const char16_t *name, PageAllocatorBase<VirtualAllocWrapper> *pageAllocator, void (*outOfMemoryFunc)())

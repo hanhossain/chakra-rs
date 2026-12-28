@@ -4,6 +4,7 @@
 //-------------------------------------------------------------------------------------------------------
 #include "PageAllocatorBase.h"
 
+#include "PageAllocation.h"
 #include "SecondaryAllocator.h"
 
 #define UpdateMinimum(dst, src) if (dst > src) { dst = src; }

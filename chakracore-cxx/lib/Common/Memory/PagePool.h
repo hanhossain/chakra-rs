@@ -8,6 +8,7 @@
 // e.g. after all parallel marking is completed.
 #pragma once
 #include "Memory/PageAllocator.h"
+#include "Memory/PageAllocatorBase.h"
 
 namespace Memory
 {
@@ -19,31 +20,9 @@ private:
     bool isReserved;
 
 public:
-    static PagePoolPage * New(PageAllocatorBase<VirtualAllocWrapper> * pageAllocator, bool isReserved = false)
-    {
-        PageSegmentBase<VirtualAllocWrapper> *pageSegment;
-        PagePoolPage * newPage = reinterpret_cast<PagePoolPage*>(pageAllocator->AllocPages(1, &pageSegment));
-        if (newPage == nullptr)
-        {
-            return nullptr;
-        }
-
-        newPage->pageAllocator = pageAllocator;
-        newPage->pageSegment = pageSegment;
-        newPage->isReserved = isReserved;
-
-        return newPage;
-    }
-
-    void Free()
-    {
-        this->pageAllocator->ReleasePages(this, 1, this->pageSegment);
-    }
-
-    bool IsReserved()
-    {
-        return isReserved;
-    }
+    static PagePoolPage * New(PageAllocatorBase<VirtualAllocWrapper> * pageAllocator, bool isReserved = false);
+    void Free();
+    bool IsReserved() const;
 };
 
 class PagePool
