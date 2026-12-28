@@ -173,30 +173,30 @@ static size_t totalUsedBytes = 0;
 static size_t maxUsedBytes = 0;
 
 
-template<typename TVirtualAlloc, typename TSegment, typename TPageSegment>
-size_t PageAllocatorBase<TVirtualAlloc, TSegment, TPageSegment>::GetAndResetMaxUsedBytes()
+template<typename TVirtualAlloc>
+size_t PageAllocatorBase<TVirtualAlloc>::GetAndResetMaxUsedBytes()
 {
     size_t value = maxUsedBytes;
     maxUsedBytes = 0;
     return value;
 }
 
-template<typename TVirtualAlloc, typename TSegment, typename TPageSegment>
+template<typename TVirtualAlloc>
 size_t
-PageAllocatorBase<TVirtualAlloc, TSegment, TPageSegment>::GetProcessUsedBytes()
+PageAllocatorBase<TVirtualAlloc>::GetProcessUsedBytes()
 {
     return totalUsedBytes;
 }
 
-template<typename TVirtualAlloc, typename TSegment, typename TPageSegment>
+template<typename TVirtualAlloc>
 uint
-PageAllocatorBase<TVirtualAlloc, TSegment, TPageSegment>::GetMaxAllocPageCount()
+PageAllocatorBase<TVirtualAlloc>::GetMaxAllocPageCount()
 {
     return maxAllocPageCount;
 }
 
-template<typename TVirtualAlloc, typename TSegment, typename TPageSegment>
-PageAllocatorBase<TVirtualAlloc, TSegment, TPageSegment>::PageAllocatorBase(AllocationPolicyManager * policyManager,
+template<typename TVirtualAlloc>
+PageAllocatorBase<TVirtualAlloc>::PageAllocatorBase(AllocationPolicyManager * policyManager,
     Js::ConfigFlagsTable& flagTable,
     PageAllocatorType type,
     uint maxFreePageCount, bool zeroPages,
@@ -261,8 +261,8 @@ PageAllocatorBase<TVirtualAlloc, TSegment, TPageSegment>::PageAllocatorBase(Allo
     PageTracking::PageAllocatorCreated(reinterpret_cast<PageAllocator*>(this));
 }
 
-template<typename TVirtualAlloc, typename TSegment, typename TPageSegment>
-PageAllocatorBase<TVirtualAlloc, TSegment, TPageSegment>::~PageAllocatorBase()
+template<typename TVirtualAlloc>
+PageAllocatorBase<TVirtualAlloc>::~PageAllocatorBase()
 {
     AssertMsg(this->ValidThreadAccess(), "Page allocator tear-down should only happen on the owning thread");
 
@@ -284,27 +284,27 @@ PageAllocatorBase<TVirtualAlloc, TSegment, TPageSegment>::~PageAllocatorBase()
     PageTracking::PageAllocatorDestroyed(reinterpret_cast<PageAllocator*>(this));
 }
 
-template<typename TVirtualAlloc, typename TSegment, typename TPageSegment>
+template<typename TVirtualAlloc>
 void
-PageAllocatorBase<TVirtualAlloc, TSegment, TPageSegment>::StartQueueZeroPage()
+PageAllocatorBase<TVirtualAlloc>::StartQueueZeroPage()
 {
     Assert(HasZeroPageQueue());
     Assert(!queueZeroPages);
     queueZeroPages = true;
 }
 
-template<typename TVirtualAlloc, typename TSegment, typename TPageSegment>
+template<typename TVirtualAlloc>
 void
-PageAllocatorBase<TVirtualAlloc, TSegment, TPageSegment>::StopQueueZeroPage()
+PageAllocatorBase<TVirtualAlloc>::StopQueueZeroPage()
 {
     Assert(HasZeroPageQueue());
     Assert(queueZeroPages);
     queueZeroPages = false;
 }
 
-template<typename TVirtualAlloc, typename TSegment, typename TPageSegment>
+template<typename TVirtualAlloc>
 bool
-PageAllocatorBase<TVirtualAlloc, TSegment, TPageSegment>::HasZeroPageQueue() const
+PageAllocatorBase<TVirtualAlloc>::HasZeroPageQueue() const
 {
     bool hasZeroPageQueue = (ZeroPages() && this->backgroundPageQueue != nullptr);
     Assert(backgroundPageQueue == nullptr || hasZeroPageQueue == backgroundPageQueue->isZeroPageQueue);
@@ -312,9 +312,9 @@ PageAllocatorBase<TVirtualAlloc, TSegment, TPageSegment>::HasZeroPageQueue() con
 }
 
 #if DBG
-template<typename TVirtualAlloc, typename TSegment, typename TPageSegment>
+template<typename TVirtualAlloc>
 bool
-PageAllocatorBase<TVirtualAlloc, TSegment, TPageSegment>::HasZeroQueuedPages() const
+PageAllocatorBase<TVirtualAlloc>::HasZeroQueuedPages() const
 {
     Assert(!HasZeroPageQueue() || hasZeroQueuedPages ||
         static_cast<ZeroPageQueue*>(this->backgroundPageQueue)->QueryDepth() == 0);
@@ -322,9 +322,9 @@ PageAllocatorBase<TVirtualAlloc, TSegment, TPageSegment>::HasZeroQueuedPages() c
 }
 #endif
 
-template<typename TVirtualAlloc, typename TSegment, typename TPageSegment>
+template<typename TVirtualAlloc>
 PageAllocation *
-PageAllocatorBase<TVirtualAlloc, TSegment, TPageSegment>::AllocPagesForBytes(size_t requestBytes)
+PageAllocatorBase<TVirtualAlloc>::AllocPagesForBytes(size_t requestBytes)
 {
     Assert(!isClosed);
     ASSERT_THREAD();
@@ -343,14 +343,14 @@ PageAllocatorBase<TVirtualAlloc, TSegment, TPageSegment>::AllocPagesForBytes(siz
     return this->AllocAllocation(pages);
 }
 
-template<typename TVirtualAlloc, typename TSegment, typename TPageSegment>
-TPageSegment *
-PageAllocatorBase<TVirtualAlloc, TSegment, TPageSegment>::AllocPageSegment(
-    DListBase<TPageSegment>& segmentList,
-    PageAllocatorBase<TVirtualAlloc, TSegment, TPageSegment> * pageAllocator,
+template<typename TVirtualAlloc>
+PageSegmentBase<TVirtualAlloc> *
+PageAllocatorBase<TVirtualAlloc>::AllocPageSegment(
+    DListBase<PageSegmentBase<TVirtualAlloc>>& segmentList,
+    PageAllocatorBase<TVirtualAlloc> * pageAllocator,
     bool committed, bool allocated, bool enableWriteBarrier)
 {
-    TPageSegment * segment = segmentList.PrependNode(&NoThrowNoMemProtectHeapAllocator::Instance,
+    PageSegmentBase<TVirtualAlloc> * segment = segmentList.PrependNode(&NoThrowNoMemProtectHeapAllocator::Instance,
         pageAllocator, committed, allocated, enableWriteBarrier);
 
     if (segment == nullptr)
@@ -366,26 +366,26 @@ PageAllocatorBase<TVirtualAlloc, TSegment, TPageSegment>::AllocPageSegment(
     return segment;
 }
 
-template<typename TVirtualAlloc, typename TSegment, typename TPageSegment>
-TPageSegment *
-PageAllocatorBase<TVirtualAlloc, TSegment, TPageSegment>::AllocPageSegment(
-    DListBase<TPageSegment>& segmentList,
-    PageAllocatorBase<TVirtualAlloc, TSegment, TPageSegment> * pageAllocator,
+template<typename TVirtualAlloc>
+PageSegmentBase<TVirtualAlloc> *
+PageAllocatorBase<TVirtualAlloc>::AllocPageSegment(
+    DListBase<PageSegmentBase<TVirtualAlloc>>& segmentList,
+    PageAllocatorBase<TVirtualAlloc> * pageAllocator,
     void* address, uint pageCount, uint committedCount, bool enableWriteBarrier)
 {
-    TPageSegment * segment = segmentList.PrependNode(&NoThrowNoMemProtectHeapAllocator::Instance,
+    PageSegmentBase<TVirtualAlloc> * segment = segmentList.PrependNode(&NoThrowNoMemProtectHeapAllocator::Instance,
         pageAllocator, address, pageCount, committedCount, enableWriteBarrier);
     pageAllocator->ReportExternalAlloc(pageCount * AutoSystemInfo::PageSize);
     return segment;
 }
 
-template<typename TVirtualAlloc, typename TSegment, typename TPageSegment>
-TPageSegment *
-PageAllocatorBase<TVirtualAlloc, TSegment, TPageSegment>::AddPageSegment(DListBase<TPageSegment>& segmentList)
+template<typename TVirtualAlloc>
+PageSegmentBase<TVirtualAlloc> *
+PageAllocatorBase<TVirtualAlloc>::AddPageSegment(DListBase<PageSegmentBase<TVirtualAlloc>>& segmentList)
 {
     Assert(!this->HasMultiThreadAccess());
 
-    TPageSegment * segment = AllocPageSegment(segmentList, this, true, false, this->enableWriteBarrier);
+    PageSegmentBase<TVirtualAlloc> * segment = AllocPageSegment(segmentList, this, true, false, this->enableWriteBarrier);
 
     if (segment != nullptr)
     {
@@ -395,10 +395,10 @@ PageAllocatorBase<TVirtualAlloc, TSegment, TPageSegment>::AddPageSegment(DListBa
     return segment;
 }
 
-template<typename TVirtualAlloc, typename TSegment, typename TPageSegment>
+template<typename TVirtualAlloc>
 char *
-PageAllocatorBase<TVirtualAlloc, TSegment, TPageSegment>::TryAllocFromZeroPagesList(
-    uint pageCount, TPageSegment ** pageSegment, BackgroundPageQueue* bgPageQueue, bool isPendingZeroList)
+PageAllocatorBase<TVirtualAlloc>::TryAllocFromZeroPagesList(
+    uint pageCount, PageSegmentBase<TVirtualAlloc> ** pageSegment, BackgroundPageQueue* bgPageQueue, bool isPendingZeroList)
 {
     char * pages = nullptr;
     FreePageEntry* localList = nullptr;
@@ -448,10 +448,10 @@ PageAllocatorBase<TVirtualAlloc, TSegment, TPageSegment>::TryAllocFromZeroPagesL
             FreePageEntry* freePagesEntry = localList;
             localList = static_cast<FreePageEntry*>(localList->Next);
 
-            TPageSegment * segment = freePagesEntry->segment;
+            PageSegmentBase<TVirtualAlloc> * segment = freePagesEntry->segment;
             pageCount = freePagesEntry->pageCount;
 
-            DListBase<TPageSegment> * fromSegmentList = GetSegmentList(segment);
+            DListBase<PageSegmentBase<TVirtualAlloc>> * fromSegmentList = GetSegmentList(segment);
             Assert(fromSegmentList != nullptr);
 
             memset(freePagesEntry, 0, sizeof(FreePageEntry));
@@ -474,9 +474,9 @@ PageAllocatorBase<TVirtualAlloc, TSegment, TPageSegment>::TryAllocFromZeroPagesL
     return pages;
 }
 
-template<typename TVirtualAlloc, typename TSegment, typename TPageSegment>
+template<typename TVirtualAlloc>
 char *
-PageAllocatorBase<TVirtualAlloc, TSegment, TPageSegment>::TryAllocFromZeroPages(uint pageCount, TPageSegment ** pageSegment)
+PageAllocatorBase<TVirtualAlloc>::TryAllocFromZeroPages(uint pageCount, PageSegmentBase<TVirtualAlloc> ** pageSegment)
 {
     if (backgroundPageQueue != nullptr)
     {
@@ -491,21 +491,21 @@ PageAllocatorBase<TVirtualAlloc, TSegment, TPageSegment>::TryAllocFromZeroPages(
     return nullptr;
 }
 
-template<typename TVirtualAlloc, typename TSegment, typename TPageSegment>
+template<typename TVirtualAlloc>
 template <bool notPageAligned>
 char *
-PageAllocatorBase<TVirtualAlloc, TSegment, TPageSegment>::TryAllocFreePages(uint pageCount, TPageSegment ** pageSegment)
+PageAllocatorBase<TVirtualAlloc>::TryAllocFreePages(uint pageCount, PageSegmentBase<TVirtualAlloc> ** pageSegment)
 {
     Assert(!HasMultiThreadAccess());
     char* pages = nullptr;
 
     if (this->freePageCount >= pageCount)
     {
-        typename DListBase<TPageSegment>::EditingIterator i(&this->segments);
+        typename DListBase<PageSegmentBase<TVirtualAlloc>>::EditingIterator i(&this->segments);
 
         while (i.Next())
         {
-            TPageSegment * freeSegment = &i.Data();
+            PageSegmentBase<TVirtualAlloc> * freeSegment = &i.Data();
 
             pages = freeSegment->template AllocPages<notPageAligned>(pageCount);
             if (pages != nullptr)
@@ -533,9 +533,9 @@ PageAllocatorBase<TVirtualAlloc, TSegment, TPageSegment>::TryAllocFreePages(uint
     return pages;
 }
 
-template<typename TVirtualAlloc, typename TSegment, typename TPageSegment>
+template<typename TVirtualAlloc>
 void
-PageAllocatorBase<TVirtualAlloc, TSegment, TPageSegment>::FillAllocPages(void * address, uint pageCount)
+PageAllocatorBase<TVirtualAlloc>::FillAllocPages(void * address, uint pageCount)
 {
 #if DBG || defined(RECYCLER_MEMORY_VERIFY)
     const size_t bufferSize = AutoSystemInfo::PageSize * pageCount;
@@ -574,9 +574,9 @@ PageAllocatorBase<TVirtualAlloc, TSegment, TPageSegment>::FillAllocPages(void * 
 #endif
 }
 
-template<typename TVirtualAlloc, typename TSegment, typename TPageSegment>
+template<typename TVirtualAlloc>
 void
-PageAllocatorBase<TVirtualAlloc, TSegment, TPageSegment>::FillFreePages(void * address, uint pageCount)
+PageAllocatorBase<TVirtualAlloc>::FillFreePages(void * address, uint pageCount)
 {
 #if DBG
     MemSetLocal(address, DbgMemFill, AutoSystemInfo::PageSize * pageCount);
@@ -603,18 +603,18 @@ PageAllocatorBase<TVirtualAlloc, TSegment, TPageSegment>::FillFreePages(void * a
 
 }
 
-template<typename TVirtualAlloc, typename TSegment, typename TPageSegment>
+template<typename TVirtualAlloc>
 template <bool notPageAligned>
 char *
-PageAllocatorBase<TVirtualAlloc, TSegment, TPageSegment>::TryAllocDecommittedPages(uint pageCount, TPageSegment ** pageSegment)
+PageAllocatorBase<TVirtualAlloc>::TryAllocDecommittedPages(uint pageCount, PageSegmentBase<TVirtualAlloc> ** pageSegment)
 {
     Assert(!this->HasMultiThreadAccess());
 
-    typename DListBase<TPageSegment>::EditingIterator i(&decommitSegments);
+    typename DListBase<PageSegmentBase<TVirtualAlloc>>::EditingIterator i(&decommitSegments);
 
     while (i.Next())
     {
-        TPageSegment * freeSegment = &i.Data();
+        PageSegmentBase<TVirtualAlloc> * freeSegment = &i.Data();
         uint oldFreePageCount = freeSegment->GetFreePageCount();
         [[maybe_unused]] uint oldDecommitPageCount = freeSegment->GetDecommitPageCount();
 
@@ -646,12 +646,12 @@ PageAllocatorBase<TVirtualAlloc, TSegment, TPageSegment>::TryAllocDecommittedPag
     return nullptr;
 }
 
-template<typename TVirtualAlloc, typename TSegment, typename TPageSegment>
+template<typename TVirtualAlloc>
 PageAllocation *
-PageAllocatorBase<TVirtualAlloc, TSegment, TPageSegment>::AllocAllocation(size_t pageCount)
+PageAllocatorBase<TVirtualAlloc>::AllocAllocation(size_t pageCount)
 {
     PageAllocation * pageAllocation;
-    TSegment * segment;
+    SegmentBase<TVirtualAlloc> * segment;
     if (pageCount > this->maxAllocPageCount)
     {
         // We need some space reserved for secondary allocations
@@ -666,7 +666,7 @@ PageAllocatorBase<TVirtualAlloc, TSegment, TPageSegment>::AllocAllocation(size_t
     else
     {
         Assert(pageCount <= UINT_MAX);
-        pageAllocation = reinterpret_cast<PageAllocation*>(AllocPages(static_cast<uint>(pageCount), reinterpret_cast<TPageSegment**>(&segment)));
+        pageAllocation = reinterpret_cast<PageAllocation*>(AllocPages(static_cast<uint>(pageCount), reinterpret_cast<PageSegmentBase<TVirtualAlloc>**>(&segment)));
         if (pageAllocation == nullptr)
         {
             return nullptr;
@@ -678,9 +678,9 @@ PageAllocatorBase<TVirtualAlloc, TSegment, TPageSegment>::AllocAllocation(size_t
     return pageAllocation;
 }
 
-template<typename TVirtualAlloc, typename TSegment, typename TPageSegment>
-TSegment *
-PageAllocatorBase<TVirtualAlloc, TSegment, TPageSegment>::AllocSegment(size_t pageCount)
+template<typename TVirtualAlloc>
+SegmentBase<TVirtualAlloc> *
+PageAllocatorBase<TVirtualAlloc>::AllocSegment(size_t pageCount)
 {
     Assert(!isClosed);
     ASSERT_THREAD();
@@ -689,7 +689,7 @@ PageAllocatorBase<TVirtualAlloc, TSegment, TPageSegment>::AllocSegment(size_t pa
     // as using the page allocator
     this->isUsed = true;
 
-    TSegment * segment = largeSegments.PrependNode(&NoThrowNoMemProtectHeapAllocator::Instance,
+    SegmentBase<TVirtualAlloc> * segment = largeSegments.PrependNode(&NoThrowNoMemProtectHeapAllocator::Instance,
         this, pageCount, enableWriteBarrier);
     if (segment == nullptr)
     {
@@ -723,8 +723,8 @@ void PageAllocatorBase<VirtualAllocWrapper>::InitVirtualAllocator(VirtualAllocWr
     Assert(this->virtualAllocator == nullptr && virtualAllocator == nullptr);
 }
 
-template<typename TVirtualAlloc, typename TSegment, typename TPageSegment>
-void PageAllocatorBase<TVirtualAlloc, TSegment, TPageSegment>::InitVirtualAllocator(TVirtualAlloc * virtualAllocator)
+template<typename TVirtualAlloc>
+void PageAllocatorBase<TVirtualAlloc>::InitVirtualAllocator(TVirtualAlloc * virtualAllocator)
 {
     Assert(this->virtualAllocator == nullptr);
     this->virtualAllocator = virtualAllocator;  // Init to given virtualAllocator, may be nullptr temporarily
@@ -738,26 +738,26 @@ VirtualAllocWrapper* PageAllocatorBase<VirtualAllocWrapper>::GetVirtualAllocator
     return &VirtualAllocWrapper::Instance;
 }
 
-template<typename TVirtualAlloc, typename TSegment, typename TPageSegment>
+template<typename TVirtualAlloc>
 TVirtualAlloc*
-PageAllocatorBase<TVirtualAlloc, TSegment, TPageSegment>::GetVirtualAllocator() const
+PageAllocatorBase<TVirtualAlloc>::GetVirtualAllocator() const
 {
     Assert(this->allocatorType == GetAllocatorType<TVirtualAlloc>());
     return reinterpret_cast<TVirtualAlloc*>(this->virtualAllocator);
 }
 
-template<typename TVirtualAlloc, typename TSegment, typename TPageSegment>
+template<typename TVirtualAlloc>
 char *
-PageAllocatorBase<TVirtualAlloc, TSegment, TPageSegment>::Alloc(size_t * pageCount, TSegment ** segment)
+PageAllocatorBase<TVirtualAlloc>::Alloc(size_t * pageCount, SegmentBase<TVirtualAlloc> ** segment)
 {
     Assert(this->allocatorType == GetAllocatorType<TVirtualAlloc>());
     return AllocInternal<false>(pageCount, segment);
 }
 
-template<typename TVirtualAlloc, typename TSegment, typename TPageSegment>
+template<typename TVirtualAlloc>
 template <bool doPageAlign>
 char *
-PageAllocatorBase<TVirtualAlloc, TSegment, TPageSegment>::AllocInternal(size_t * pageCount, TSegment ** segment)
+PageAllocatorBase<TVirtualAlloc>::AllocInternal(size_t * pageCount, SegmentBase<TVirtualAlloc> ** segment)
 {
     char * addr = nullptr;
 
@@ -768,7 +768,7 @@ PageAllocatorBase<TVirtualAlloc, TSegment, TPageSegment>::AllocInternal(size_t *
         // within a single chunk, great, otherwise, doesn't matter
 
         // We need some space reserved for secondary allocations
-        TSegment * newSegment = this->AllocSegment(*pageCount);
+        SegmentBase<TVirtualAlloc> * newSegment = this->AllocSegment(*pageCount);
         if (newSegment != nullptr)
         {
             addr = newSegment->GetAddress();
@@ -779,7 +779,7 @@ PageAllocatorBase<TVirtualAlloc, TSegment, TPageSegment>::AllocInternal(size_t *
     else
     {
         Assert(*pageCount <= UINT_MAX);
-        TPageSegment * pageSegment;
+        PageSegmentBase<TVirtualAlloc> * pageSegment;
 
         if (doPageAlign)
         {
@@ -799,15 +799,15 @@ PageAllocatorBase<TVirtualAlloc, TSegment, TPageSegment>::AllocInternal(size_t *
     return addr;
 }
 
-template<typename TVirtualAlloc, typename TSegment, typename TPageSegment>
-void PageAllocatorBase<TVirtualAlloc, TSegment, TPageSegment>::UpdateMinFreePageCount()
+template<typename TVirtualAlloc>
+void PageAllocatorBase<TVirtualAlloc>::UpdateMinFreePageCount()
 {
     UpdateMinimum(minFreePageCount, freePageCount);
     Assert(debugMinFreePageCount == minFreePageCount);
 }
 
-template<typename TVirtualAlloc, typename TSegment, typename TPageSegment>
-void PageAllocatorBase<TVirtualAlloc, TSegment, TPageSegment>::ResetMinFreePageCount()
+template<typename TVirtualAlloc>
+void PageAllocatorBase<TVirtualAlloc>::ResetMinFreePageCount()
 {
     minFreePageCount = freePageCount;
 #if DBG
@@ -815,8 +815,8 @@ void PageAllocatorBase<TVirtualAlloc, TSegment, TPageSegment>::ResetMinFreePageC
 #endif
 }
 
-template<typename TVirtualAlloc, typename TSegment, typename TPageSegment>
-void PageAllocatorBase<TVirtualAlloc, TSegment, TPageSegment>::ClearMinFreePageCount()
+template<typename TVirtualAlloc>
+void PageAllocatorBase<TVirtualAlloc>::ClearMinFreePageCount()
 {
     minFreePageCount = 0;
 #if DBG
@@ -824,25 +824,25 @@ void PageAllocatorBase<TVirtualAlloc, TSegment, TPageSegment>::ClearMinFreePageC
 #endif
 }
 
-template<typename TVirtualAlloc, typename TSegment, typename TPageSegment>
+template<typename TVirtualAlloc>
 char *
-PageAllocatorBase<TVirtualAlloc, TSegment, TPageSegment>::AllocPages(uint pageCount, TPageSegment ** pageSegment)
+PageAllocatorBase<TVirtualAlloc>::AllocPages(uint pageCount, PageSegmentBase<TVirtualAlloc> ** pageSegment)
 {
     Assert(this->allocatorType == GetAllocatorType<TVirtualAlloc>());
     return AllocPagesInternal<true /* noPageAligned */>(pageCount, pageSegment);
 }
 
-template<typename TVirtualAlloc, typename TSegment, typename TPageSegment>
+template<typename TVirtualAlloc>
 char *
-PageAllocatorBase<TVirtualAlloc, TSegment, TPageSegment>::AllocPagesPageAligned(uint pageCount, TPageSegment ** pageSegment)
+PageAllocatorBase<TVirtualAlloc>::AllocPagesPageAligned(uint pageCount, PageSegmentBase<TVirtualAlloc> ** pageSegment)
 {
     return AllocPagesInternal<false /* noPageAligned */>(pageCount, pageSegment);
 }
 
-template<typename TVirtualAlloc, typename TSegment, typename TPageSegment>
+template<typename TVirtualAlloc>
 template <bool notPageAligned>
 char *
-PageAllocatorBase<TVirtualAlloc, TSegment, TPageSegment>::AllocPagesInternal(uint pageCount, TPageSegment ** pageSegment)
+PageAllocatorBase<TVirtualAlloc>::AllocPagesInternal(uint pageCount, PageSegmentBase<TVirtualAlloc> ** pageSegment)
 {
     Assert(!isClosed);
     ASSERT_THREAD();
@@ -862,17 +862,17 @@ PageAllocatorBase<TVirtualAlloc, TSegment, TPageSegment>::AllocPagesInternal(uin
 
     if (!notPageAligned)
     {
-        Assert(TPageSegment::IsAllocationPageAligned(allocation, pageCount));
+        Assert(PageSegmentBase<TVirtualAlloc>::IsAllocationPageAligned(allocation, pageCount));
     }
 
     return allocation;
 }
 
-template<typename TVirtualAlloc, typename TSegment, typename TPageSegment>
+template<typename TVirtualAlloc>
 void
-PageAllocatorBase<TVirtualAlloc, TSegment, TPageSegment>::OnAllocFromNewSegment(uint pageCount, void* pages, TSegment* newSegment)
+PageAllocatorBase<TVirtualAlloc>::OnAllocFromNewSegment(uint pageCount, void* pages, SegmentBase<TVirtualAlloc>* newSegment)
 {
-    DListBase<TPageSegment>* targetSegmentList = (pageCount == maxAllocPageCount) ? &fullSegments : &segments;
+    DListBase<PageSegmentBase<TVirtualAlloc>>* targetSegmentList = (pageCount == maxAllocPageCount) ? &fullSegments : &segments;
     LogAllocPages(pageCount);
 
     this->FillAllocPages(pages, pageCount);
@@ -885,28 +885,28 @@ PageAllocatorBase<TVirtualAlloc, TSegment, TPageSegment>::OnAllocFromNewSegment(
     emptySegments.MoveHeadTo(targetSegmentList);
 }
 
-template<typename TVirtualAlloc, typename TSegment, typename TPageSegment>
+template<typename TVirtualAlloc>
 template <bool notPageAligned>
 char *
-PageAllocatorBase<TVirtualAlloc, TSegment, TPageSegment>::SnailAllocPages(uint pageCount, TPageSegment ** pageSegment)
+PageAllocatorBase<TVirtualAlloc>::SnailAllocPages(uint pageCount, PageSegmentBase<TVirtualAlloc> ** pageSegment)
 {
     Assert(!this->HasMultiThreadAccess());
 
     char * pages = nullptr;
-    TPageSegment * newSegment = nullptr;
+    PageSegmentBase<TVirtualAlloc> * newSegment = nullptr;
 
     if (!emptySegments.Empty())
     {
         newSegment = &emptySegments.Head();
 
-        if (!notPageAligned && !TPageSegment::IsAllocationPageAligned(newSegment->GetAddress(), pageCount))
+        if (!notPageAligned && !PageSegmentBase<TVirtualAlloc>::IsAllocationPageAligned(newSegment->GetAddress(), pageCount))
         {
             newSegment = nullptr;
 
             // Scan through the empty segments for a segment that can fit this allocation
-            FOREACH_DLISTBASE_ENTRY_EDITING(TPageSegment, emptySegment, &this->emptySegments, iter)
+            FOREACH_DLISTBASE_ENTRY_EDITING(PageSegmentBase<TVirtualAlloc>, emptySegment, &this->emptySegments, iter)
             {
-                if (TPageSegment::IsAllocationPageAligned(emptySegment.GetAddress(), pageCount))
+                if (PageSegmentBase<TVirtualAlloc>::IsAllocationPageAligned(emptySegment.GetAddress(), pageCount))
                 {
                     iter.MoveCurrentTo(&this->emptySegments);
                     newSegment = &emptySegment;
@@ -944,7 +944,7 @@ PageAllocatorBase<TVirtualAlloc, TSegment, TPageSegment>::SnailAllocPages(uint p
     if (maxAllocPageCount != pageCount && (maxFreePageCount < maxAllocPageCount - pageCount + freePageCount))
     {
         // If we exceed the number of max free page count, allocate from a new fully decommit block
-        TPageSegment * decommitSegment = AllocPageSegment(
+        PageSegmentBase<TVirtualAlloc> * decommitSegment = AllocPageSegment(
             this->decommitSegments, this, false, false, this->enableWriteBarrier);
         if (decommitSegment == nullptr)
         {
@@ -996,9 +996,9 @@ PageAllocatorBase<TVirtualAlloc, TSegment, TPageSegment>::SnailAllocPages(uint p
     return pages;
 }
 
-template<typename TVirtualAlloc, typename TSegment, typename TPageSegment>
-DListBase<TPageSegment> *
-PageAllocatorBase<TVirtualAlloc, TSegment, TPageSegment>::GetSegmentList(TPageSegment * segment)
+template<typename TVirtualAlloc>
+DListBase<PageSegmentBase<TVirtualAlloc>> *
+PageAllocatorBase<TVirtualAlloc>::GetSegmentList(PageSegmentBase<TVirtualAlloc> * segment)
 {
     Assert(!this->HasMultiThreadAccess());
 
@@ -1010,27 +1010,27 @@ PageAllocatorBase<TVirtualAlloc, TSegment, TPageSegment>::GetSegmentList(TPageSe
         &segments;
 }
 
-template<typename TVirtualAlloc, typename TSegment, typename TPageSegment>
+template<typename TVirtualAlloc>
 void
-PageAllocatorBase<TVirtualAlloc, TSegment, TPageSegment>::ReleaseAllocation(PageAllocation * allocation)
+PageAllocatorBase<TVirtualAlloc>::ReleaseAllocation(PageAllocation * allocation)
 {
     SuspendIdleDecommit();
     ReleaseAllocationNoSuspend(allocation);
     ResumeIdleDecommit();
 }
 
-template<typename TVirtualAlloc, typename TSegment, typename TPageSegment>
+template<typename TVirtualAlloc>
 void
-PageAllocatorBase<TVirtualAlloc, TSegment, TPageSegment>::ReleaseAllocationNoSuspend(PageAllocation * allocation)
+PageAllocatorBase<TVirtualAlloc>::ReleaseAllocationNoSuspend(PageAllocation * allocation)
 {
     this->Release(reinterpret_cast<char*>(allocation), allocation->pageCount, allocation->segment);
 }
 
-template<typename TVirtualAlloc, typename TSegment, typename TPageSegment>
+template<typename TVirtualAlloc>
 void
-PageAllocatorBase<TVirtualAlloc, TSegment, TPageSegment>::Release(void * address, size_t pageCount, void * segmentParam)
+PageAllocatorBase<TVirtualAlloc>::Release(void * address, size_t pageCount, void * segmentParam)
 {
-    TSegment * segment = static_cast<TSegment*>(segmentParam);
+    SegmentBase<TVirtualAlloc> * segment = static_cast<SegmentBase<TVirtualAlloc>*>(segmentParam);
     Assert(!this->HasMultiThreadAccess());
     Assert(segment->GetAllocator() == this);
     if (pageCount > this->maxAllocPageCount)
@@ -1042,13 +1042,13 @@ PageAllocatorBase<TVirtualAlloc, TSegment, TPageSegment>::Release(void * address
     else
     {
         Assert(pageCount <= UINT_MAX);
-        this->ReleasePages(address, static_cast<uint>(pageCount), static_cast<TPageSegment*>(segment));
+        this->ReleasePages(address, static_cast<uint>(pageCount), static_cast<PageSegmentBase<TVirtualAlloc>*>(segment));
     }
 }
 
-template<typename TVirtualAlloc, typename TSegment, typename TPageSegment>
+template<typename TVirtualAlloc>
 void
-PageAllocatorBase<TVirtualAlloc, TSegment, TPageSegment>::ReleaseSegment(TSegment * segment)
+PageAllocatorBase<TVirtualAlloc>::ReleaseSegment(SegmentBase<TVirtualAlloc> * segment)
 {
     ASSERT_THREAD();
 #ifdef RECYCLER_NO_PAGE_REUSE
@@ -1065,9 +1065,9 @@ PageAllocatorBase<TVirtualAlloc, TSegment, TPageSegment>::ReleaseSegment(TSegmen
     largeSegments.RemoveElement(&NoThrowNoMemProtectHeapAllocator::Instance, segment);
 }
 
-template<typename TVirtualAlloc, typename TSegment, typename TPageSegment>
+template<typename TVirtualAlloc>
 void
-PageAllocatorBase<TVirtualAlloc, TSegment, TPageSegment>::AddFreePageCount(uint pageCount)
+PageAllocatorBase<TVirtualAlloc>::AddFreePageCount(uint pageCount)
 {
     // minFreePageCount is only updated on release of a page or before decommit
     // so that we don't have to update it on every page allocation.
@@ -1075,12 +1075,12 @@ PageAllocatorBase<TVirtualAlloc, TSegment, TPageSegment>::AddFreePageCount(uint 
     this->freePageCount += pageCount;
 }
 
-template<typename TVirtualAlloc, typename TSegment, typename TPageSegment>
+template<typename TVirtualAlloc>
 void
-PageAllocatorBase<TVirtualAlloc, TSegment, TPageSegment>::ReleasePages(void * address, uint pageCount, void * segmentParam)
+PageAllocatorBase<TVirtualAlloc>::ReleasePages(void * address, uint pageCount, void * segmentParam)
 {
     Assert(pageCount <= this->maxAllocPageCount);
-    TPageSegment * segment = static_cast<TPageSegment*>(segmentParam);
+    PageSegmentBase<TVirtualAlloc> * segment = static_cast<PageSegmentBase<TVirtualAlloc>*>(segmentParam);
     ASSERT_THREAD();
     Assert(!this->HasMultiThreadAccess());
 
@@ -1095,7 +1095,7 @@ PageAllocatorBase<TVirtualAlloc, TSegment, TPageSegment>::ReleasePages(void * ad
 
     PageTracking::ReportFree(reinterpret_cast<PageAllocator*>(this), address, AutoSystemInfo::PageSize * pageCount);
 
-    DListBase<TPageSegment> * fromSegmentList = GetSegmentList(segment);
+    DListBase<PageSegmentBase<TVirtualAlloc>> * fromSegmentList = GetSegmentList(segment);
     Assert(fromSegmentList != nullptr);
 
     /**
@@ -1162,24 +1162,24 @@ PageAllocatorBase<TVirtualAlloc, TSegment, TPageSegment>::ReleasePages(void * ad
     TransferSegment(segment, fromSegmentList);
 }
 
-template<typename TVirtualAlloc, typename TSegment, typename TPageSegment>
+template<typename TVirtualAlloc>
 void
-PageAllocatorBase<TVirtualAlloc, TSegment, TPageSegment>::MemSetLocal(_In_ void *dst, int val, size_t sizeInBytes)
+PageAllocatorBase<TVirtualAlloc>::MemSetLocal(_In_ void *dst, int val, size_t sizeInBytes)
 {
     memset(dst, val, sizeInBytes);
 }
 
-template<typename TVirtualAlloc, typename TSegment, typename TPageSegment>
-typename PageAllocatorBase<TVirtualAlloc, TSegment, TPageSegment>::FreePageEntry *
-PageAllocatorBase<TVirtualAlloc, TSegment, TPageSegment>::PopPendingZeroPage()
+template<typename TVirtualAlloc>
+typename PageAllocatorBase<TVirtualAlloc>::FreePageEntry *
+PageAllocatorBase<TVirtualAlloc>::PopPendingZeroPage()
 {
     Assert(HasZeroPageQueue());
     return static_cast<ZeroPageQueue*>(backgroundPageQueue)->PopZeroPageEntry();
 }
 
-template<typename TVirtualAlloc, typename TSegment, typename TPageSegment>
+template<typename TVirtualAlloc>
 void
-PageAllocatorBase<TVirtualAlloc, TSegment, TPageSegment>::AddPageToZeroQueue(void * address, uint pageCount, TPageSegment * pageSegment)
+PageAllocatorBase<TVirtualAlloc>::AddPageToZeroQueue(void * address, uint pageCount, PageSegmentBase<TVirtualAlloc> * pageSegment)
 {
     Assert(HasZeroPageQueue());
     Assert(pageSegment->GetAllocator() == this);
@@ -1190,11 +1190,11 @@ PageAllocatorBase<TVirtualAlloc, TSegment, TPageSegment>::AddPageToZeroQueue(voi
     this->hasZeroQueuedPages = true;
 }
 
-template<typename TVirtualAlloc, typename TSegment, typename TPageSegment>
+template<typename TVirtualAlloc>
 void
-PageAllocatorBase<TVirtualAlloc, TSegment, TPageSegment>::TransferSegment(TPageSegment * segment, DListBase<TPageSegment> * fromSegmentList)
+PageAllocatorBase<TVirtualAlloc>::TransferSegment(PageSegmentBase<TVirtualAlloc> * segment, DListBase<PageSegmentBase<TVirtualAlloc>> * fromSegmentList)
 {
-    DListBase<TPageSegment> * toSegmentList = GetSegmentList(segment);
+    DListBase<PageSegmentBase<TVirtualAlloc>> * toSegmentList = GetSegmentList(segment);
 
     if (fromSegmentList != toSegmentList)
     {
@@ -1215,18 +1215,18 @@ PageAllocatorBase<TVirtualAlloc, TSegment, TPageSegment>::TransferSegment(TPageS
     }
 }
 
-template<typename TVirtualAlloc, typename TSegment, typename TPageSegment>
+template<typename TVirtualAlloc>
 void
-PageAllocatorBase<TVirtualAlloc, TSegment, TPageSegment>::BackgroundZeroQueuedPages()
+PageAllocatorBase<TVirtualAlloc>::BackgroundZeroQueuedPages()
 {
     Assert(HasZeroPageQueue());
     std::unique_lock<std::recursive_mutex> autocs(backgroundPageQueue->backgroundPageQueueCriticalSection);
     ZeroQueuedPages();
 }
 
-template<typename TVirtualAlloc, typename TSegment, typename TPageSegment>
+template<typename TVirtualAlloc>
 void
-PageAllocatorBase<TVirtualAlloc, TSegment, TPageSegment>::ZeroQueuedPages()
+PageAllocatorBase<TVirtualAlloc>::ZeroQueuedPages()
 {
     Assert(HasZeroPageQueue());
 
@@ -1237,7 +1237,7 @@ PageAllocatorBase<TVirtualAlloc, TSegment, TPageSegment>::ZeroQueuedPages()
         {
             break;
         }
-        TPageSegment * segment = freePageEntry->segment;
+        PageSegmentBase<TVirtualAlloc> * segment = freePageEntry->segment;
         uint pageCount = freePageEntry->pageCount;
 
         //
@@ -1255,18 +1255,18 @@ PageAllocatorBase<TVirtualAlloc, TSegment, TPageSegment>::ZeroQueuedPages()
     this->hasZeroQueuedPages = false;
 }
 
-template<typename TVirtualAlloc, typename TSegment, typename TPageSegment>
+template<typename TVirtualAlloc>
 void
-PageAllocatorBase<TVirtualAlloc, TSegment, TPageSegment>::BackgroundReleasePages(void * address, uint pageCount, TPageSegment * segment)
+PageAllocatorBase<TVirtualAlloc>::BackgroundReleasePages(void * address, uint pageCount, PageSegmentBase<TVirtualAlloc> * segment)
 {
     // TODO: no need to zero the pages if it's going to be decommitted
     FillFreePages(address, pageCount);
     QueuePages(address, pageCount, segment);
 }
 
-template<typename TVirtualAlloc, typename TSegment, typename TPageSegment>
+template<typename TVirtualAlloc>
 void
-PageAllocatorBase<TVirtualAlloc, TSegment, TPageSegment>::QueuePages(void * address, uint pageCount, TPageSegment * segment)
+PageAllocatorBase<TVirtualAlloc>::QueuePages(void * address, uint pageCount, PageSegmentBase<TVirtualAlloc> * segment)
 {
     Assert(backgroundPageQueue);
     FreePageEntry * freePageEntry = static_cast<FreePageEntry*>(address);
@@ -1275,9 +1275,9 @@ PageAllocatorBase<TVirtualAlloc, TSegment, TPageSegment>::QueuePages(void * addr
     backgroundPageQueue->PushFreePageEntry(freePageEntry);
 }
 
-template<typename TVirtualAlloc, typename TSegment, typename TPageSegment>
+template<typename TVirtualAlloc>
 void
-PageAllocatorBase<TVirtualAlloc, TSegment, TPageSegment>::FlushBackgroundPages()
+PageAllocatorBase<TVirtualAlloc>::FlushBackgroundPages()
 {
     Assert(!this->HasMultiThreadAccess());
     Assert(backgroundPageQueue);
@@ -1294,10 +1294,10 @@ PageAllocatorBase<TVirtualAlloc, TSegment, TPageSegment>::FlushBackgroundPages()
         {
             break;
         }
-        TPageSegment * segment = freePageEntry->segment;
+        PageSegmentBase<TVirtualAlloc> * segment = freePageEntry->segment;
         uint pageCount = freePageEntry->pageCount;
 
-        DListBase<TPageSegment> * fromSegmentList = GetSegmentList(segment);
+        DListBase<PageSegmentBase<TVirtualAlloc>> * fromSegmentList = GetSegmentList(segment);
         Assert(fromSegmentList != nullptr);
 
         memset(freePageEntry, 0, sizeof(FreePageEntry));
@@ -1314,9 +1314,9 @@ PageAllocatorBase<TVirtualAlloc, TSegment, TPageSegment>::FlushBackgroundPages()
     this->AddFreePageCount(newFreePages);
 }
 
-template<typename TVirtualAlloc, typename TSegment, typename TPageSegment>
+template<typename TVirtualAlloc>
 void
-PageAllocatorBase<TVirtualAlloc, TSegment, TPageSegment>::SuspendIdleDecommit()
+PageAllocatorBase<TVirtualAlloc>::SuspendIdleDecommit()
 {
     if (this->idleDecommitEnterCount != 0)
     {
@@ -1327,9 +1327,9 @@ PageAllocatorBase<TVirtualAlloc, TSegment, TPageSegment>::SuspendIdleDecommit()
     PAGE_ALLOC_VERBOSE_TRACE_0(u"SuspendIdleDecommit");
 }
 
-template<typename TVirtualAlloc, typename TSegment, typename TPageSegment>
+template<typename TVirtualAlloc>
 void
-PageAllocatorBase<TVirtualAlloc, TSegment, TPageSegment>::ResumeIdleDecommit()
+PageAllocatorBase<TVirtualAlloc>::ResumeIdleDecommit()
 {
     if (this->idleDecommitEnterCount != 0)
     {
@@ -1340,9 +1340,9 @@ PageAllocatorBase<TVirtualAlloc, TSegment, TPageSegment>::ResumeIdleDecommit()
     reinterpret_cast<IdleDecommitPageAllocator*>(this)->cs.unlock();
 }
 
-template<typename TVirtualAlloc, typename TSegment, typename TPageSegment>
+template<typename TVirtualAlloc>
 void
-PageAllocatorBase<TVirtualAlloc, TSegment, TPageSegment>::DecommitNow(bool all)
+PageAllocatorBase<TVirtualAlloc>::DecommitNow(bool all)
 {
     Assert(!this->HasMultiThreadAccess());
 
@@ -1372,10 +1372,10 @@ PageAllocatorBase<TVirtualAlloc, TSegment, TPageSegment>::DecommitNow(bool all)
             }
 
             PAGE_ALLOC_TRACE_AND_STATS_0(u"Freeing page from zero queue");
-            TPageSegment * segment = freePageEntry->segment;
+            PageSegmentBase<TVirtualAlloc> * segment = freePageEntry->segment;
             uint pageCount = freePageEntry->pageCount;
 
-            DListBase<TPageSegment> * fromSegmentList = GetSegmentList(segment);
+            DListBase<PageSegmentBase<TVirtualAlloc>> * fromSegmentList = GetSegmentList(segment);
             Assert(fromSegmentList != nullptr);
 
             // Check for all here, since the actual free page count can't be determined
@@ -1473,7 +1473,7 @@ PageAllocatorBase<TVirtualAlloc, TSegment, TPageSegment>::DecommitNow(bool all)
 
     // decommit from page that already has other decommitted page already
     {
-        typename DListBase<TPageSegment>::EditingIterator i(&decommitSegments);
+        typename DListBase<PageSegmentBase<TVirtualAlloc>>::EditingIterator i(&decommitSegments);
 
         while (pageToDecommit > 0  && i.Next())
         {
@@ -1539,7 +1539,7 @@ PageAllocatorBase<TVirtualAlloc, TSegment, TPageSegment>::DecommitNow(bool all)
 
     if(!this->waitingToEnterIdleDecommit)
     {
-        typename DListBase<TPageSegment>::EditingIterator i(&segments);
+        typename DListBase<PageSegmentBase<TVirtualAlloc>>::EditingIterator i(&segments);
 
         while (pageToDecommit > 0  && i.Next())
         {
@@ -1591,37 +1591,37 @@ PageAllocatorBase<TVirtualAlloc, TSegment, TPageSegment>::DecommitNow(bool all)
 #endif
 }
 
-template<typename TVirtualAlloc, typename TSegment, typename TPageSegment>
+template<typename TVirtualAlloc>
 void
-PageAllocatorBase<TVirtualAlloc, TSegment, TPageSegment>::AddReservedBytes(size_t bytes)
+PageAllocatorBase<TVirtualAlloc>::AddReservedBytes(size_t bytes)
 {
     reservedBytes += bytes;
 }
 
-template<typename TVirtualAlloc, typename TSegment, typename TPageSegment>
+template<typename TVirtualAlloc>
 void
-PageAllocatorBase<TVirtualAlloc, TSegment, TPageSegment>::SubReservedBytes(size_t bytes)
+PageAllocatorBase<TVirtualAlloc>::SubReservedBytes(size_t bytes)
 {
     reservedBytes -= bytes;
 }
 
-template<typename TVirtualAlloc, typename TSegment, typename TPageSegment>
+template<typename TVirtualAlloc>
 void
-PageAllocatorBase<TVirtualAlloc, TSegment, TPageSegment>::AddCommittedBytes(size_t bytes)
+PageAllocatorBase<TVirtualAlloc>::AddCommittedBytes(size_t bytes)
 {
     committedBytes += bytes;
 }
 
-template<typename TVirtualAlloc, typename TSegment, typename TPageSegment>
+template<typename TVirtualAlloc>
 void
-PageAllocatorBase<TVirtualAlloc, TSegment, TPageSegment>::SubCommittedBytes(size_t bytes)
+PageAllocatorBase<TVirtualAlloc>::SubCommittedBytes(size_t bytes)
 {
     committedBytes -= bytes;
 }
 
-template<typename TVirtualAlloc, typename TSegment, typename TPageSegment>
+template<typename TVirtualAlloc>
 void
-PageAllocatorBase<TVirtualAlloc, TSegment, TPageSegment>::AddUsedBytes(size_t bytes)
+PageAllocatorBase<TVirtualAlloc>::AddUsedBytes(size_t bytes)
 {
     usedBytes += bytes;
     ::InterlockedExchangeAdd64(reinterpret_cast<volatile long*>(&totalUsedBytes), bytes);
@@ -1632,9 +1632,9 @@ PageAllocatorBase<TVirtualAlloc, TSegment, TPageSegment>::AddUsedBytes(size_t by
     }
 }
 
-template<typename TVirtualAlloc, typename TSegment, typename TPageSegment>
+template<typename TVirtualAlloc>
 void
-PageAllocatorBase<TVirtualAlloc, TSegment, TPageSegment>::SubUsedBytes(size_t bytes)
+PageAllocatorBase<TVirtualAlloc>::SubUsedBytes(size_t bytes)
 {
     Assert(bytes <= usedBytes);
     Assert(bytes <= totalUsedBytes);
@@ -1642,28 +1642,28 @@ PageAllocatorBase<TVirtualAlloc, TSegment, TPageSegment>::SubUsedBytes(size_t by
     ::InterlockedExchangeAdd64(reinterpret_cast<volatile long*>(&totalUsedBytes), -static_cast<long>(bytes));
 }
 
-template<typename TVirtualAlloc, typename TSegment, typename TPageSegment>
+template<typename TVirtualAlloc>
 void
-PageAllocatorBase<TVirtualAlloc, TSegment, TPageSegment>::AddNumberOfSegments(size_t segmentCount)
+PageAllocatorBase<TVirtualAlloc>::AddNumberOfSegments(size_t segmentCount)
 {
     numberOfSegments += segmentCount;
 }
 
-template<typename TVirtualAlloc, typename TSegment, typename TPageSegment>
+template<typename TVirtualAlloc>
 void
-PageAllocatorBase<TVirtualAlloc, TSegment, TPageSegment>::SubNumberOfSegments(size_t segmentCount)
+PageAllocatorBase<TVirtualAlloc>::SubNumberOfSegments(size_t segmentCount)
 {
     numberOfSegments -= segmentCount;
 }
 
-template<typename TVirtualAlloc, typename TSegment, typename TPageSegment>
+template<typename TVirtualAlloc>
 void
-PageAllocatorBase<TVirtualAlloc, TSegment, TPageSegment>::IntegrateSegments(DListBase<TPageSegment>& segmentList, uint segmentCount, size_t pageCount)
+PageAllocatorBase<TVirtualAlloc>::IntegrateSegments(DListBase<PageSegmentBase<TVirtualAlloc>>& segmentList, uint segmentCount, size_t pageCount)
 {
 #if DBG
     size_t debugPageCount = 0;
     uint debugSegmentCount = 0;
-    typename DListBase<TPageSegment>::Iterator i(&segmentList);
+    typename DListBase<PageSegmentBase<TVirtualAlloc>>::Iterator i(&segmentList);
     while (i.Next())
     {
         Assert(i.Data().GetAllocator() == this);
@@ -1681,16 +1681,16 @@ PageAllocatorBase<TVirtualAlloc, TSegment, TPageSegment>::IntegrateSegments(DLis
     this->ResumeIdleDecommit();
 }
 
-template<typename TVirtualAlloc, typename TSegment, typename TPageSegment>
+template<typename TVirtualAlloc>
 void
-PageAllocatorBase<TVirtualAlloc, TSegment, TPageSegment>::LogAllocSegment(TSegment * segment)
+PageAllocatorBase<TVirtualAlloc>::LogAllocSegment(SegmentBase<TVirtualAlloc> * segment)
 {
     LogAllocSegment(1, segment->GetPageCount());
 }
 
-template<typename TVirtualAlloc, typename TSegment, typename TPageSegment>
+template<typename TVirtualAlloc>
 void
-PageAllocatorBase<TVirtualAlloc, TSegment, TPageSegment>::LogAllocSegment(uint segmentCount, size_t pageCount)
+PageAllocatorBase<TVirtualAlloc>::LogAllocSegment(uint segmentCount, size_t pageCount)
 {
     size_t bytes = pageCount * AutoSystemInfo::PageSize;
     AddReservedBytes(bytes);
@@ -1698,9 +1698,9 @@ PageAllocatorBase<TVirtualAlloc, TSegment, TPageSegment>::LogAllocSegment(uint s
     AddNumberOfSegments(segmentCount);
 }
 
-template<typename TVirtualAlloc, typename TSegment, typename TPageSegment>
+template<typename TVirtualAlloc>
 void
-PageAllocatorBase<TVirtualAlloc, TSegment, TPageSegment>::LogFreeSegment(TSegment * segment)
+PageAllocatorBase<TVirtualAlloc>::LogFreeSegment(SegmentBase<TVirtualAlloc> * segment)
 {
     size_t bytes = segment->GetPageCount() * AutoSystemInfo::PageSize;
     SubCommittedBytes(bytes);
@@ -1708,61 +1708,61 @@ PageAllocatorBase<TVirtualAlloc, TSegment, TPageSegment>::LogFreeSegment(TSegmen
     SubNumberOfSegments(1);
 }
 
-template<typename TVirtualAlloc, typename TSegment, typename TPageSegment>
+template<typename TVirtualAlloc>
 void
-PageAllocatorBase<TVirtualAlloc, TSegment, TPageSegment>::LogFreeDecommittedSegment(TSegment * segment)
+PageAllocatorBase<TVirtualAlloc>::LogFreeDecommittedSegment(SegmentBase<TVirtualAlloc> * segment)
 {
     SubReservedBytes(segment->GetPageCount() * AutoSystemInfo::PageSize);
     SubNumberOfSegments(1);
 }
 
-template<typename TVirtualAlloc, typename TSegment, typename TPageSegment>
+template<typename TVirtualAlloc>
 void
-PageAllocatorBase<TVirtualAlloc, TSegment, TPageSegment>::LogFreePages(size_t pageCount)
+PageAllocatorBase<TVirtualAlloc>::LogFreePages(size_t pageCount)
 {
     SubUsedBytes(pageCount * AutoSystemInfo::PageSize);
 }
 
-template<typename TVirtualAlloc, typename TSegment, typename TPageSegment>
+template<typename TVirtualAlloc>
 void
-PageAllocatorBase<TVirtualAlloc, TSegment, TPageSegment>::LogFreePartiallyDecommittedPageSegment(TPageSegment * pageSegment)
+PageAllocatorBase<TVirtualAlloc>::LogFreePartiallyDecommittedPageSegment(PageSegmentBase<TVirtualAlloc> * pageSegment)
 {
     AddCommittedBytes(pageSegment->GetDecommitPageCount() * AutoSystemInfo::PageSize);
     LogFreeSegment(pageSegment);
 }
 
-template<typename TVirtualAlloc, typename TSegment, typename TPageSegment>
+template<typename TVirtualAlloc>
 void
-PageAllocatorBase<TVirtualAlloc, TSegment, TPageSegment>::LogAllocPages(size_t pageCount)
+PageAllocatorBase<TVirtualAlloc>::LogAllocPages(size_t pageCount)
 {
     AddUsedBytes(pageCount * AutoSystemInfo::PageSize);
 }
 
-template<typename TVirtualAlloc, typename TSegment, typename TPageSegment>
+template<typename TVirtualAlloc>
 void
-PageAllocatorBase<TVirtualAlloc, TSegment, TPageSegment>::LogRecommitPages(size_t pageCount)
+PageAllocatorBase<TVirtualAlloc>::LogRecommitPages(size_t pageCount)
 {
     LogCommitPages(pageCount);
 }
 
-template<typename TVirtualAlloc, typename TSegment, typename TPageSegment>
+template<typename TVirtualAlloc>
 void
-PageAllocatorBase<TVirtualAlloc, TSegment, TPageSegment>::LogCommitPages(size_t pageCount)
+PageAllocatorBase<TVirtualAlloc>::LogCommitPages(size_t pageCount)
 {
     AddCommittedBytes(pageCount * AutoSystemInfo::PageSize);
 }
 
-template<typename TVirtualAlloc, typename TSegment, typename TPageSegment>
+template<typename TVirtualAlloc>
 void
-PageAllocatorBase<TVirtualAlloc, TSegment, TPageSegment>::LogDecommitPages(size_t pageCount)
+PageAllocatorBase<TVirtualAlloc>::LogDecommitPages(size_t pageCount)
 {
     SubCommittedBytes(pageCount * AutoSystemInfo::PageSize);
 }
 
 #if DBG_DUMP
-template<typename TVirtualAlloc, typename TSegment, typename TPageSegment>
+template<typename TVirtualAlloc>
 void
-PageAllocatorBase<TVirtualAlloc, TSegment, TPageSegment>::DumpStats() const
+PageAllocatorBase<TVirtualAlloc>::DumpStats() const
 {
     Output::Print(u"  Full/Partial/Empty/Decommit/Large Segments: %4d %4d %4d %4d %4d\n",
         fullSegments.Count(), segments.Count(), emptySegments.Count(), decommitSegments.Count(), largeSegments.Count());
@@ -1773,33 +1773,33 @@ PageAllocatorBase<TVirtualAlloc, TSegment, TPageSegment>::DumpStats() const
 #endif
 
 #if DBG
-template<typename TVirtualAlloc, typename TSegment, typename TPageSegment>
+template<typename TVirtualAlloc>
 void
-PageAllocatorBase<TVirtualAlloc, TSegment, TPageSegment>::Check()
+PageAllocatorBase<TVirtualAlloc>::Check()
 {
     // We may have backed-off from the idle decommit on the background thread.
     Assert(!this->HasZeroQueuedPages() || this->waitingToEnterIdleDecommit);
     size_t currentFreePageCount = 0;
 
-    typename DListBase<TPageSegment>::Iterator segmentsIterator(&segments);
+    typename DListBase<PageSegmentBase<TVirtualAlloc>>::Iterator segmentsIterator(&segments);
     while (segmentsIterator.Next())
     {
         currentFreePageCount += segmentsIterator.Data().GetFreePageCount();
     }
 
-    typename DListBase<TPageSegment>::Iterator fullSegmentsIterator(&fullSegments);
+    typename DListBase<PageSegmentBase<TVirtualAlloc>>::Iterator fullSegmentsIterator(&fullSegments);
     while (fullSegmentsIterator.Next())
     {
         currentFreePageCount += fullSegmentsIterator.Data().GetFreePageCount();
     }
 
-    typename DListBase<TPageSegment>::Iterator emptySegmentsIterator(&emptySegments);
+    typename DListBase<PageSegmentBase<TVirtualAlloc>>::Iterator emptySegmentsIterator(&emptySegments);
     while (emptySegmentsIterator.Next())
     {
         currentFreePageCount += emptySegmentsIterator.Data().GetFreePageCount();
     }
 
-    typename DListBase<TPageSegment>::Iterator decommitSegmentsIterator(&decommitSegments);
+    typename DListBase<PageSegmentBase<TVirtualAlloc>>::Iterator decommitSegmentsIterator(&decommitSegments);
     while (decommitSegmentsIterator.Next())
     {
         currentFreePageCount += decommitSegmentsIterator.Data().GetFreePageCount();
@@ -1809,18 +1809,18 @@ PageAllocatorBase<TVirtualAlloc, TSegment, TPageSegment>::Check()
 }
 #endif
 
-template<typename TVirtualAlloc, typename TSegment, typename TPageSegment>
+template<typename TVirtualAlloc>
 template <typename T>
-void PageAllocatorBase<TVirtualAlloc, TSegment, TPageSegment>::ReleaseSegmentList(DListBase<T> * segmentList)
+void PageAllocatorBase<TVirtualAlloc>::ReleaseSegmentList(DListBase<T> * segmentList)
 {
     segmentList->Clear(&NoThrowNoMemProtectHeapAllocator::Instance);
 }
 
-template<typename TVirtualAlloc, typename TSegment, typename TPageSegment>
+template<typename TVirtualAlloc>
 bool
-PageAllocatorBase<TVirtualAlloc, TSegment, TPageSegment>::IsAddressInSegment(void* address, const TPageSegment& segment)
+PageAllocatorBase<TVirtualAlloc>::IsAddressInSegment(void* address, const PageSegmentBase<TVirtualAlloc>& segment)
 {
-    bool inSegment = this->IsAddressInSegment(address, static_cast<const TSegment&>(segment));
+    bool inSegment = this->IsAddressInSegment(address, static_cast<const SegmentBase<TVirtualAlloc>&>(segment));
 
     if (inSegment)
     {
@@ -1830,9 +1830,9 @@ PageAllocatorBase<TVirtualAlloc, TSegment, TPageSegment>::IsAddressInSegment(voi
     return inSegment;
 }
 
-template<typename TVirtualAlloc, typename TSegment, typename TPageSegment>
+template<typename TVirtualAlloc>
 bool
-PageAllocatorBase<TVirtualAlloc, TSegment, TPageSegment>::IsAddressInSegment(void* address, const TSegment& segment)
+PageAllocatorBase<TVirtualAlloc>::IsAddressInSegment(void* address, const SegmentBase<TVirtualAlloc>& segment)
 {
     return segment.IsInSegment(address);
 }
