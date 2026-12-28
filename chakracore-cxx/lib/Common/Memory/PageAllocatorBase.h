@@ -108,7 +108,7 @@ public:
     };
 
     PageAllocatorBase(AllocationPolicyManager *policyManager,
-                      Js::ConfigFlagsTable &flags = Js::Configuration::Global.flags,
+                      Js::ConfigFlagsTable &flags,
                       PageAllocatorType type = PageAllocatorType_Max, uint maxFreePageCount = DefaultMaxFreePageCount,
                       bool zeroPages = false, BackgroundPageQueue *backgroundPageQueue = nullptr,
                       uint maxAllocPageCount = DefaultMaxAllocPageCount,

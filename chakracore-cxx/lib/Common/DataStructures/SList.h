@@ -9,8 +9,9 @@
 // Template for Singly Linked List
 //
 //----------------------------------------------------------------------------
-
 #pragma once
+#include "PlatformAgnostic/CommonTypedefs.h"
+#include "Memory/RecyclerPointers.h"
 
 namespace Memory
 {
