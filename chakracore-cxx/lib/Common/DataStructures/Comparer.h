@@ -5,6 +5,8 @@
 //-------------------------------------------------------------------------------------------------------
 #pragma once
 #include "Interface/CommonBasic.h"
+#include "Memory/Arena/ArenaAllocator.h"
+#include "Memory/HeapConstants.h"
 
 typedef uint hash_t;
 #define TAGHASH(hash) ((static_cast<hash_t>(hash) << 1) | 1)
@@ -53,7 +55,7 @@ struct DefaultComparer<T *>
         // Shifting helps us eliminate any sameness due to our alignment strategy.
         // TODO: This works for Arena memory only. Recycler memory is 16 byte aligned.
         // Find a good universal hash for pointers.
-        return static_cast<hash_t>(((size_t)i) >> ArenaAllocator::ObjectAlignmentBitShift);
+        return static_cast<hash_t>(((size_t)i) >> Memory::ArenaAllocator::ObjectAlignmentBitShift);
     }
 };
 

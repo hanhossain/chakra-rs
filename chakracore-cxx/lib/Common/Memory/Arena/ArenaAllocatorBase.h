@@ -1,6 +1,7 @@
 #pragma once
 #include "Memory/Allocator.h"
 #include "Memory/Arena/ArenaData.h"
+#include "Memory/RecyclerPointers.h"
 
 #include <cstddef>
 namespace Memory {

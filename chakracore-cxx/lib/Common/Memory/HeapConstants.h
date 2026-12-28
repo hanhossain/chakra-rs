@@ -3,17 +3,17 @@
 // Licensed under the MIT license. See LICENSE.txt file in the project root for full license information.
 //-------------------------------------------------------------------------------------------------------
 #pragma once
+#include "Core/SysInfo.h"
 
-class HeapConstants
-{
+class HeapConstants {
 public:
-    static const uint MaxSmallObjectSize = 768;
-    static const uint MaxMediumObjectSize = 8 * 1024; // Maximum medium object size is 8K
-    static const uint ObjectAllocationShift = 4;        // 16
-    static const uint ObjectGranularity = 1 << ObjectAllocationShift;
-    static const uint BucketCount = (MaxSmallObjectSize >> ObjectAllocationShift);
-    static const uint MediumObjectGranularity = 256;
-    static const uint MediumBucketCount = (MaxMediumObjectSize - MaxSmallObjectSize) / MediumObjectGranularity;
+    static constexpr uint MaxSmallObjectSize = 768;
+    static constexpr uint MaxMediumObjectSize = 8 * 1024; // Maximum medium object size is 8K
+    static constexpr uint ObjectAllocationShift = 4; // 16
+    static constexpr uint ObjectGranularity = 1 << ObjectAllocationShift;
+    static constexpr uint BucketCount = (MaxSmallObjectSize >> ObjectAllocationShift);
+    static constexpr uint MediumObjectGranularity = 256;
+    static constexpr uint MediumBucketCount = (MaxMediumObjectSize - MaxSmallObjectSize) / MediumObjectGranularity;
 };
 
 ///
@@ -21,56 +21,55 @@ public:
 /// These include the number of pages to allocate, the object capacity of the block
 /// and the shape of the object's bit vectors
 ///
-class SmallAllocationBlockAttributes
-{
+class SmallAllocationBlockAttributes {
 public:
-    static const size_t MinObjectSize = HeapConstants::ObjectGranularity;
+    static constexpr size_t MinObjectSize = HeapConstants::ObjectGranularity;
 
-    static const size_t PageCount = 1;
-    static const size_t BitVectorCount = ((PageCount * AutoSystemInfo::PageSize) / HeapConstants::ObjectGranularity);
-    static const ushort MaxAddressBit = BitVectorCount - 1;
-    static const uint   BucketCount = HeapConstants::BucketCount;
-    static const size_t BucketGranularity = HeapConstants::ObjectGranularity;
-    static const uint   MaxObjectSize = HeapConstants::MaxSmallObjectSize;
-    static const uint   MaxObjectCount = PageCount * AutoSystemInfo::PageSize / HeapConstants::ObjectGranularity;
-    static const uint   MaxSmallObjectCount = MaxObjectCount;
-    static const uint   ObjectCountPerPage = AutoSystemInfo::PageSize / HeapConstants::ObjectGranularity;
+    static constexpr size_t PageCount = 1;
+    static constexpr size_t BitVectorCount =
+        ((PageCount * AutoSystemInfo::PageSize) / HeapConstants::ObjectGranularity);
+    static constexpr ushort MaxAddressBit = BitVectorCount - 1;
+    static constexpr uint BucketCount = HeapConstants::BucketCount;
+    static constexpr size_t BucketGranularity = HeapConstants::ObjectGranularity;
+    static constexpr uint MaxObjectSize = HeapConstants::MaxSmallObjectSize;
+    static constexpr uint MaxObjectCount = PageCount * AutoSystemInfo::PageSize / HeapConstants::ObjectGranularity;
+    static constexpr uint MaxSmallObjectCount = MaxObjectCount;
+    static constexpr uint ObjectCountPerPage = AutoSystemInfo::PageSize / HeapConstants::ObjectGranularity;
 
     // This is there for RecyclerSweep to distinguish which bucket index to use
-    static const bool IsSmallBlock = true;
-    static const bool IsMediumBlock = false;
-    static const bool IsLargeBlock = false;
+    static constexpr bool IsSmallBlock = true;
+    static constexpr bool IsMediumBlock = false;
+    static constexpr bool IsLargeBlock = false;
 
     static BOOL IsAlignedObjectSize(size_t sizeCat);
 };
 
-class MediumAllocationBlockAttributes
-{
+class MediumAllocationBlockAttributes {
 public:
-    static const size_t PageCount = 8;
-    static const size_t MinObjectSize = HeapConstants::MaxSmallObjectSize;
-    static const ushort BitVectorCount = ((PageCount * AutoSystemInfo::PageSize) / HeapConstants::ObjectGranularity);
-    static const size_t MaxAddressBit = (BitVectorCount - 1);
-    static const uint   MaxObjectSize = HeapConstants::MaxMediumObjectSize;
-    static const uint   BucketCount = HeapConstants::MediumBucketCount;
-    static const size_t BucketGranularity = HeapConstants::MediumObjectGranularity;
-    static const uint   MaxObjectCount = PageCount * AutoSystemInfo::PageSize / (MinObjectSize + BucketGranularity);
-    static const uint   MaxSmallObjectCount = PageCount * AutoSystemInfo::PageSize / HeapConstants::ObjectGranularity;
-    static const uint   ObjectCountPerPage = AutoSystemInfo::PageSize / MinObjectSize;
+    static constexpr size_t PageCount = 8;
+    static constexpr size_t MinObjectSize = HeapConstants::MaxSmallObjectSize;
+    static constexpr ushort BitVectorCount =
+        ((PageCount * AutoSystemInfo::PageSize) / HeapConstants::ObjectGranularity);
+    static constexpr size_t MaxAddressBit = (BitVectorCount - 1);
+    static constexpr uint MaxObjectSize = HeapConstants::MaxMediumObjectSize;
+    static constexpr uint BucketCount = HeapConstants::MediumBucketCount;
+    static constexpr size_t BucketGranularity = HeapConstants::MediumObjectGranularity;
+    static constexpr uint MaxObjectCount = PageCount * AutoSystemInfo::PageSize / (MinObjectSize + BucketGranularity);
+    static constexpr uint MaxSmallObjectCount = PageCount * AutoSystemInfo::PageSize / HeapConstants::ObjectGranularity;
+    static constexpr uint ObjectCountPerPage = AutoSystemInfo::PageSize / MinObjectSize;
 
     // This is there for RecyclerSweep to distinguish which bucket index to use
-    static const bool IsSmallBlock = false;
-    static const bool IsMediumBlock = true;
-    static const bool IsLargeBlock = false;
+    static constexpr bool IsSmallBlock = false;
+    static constexpr bool IsMediumBlock = true;
+    static constexpr bool IsLargeBlock = false;
 
     static BOOL IsAlignedObjectSize(size_t sizeCat);
 };
 
-class LargeAllocationBlockAttributes
-{
+class LargeAllocationBlockAttributes {
 public:
     // This is there for RecyclerSweep to distinguish which bucket index to use
-    static const bool IsSmallBlock = false;
-    static const bool IsMediumBlock = false;
-    static const bool IsLargeBlock = true;
+    static constexpr bool IsSmallBlock = false;
+    static constexpr bool IsMediumBlock = false;
+    static constexpr bool IsLargeBlock = true;
 };
