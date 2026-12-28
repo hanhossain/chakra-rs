@@ -5,15 +5,21 @@
 
 #pragma once
 
-#include "Memory/IdleDecommitPageAllocator.h"
-#include "Memory/FreeObject.h"
+#include "Core/Assertions.h"
+#include "Core/SysInfo.h"
+#include "DataStructures/FixedBitVector.h"
 #include "Memory/HeapConstants.h"
 #include "Memory/ObjectInfoBits.h"
+#include "PlatformAgnostic/CommonTypedefs.h"
+#include "pal_mstypes.h"
+
+#include <cstddef>
 
 class ScriptMemoryDumper;
 
 namespace Memory
 {
+class IdleDecommitPageAllocator;
 enum class PageHeapBlockTypeFilter;
 
 #define PageHeapTrace(flags, ...) \
@@ -28,6 +34,13 @@ class HeapInfo;
 template <typename TBlockType> class HeapBucketT;
 class  RecyclerSweep;
 class MarkContext;
+class VirtualAllocWrapper;
+template<typename TVirtualAlloc> class SegmentBase;
+typedef SegmentBase<VirtualAllocWrapper> Segment;
+struct FreeObject;
+
+template<typename TVirtualAlloc> class PageSegmentBase;
+typedef PageSegmentBase<VirtualAllocWrapper> PageSegment;
 
 #if defined(RECYCLER_MEMORY_VERIFY) || defined(MEMSPECT_TRACKING)
 #define RECYCLER_TRACK_NATIVE_ALLOCATED_OBJECTS
