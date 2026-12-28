@@ -1,5 +1,7 @@
 #include "PageSegmentBase.h"
 
+#include "SecondaryAllocator.h"
+
 namespace Memory {
 template <typename T>
 PageSegmentBase<T>::PageSegmentBase(PageAllocatorBase<T> *allocator, bool committed, bool allocated,
@@ -70,6 +72,18 @@ bool PageSegmentBase<T>::Initialize(uint32_t allocFlags, bool excludeGuardPages)
 }
 #endif
 
+template <typename TVirtualAlloc>
+uint PageSegmentBase<TVirtualAlloc>::GetFreePageCount() const {
+    return freePageCount;
+}
+
+template <typename TVirtualAlloc>
+uint PageSegmentBase<TVirtualAlloc>::GetAvailablePageCount() const {
+    size_t availablePageCount = Base::GetAvailablePageCount();
+    Assert(availablePageCount < std::numeric_limits<uint32_t>::max());
+    return static_cast<uint>(availablePageCount);
+}
+
 template <typename T>
 void PageSegmentBase<T>::Prime() {
 #ifndef PAGEALLOCATOR_PROTECT_FREEPAGE
@@ -77,6 +91,11 @@ void PageSegmentBase<T>::Prime() {
         this->address[i * AutoSystemInfo::PageSize] = 0;
     }
 #endif
+}
+
+template <typename TVirtualAlloc>
+uint PageSegmentBase<TVirtualAlloc>::GetDecommitPageCount() const {
+    return decommitPageCount;
 }
 
 template <typename T>
@@ -271,6 +290,12 @@ void PageSegmentBase<T>::DecommitFreePagesInternal(uint index, uint pageCount) {
                                                       MEM_DECOMMIT);
 }
 
+template <typename TVirtualAlloc>
+uint PageSegmentBase<TVirtualAlloc>::GetBitRangeBase(void *address) const {
+    uint base = ((uint)(((char *)address) - this->address)) / AutoSystemInfo::PageSize;
+    return base;
+}
+
 template <typename T>
 size_t PageSegmentBase<T>::DecommitFreePages(size_t pageToDecommit) {
     Assert(pageToDecommit != 0 && this->GetAvailablePageCount() > 0);
@@ -297,6 +322,51 @@ size_t PageSegmentBase<T>::DecommitFreePages(size_t pageToDecommit) {
     this->decommitPageCount += decommitCount;
     this->freePageCount -= decommitCount;
     return decommitCount;
+}
+
+template <typename TVirtualAlloc>
+bool PageSegmentBase<TVirtualAlloc>::IsEmpty() const {
+    return this->freePageCount == this->GetAvailablePageCount();
+}
+
+template <typename TVirtualAlloc>
+bool PageSegmentBase<TVirtualAlloc>::IsFull() const {
+    return (this->freePageCount == 0 && !ShouldBeInDecommittedList()) ||
+        (this->secondaryAllocator != nullptr && !this->secondaryAllocator->CanAllocate());
+}
+
+template <typename TVirtualAlloc>
+bool PageSegmentBase<TVirtualAlloc>::IsAllDecommitted() const {
+    return this->GetAvailablePageCount() == this->decommitPageCount;
+}
+
+template <typename TVirtualAlloc>
+bool PageSegmentBase<TVirtualAlloc>::ShouldBeInDecommittedList() const {
+    return this->decommitPageCount != 0;
+}
+
+template <typename TVirtualAlloc>
+bool PageSegmentBase<TVirtualAlloc>::IsFreeOrDecommitted(void *address, uint pageCount) const {
+    Assert(this->IsInSegment(address));
+
+    uint base = GetBitRangeBase(address);
+    return this->TestRangeInDecommitPagesBitVector(base, pageCount) ||
+        this->TestRangeInFreePagesBitVector(base, pageCount);
+}
+
+template <typename TVirtualAlloc>
+bool PageSegmentBase<TVirtualAlloc>::IsFreeOrDecommitted(void *address) const {
+    Assert(this->IsInSegment(address));
+
+    uint base = GetBitRangeBase(address);
+    return this->TestInDecommitPagesBitVector(base) || this->TestInFreePagesBitVector(base);
+}
+
+template <typename TVirtualAlloc>
+typename PageSegmentBase<TVirtualAlloc>::PageBitVector PageSegmentBase<TVirtualAlloc>::GetUnAllocatedPages() const {
+    PageBitVector unallocPages = freePages;
+    unallocPages.Or(&decommitPages);
+    return unallocPages;
 }
 
 template <typename T>
