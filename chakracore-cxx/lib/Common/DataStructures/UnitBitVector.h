@@ -4,7 +4,6 @@
 //-------------------------------------------------------------------------------------------------------
 #pragma once
 
-#include "DataStructures/BitVector.h"
 #include "Core/Output.h"
 #include "Memory/RecyclerPointers.h"
 #include "PlatformAgnostic/CommonPal.h"
