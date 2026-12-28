@@ -22,44 +22,4 @@
 namespace Memory
 {
 typedef void* FunctionTableHandle;
-
-#if DBG_DUMP
-
-#define GUARD_PAGE_TRACE(...) \
-    if (Js::Configuration::Global.flags.PrintGuardPageBounds) \
-{ \
-    Output::Print(__VA_ARGS__); \
-}
-
-#define PAGE_ALLOC_TRACE(format, ...) PAGE_ALLOC_TRACE_EX(false, false, format, ##__VA_ARGS__)
-#define PAGE_ALLOC_VERBOSE_TRACE(format, ...) PAGE_ALLOC_TRACE_EX(true, false, format, ##__VA_ARGS__)
-#define PAGE_ALLOC_VERBOSE_TRACE_0(format) PAGE_ALLOC_TRACE_EX(true, false, format, "")
-
-#define PAGE_ALLOC_TRACE_AND_STATS(format, ...) PAGE_ALLOC_TRACE_EX(false, true, format, ##__VA_ARGS__)
-#define PAGE_ALLOC_TRACE_AND_STATS_0(format) PAGE_ALLOC_TRACE_EX(false, true, format, "")
-
-#define PAGE_ALLOC_TRACE_EX(verbose, stats, format, ...)                \
-    if (this->pageAllocatorFlagTable.Trace.IsEnabled(Js::PageAllocatorPhase)) \
-    { \
-        if (!verbose) \
-        {   \
-            Output::Print(u"%p : %p> PageAllocator(%p): ", GetCurrentThreadContextId(), ::GetCurrentThreadId(), this); \
-            if (debugName != nullptr) \
-            { \
-                Output::Print(u"[%s] ", this->debugName); \
-            } \
-            Output::Print(format, ##__VA_ARGS__);         \
-            Output::Print(u"\n"); \
-            Output::Flush(); \
-        } \
-    }
-#else
-#define PAGE_ALLOC_TRACE(format, ...)
-#define PAGE_ALLOC_VERBOSE_TRACE(format, ...)
-#define PAGE_ALLOC_VERBOSE_TRACE_0(format)
-
-#define PAGE_ALLOC_TRACE_AND_STATS(format, ...)
-#define PAGE_ALLOC_TRACE_AND_STATS_0(format)
-
-#endif
 }

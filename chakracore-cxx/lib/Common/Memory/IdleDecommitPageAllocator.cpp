@@ -4,6 +4,30 @@
 //-------------------------------------------------------------------------------------------------------
 #include "IdleDecommitPageAllocator.h"
 
+#if DBG_DUMP
+#define PAGE_ALLOC_TRACE_EX(verbose, stats, format, ...)                \
+    if (this->pageAllocatorFlagTable.Trace.IsEnabled(Js::PageAllocatorPhase)) \
+    { \
+        if (!verbose) \
+        {   \
+            Output::Print(u"%p : %p> PageAllocator(%p): ", GetCurrentThreadContextId(), ::GetCurrentThreadId(), this); \
+            if (debugName != nullptr) \
+            { \
+                Output::Print(u"[%s] ", this->debugName); \
+            } \
+            Output::Print(format, ##__VA_ARGS__);         \
+            Output::Print(u"\n"); \
+            Output::Flush(); \
+        } \
+    }
+
+#define PAGE_ALLOC_TRACE(format, ...) PAGE_ALLOC_TRACE_EX(false, false, format, ##__VA_ARGS__)
+#define PAGE_ALLOC_VERBOSE_TRACE(format, ...) PAGE_ALLOC_TRACE_EX(true, false, format, ##__VA_ARGS__)
+#else
+#define PAGE_ALLOC_TRACE(format, ...)
+#define PAGE_ALLOC_VERBOSE_TRACE(format, ...)
+#endif
+
 IdleDecommitPageAllocator::IdleDecommitPageAllocator(AllocationPolicyManager * policyManager, PageAllocatorType type,
     Js::ConfigFlagsTable& flagTable,
     uint maxFreePageCount, uint maxIdleFreePageCount,

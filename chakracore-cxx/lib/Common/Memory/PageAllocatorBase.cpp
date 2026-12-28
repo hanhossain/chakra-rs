@@ -17,6 +17,34 @@
 #define ASSERT_THREAD()
 #endif
 
+#if DBG_DUMP
+#define PAGE_ALLOC_TRACE_EX(verbose, stats, format, ...)                \
+    if (this->pageAllocatorFlagTable.Trace.IsEnabled(Js::PageAllocatorPhase)) \
+    { \
+        if (!verbose) \
+        {   \
+            Output::Print(u"%p : %p> PageAllocator(%p): ", GetCurrentThreadContextId(), ::GetCurrentThreadId(), this); \
+            if (debugName != nullptr) \
+            { \
+                Output::Print(u"[%s] ", this->debugName); \
+            } \
+            Output::Print(format, ##__VA_ARGS__);         \
+            Output::Print(u"\n"); \
+            Output::Flush(); \
+        } \
+    }
+
+#define PAGE_ALLOC_VERBOSE_TRACE(format, ...) PAGE_ALLOC_TRACE_EX(true, false, format, ##__VA_ARGS__)
+#define PAGE_ALLOC_VERBOSE_TRACE_0(format) PAGE_ALLOC_TRACE_EX(true, false, format, "")
+#define PAGE_ALLOC_TRACE_AND_STATS(format, ...) PAGE_ALLOC_TRACE_EX(false, true, format, ##__VA_ARGS__)
+#define PAGE_ALLOC_TRACE_AND_STATS_0(format) PAGE_ALLOC_TRACE_EX(false, true, format, "")
+#else
+#define PAGE_ALLOC_VERBOSE_TRACE(format, ...)
+#define PAGE_ALLOC_VERBOSE_TRACE_0(format)
+#define PAGE_ALLOC_TRACE_AND_STATS(format, ...)
+#define PAGE_ALLOC_TRACE_AND_STATS_0(format)
+#endif
+
 /*
  * Global counter to keep track of the total used bytes by the page allocator
  * per process for performance tooling. This is reported through the
