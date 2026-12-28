@@ -1,4 +1,5 @@
 #pragma once
+#include "Memory/PageAllocatorBase.h"
 
 namespace Memory {
 class SecondaryAllocator;
