@@ -33,6 +33,27 @@ void MarkContext::Clear()
     trackStack.Clear();
 }
 
+bool MarkContext::AddMarkedObject(void * objectAddress, size_t objectSize) {
+    Assert(objectAddress != nullptr);
+    Assert(objectSize > 0);
+    Assert(objectSize % sizeof(void *) == 0);
+
+#if DBG_DUMP
+    if (recycler->forceTraceMark || recycler->GetRecyclerFlagsTable().Trace.IsEnabled(Js::MarkPhase))
+    {
+        Output::Print(u" %p", objectAddress);
+    }
+#endif
+
+    RECYCLER_STATS_INTERLOCKED_INC(recycler, scanCount);
+
+    MarkCandidate markCandidate;
+
+    markCandidate.obj = (void**)objectAddress;
+    markCandidate.byteCount = objectSize;
+    return markStack.Push(markCandidate);
+}
+
 void MarkContext::Abort()
 {
     markStack.Abort();
