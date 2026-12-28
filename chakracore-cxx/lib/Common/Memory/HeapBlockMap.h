@@ -5,6 +5,7 @@
 #pragma once
 #include "Interface/CommonDefines.h"
 #include "Memory/HeapInfoManager.h"
+#include "Memory/PageSegmentBase.h"
 
 #include <atomic>
 
