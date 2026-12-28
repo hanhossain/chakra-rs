@@ -4,6 +4,7 @@
 //-------------------------------------------------------------------------------------------------------
 #pragma once
 #include "Memory/PageAllocator.h"
+#include "Memory/PageAllocatorBase.h"
 
 namespace Memory
 {

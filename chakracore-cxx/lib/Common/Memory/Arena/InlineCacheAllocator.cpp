@@ -2,6 +2,7 @@
 
 #include "Memory/Verifier.h"
 #include "Memory/Arena/ArenaMemoryBlock.h"
+#include "Memory/PageAllocation.h"
 
 namespace Memory {
 #if DBG

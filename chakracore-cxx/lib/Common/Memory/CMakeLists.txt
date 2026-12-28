@@ -30,6 +30,7 @@ set (CCM_SOURCE_FILES ${CCM_SOURCE_FILES}
     MemoryTracking.cpp
     PageAllocatorBase.cpp
     PageAllocatorBaseCommon.cpp
+    PagePool.cpp
     PageSegmentBase.cpp
     Recycler.cpp
     RecyclerHeuristic.cpp

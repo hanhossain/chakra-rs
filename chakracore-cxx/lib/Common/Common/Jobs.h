@@ -10,6 +10,7 @@
 #include "DataStructures/DoublyLinkedList.h"
 #include "Common/Event.h"
 #include "Common/ThreadService.h"
+#include "Memory/PageAllocatorBase.h"
 
 // Undefine name #define in OS headers
 #undef AddJob
