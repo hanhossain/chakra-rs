@@ -1,6 +1,7 @@
 #include "PageSegmentBase.h"
 
 #include "SecondaryAllocator.h"
+#include "VirtualAllocWrapper.h"
 
 namespace Memory {
 template <typename T>

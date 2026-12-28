@@ -6,6 +6,7 @@
 
 #include "PageAllocation.h"
 #include "SecondaryAllocator.h"
+#include "VirtualAllocWrapper.h"
 
 #define UpdateMinimum(dst, src) if (dst > src) { dst = src; }
 

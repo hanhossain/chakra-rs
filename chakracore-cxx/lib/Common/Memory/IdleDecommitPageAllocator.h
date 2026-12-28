@@ -8,6 +8,10 @@
 
 namespace Memory
 {
+#if ENABLE_NATIVE_CODEGEN
+class PreReservedVirtualAllocWrapper;
+#endif
+
 enum IdleDecommitSignal
 {
     IdleDecommitSignal_None,

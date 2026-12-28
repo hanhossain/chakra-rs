@@ -6,6 +6,11 @@ namespace Memory {
 class SecondaryAllocator;
 class PageAllocation;
 
+template <typename TVirtualAlloc>
+class SegmentBase;
+template<typename TVirtualAlloc>
+class PageSegmentBase;
+
 /*
  * This allocator is responsible for allocating and freeing pages. It does
  * so by virtue of allocating segments for groups of pages, and then handing
