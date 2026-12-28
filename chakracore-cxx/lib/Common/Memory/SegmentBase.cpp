@@ -89,12 +89,12 @@ bool SegmentBase<T>::Initialize(uint32_t allocFlags, bool excludeGuardPages) {
     bool committed = (allocFlags & MEM_COMMIT) != 0;
     if (addGuardPages) {
 #if DBG_DUMP
-        GUARD_PAGE_TRACE(u"Number of Leading Guard Pages: %d\n", leadingGuardPageCount);
-        GUARD_PAGE_TRACE(u"Starting address of Leading Guard Pages: 0x%p\n", address);
-        GUARD_PAGE_TRACE(u"Offset of Segment Start address: 0x%p\n",
-                         this->address + (leadingGuardPageCount * AutoSystemInfo::PageSize));
-        GUARD_PAGE_TRACE(u"Starting address of Trailing Guard Pages: 0x%p\n",
-                         address + ((leadingGuardPageCount + this->segmentPageCount) * AutoSystemInfo::PageSize));
+        if (Js::Configuration::Global.flags.PrintGuardPageBounds) {
+            Output::Print(u"Number of Leading Guard Pages: %d\n", leadingGuardPageCount);
+            Output::Print(u"Starting address of Leading Guard Pages: 0x%p\n", address);
+            Output::Print(u"Offset of Segment Start address: 0x%p\n", this->address + (leadingGuardPageCount * AutoSystemInfo::PageSize));
+            Output::Print(u"Starting address of Trailing Guard Pages: 0x%p\n", address + ((leadingGuardPageCount + this->segmentPageCount) * AutoSystemInfo::PageSize));
+        }
 #endif
         if (committed) {
             GetAllocator()->GetVirtualAllocator()->Free(address, leadingGuardPageCount * AutoSystemInfo::PageSize,
