@@ -4,6 +4,7 @@
 //-------------------------------------------------------------------------------------------------------
 #include "PageAllocatorBase.h"
 
+#include "AllocationPolicyManager.h"
 #include "PageAllocation.h"
 #include "SecondaryAllocator.h"
 #include "VirtualAllocWrapper.h"
@@ -1643,6 +1644,17 @@ PageAllocatorBase<TVirtualAlloc>::LogDecommitPages(size_t pageCount)
     SubCommittedBytes(pageCount * AutoSystemInfo::PageSize);
 }
 
+template <typename TVirtualAlloc>
+void PageAllocatorBase<TVirtualAlloc>::ReportFailure(size_t byteCount) {
+    if (this->stopAllocationOnOutOfMemory) {
+        this->disableAllocationOutOfMemory = true;
+    }
+
+    if (policyManager != nullptr) {
+        policyManager->ReportFailure(byteCount);
+    }
+}
+
 #if DBG_DUMP
 template<typename TVirtualAlloc>
 void
@@ -1693,7 +1705,34 @@ PageAllocatorBase<TVirtualAlloc>::Check()
 }
 #endif
 
-template<typename TVirtualAlloc>
+template <typename TVirtualAlloc>
+bool PageAllocatorBase<TVirtualAlloc>::RequestAlloc(size_t byteCount) {
+    if (disableAllocationOutOfMemory) {
+        return false;
+    }
+
+    if (policyManager != nullptr) {
+        return policyManager->RequestAlloc(byteCount);
+    }
+
+    return true;
+}
+
+template <typename TVirtualAlloc>
+void PageAllocatorBase<TVirtualAlloc>::ReportExternalAlloc(size_t byteCount) {
+    if (policyManager != nullptr) {
+        policyManager->RequestAlloc(byteCount, true);
+    }
+}
+
+template <typename TVirtualAlloc>
+void PageAllocatorBase<TVirtualAlloc>::ReportFree(size_t byteCount) {
+    if (policyManager != nullptr) {
+        policyManager->ReportFree(byteCount);
+    }
+}
+
+template <typename TVirtualAlloc>
 template <typename T>
 void PageAllocatorBase<TVirtualAlloc>::ReleaseSegmentList(DListBase<T> * segmentList)
 {

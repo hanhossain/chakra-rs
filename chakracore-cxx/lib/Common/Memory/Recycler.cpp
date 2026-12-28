@@ -10,6 +10,7 @@
 #include "Memory/AutoRestoreValue.h"
 #include "Memory/DefaultRecyclerCollectionWrapper.h"
 #include "Memory/RecyclerCollectionWrapper.h"
+#include "Memory/AllocationPolicyManager.h"
 
 #include <print>
 
