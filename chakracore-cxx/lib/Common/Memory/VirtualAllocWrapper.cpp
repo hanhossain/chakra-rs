@@ -24,7 +24,6 @@ void * VirtualAllocWrapper::AllocPages(void * lpAddress, size_t pageCount, uint3
         address = VirtualAlloc(lpAddress, dwSize, allocationType, protectFlags);
         if (address == nullptr)
         {
-            MemoryOperationLastError::RecordLastError();
             return nullptr;
         }
     }
@@ -226,10 +225,6 @@ void * PreReservedVirtualAllocWrapper::AllocPages(void * lpAddress, size_t pageC
             //Check if the region is not already in MEM_COMMIT state.
             MEMORY_BASIC_INFORMATION memBasicInfo;
             size_t bytes = VirtualQuery(addressToReserve, &memBasicInfo, sizeof(memBasicInfo));
-            if (bytes == 0)
-            {
-                MemoryOperationLastError::RecordLastError();
-            }
             if (bytes == 0
                 || memBasicInfo.RegionSize < requestedNumOfSegments * AutoSystemInfo::Data.GetAllocationGranularityPageSize()
                 || memBasicInfo.State == MEM_COMMIT)
@@ -263,10 +258,6 @@ void * PreReservedVirtualAllocWrapper::AllocPages(void * lpAddress, size_t pageC
         {
             {
                 allocatedAddress = static_cast<char*>(VirtualAlloc(addressToReserve, dwSize, MEM_COMMIT, protectFlags));
-                if (allocatedAddress == nullptr)
-                {
-                    MemoryOperationLastError::RecordLastError();
-                }
             }
         }
         else

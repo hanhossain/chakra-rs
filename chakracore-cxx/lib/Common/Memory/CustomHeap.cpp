@@ -258,11 +258,7 @@ Allocation* Heap<TAlloc, TPreReservedAlloc>::Alloc(size_t bytes, ushort pdataCou
 #if defined(DBG)
         MEMORY_BASIC_INFORMATION memBasicInfo;
         size_t resultBytes = VirtualQueryEx(page->address, &memBasicInfo, sizeof(memBasicInfo));
-        if (resultBytes == 0)
-        {
-            MemoryOperationLastError::RecordLastError();
-        }
-        else
+        if (resultBytes != 0)
         {
             Assert(memBasicInfo.Protect == PAGE_EXECUTE_READ);
         }
@@ -407,11 +403,7 @@ Allocation* Heap<TAlloc, TPreReservedAlloc>::AllocLargeObject(size_t bytes, usho
 #if defined(DBG)
     MEMORY_BASIC_INFORMATION memBasicInfo;
     size_t resultBytes = VirtualQueryEx(address, &memBasicInfo, sizeof(memBasicInfo));
-    if (resultBytes == 0)
-    {
-        MemoryOperationLastError::RecordLastError();
-    }
-    else
+    if (resultBytes != 0)
     {
         Assert(memBasicInfo.Protect == PAGE_EXECUTE_READ);
     }
@@ -788,7 +780,6 @@ bool Heap<TAlloc, TPreReservedAlloc>::FreeAllocation(Allocation* object)
             char* localAddr = this->codePageAllocators->AllocLocal(object->address, object->size, page->segment);
             if (!localAddr)
             {
-                MemoryOperationLastError::RecordError(JSERR_FatalMemoryExhaustion);
                 return false;
             }
             FillDebugBreak(reinterpret_cast<uint8_t*>(localAddr), object->size);
@@ -855,7 +846,6 @@ void Heap<TAlloc, TPreReservedAlloc>::FreeAllocationHelper(Allocation* object, B
     }
     else
     {
-        MemoryOperationLastError::RecordError(JSERR_FatalMemoryExhaustion);
         return;
     }
     ;
