@@ -7,10 +7,6 @@ struct ArenaMemoryBlock;
 template <typename TVirtualAlloc>
 class PageAllocatorBase;
 class VirtualAllocWrapper;
-template <typename TVirtualAlloc>
-class SegmentBase;
-template<typename TVirtualAlloc>
-class PageSegmentBase;
 typedef PageAllocatorBase<VirtualAllocWrapper> PageAllocator;
 
 // Basic data layout of arena allocators. This data should be all that is needed
