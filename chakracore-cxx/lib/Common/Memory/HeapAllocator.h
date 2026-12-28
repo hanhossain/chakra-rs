@@ -310,5 +310,5 @@ operator delete(void * obj, Memory::NoCheckHeapAllocator * alloc, char * (Memory
 // Free routine where we don't care about following C++ semantics (e.g. calling the destructor)
 inline void HeapFree(void* obj, size_t size)
 {
-    AllocatorFree(&HeapAllocator::Instance, &HeapAllocator::Free, obj, size);
+    AllocatorFree(&Memory::HeapAllocator::Instance, &Memory::HeapAllocator::Free, obj, size);
 }
