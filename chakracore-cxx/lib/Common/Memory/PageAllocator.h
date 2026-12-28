@@ -12,5 +12,3 @@
 #include "DataStructures/BitVector.h"
 #include "DataStructures/FixedBitVector.h"
 #include "Core/SysInfo.h"
-
-#include "Memory/PageSegmentBase.h"
