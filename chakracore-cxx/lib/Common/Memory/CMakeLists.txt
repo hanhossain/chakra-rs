@@ -22,12 +22,14 @@ set (CCM_SOURCE_FILES ${CCM_SOURCE_FILES}
     HeapBucket.cpp
     HeapInfo.cpp
     HeapInfoManager.cpp
+    HeapPageAllocator.cpp
     IdleDecommitPageAllocator.cpp
     LargeHeapBlock.cpp
     LargeHeapBucket.cpp
         MarkContext.cpp
     MemoryTracking.cpp
     PageAllocator.cpp
+    PageAllocatorBaseCommon.cpp
     Recycler.cpp
     RecyclerHeuristic.cpp
     RecyclerObjectGraphDumper.cpp
