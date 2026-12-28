@@ -17,6 +17,9 @@
         dst = src;                                                                                                     \
     }
 
+/// Number of pages per page segment (32 pages) reserved for xdata.
+static constexpr unsigned int XDATA_RESERVE_PAGE_COUNT = 2;
+
 namespace Memory {
 template <typename T>
 HeapPageAllocator<T>::HeapPageAllocator(AllocationPolicyManager *policyManager, bool allocXdata, bool excludeGuardPages,
