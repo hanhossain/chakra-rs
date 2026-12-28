@@ -17,9 +17,3 @@
 #include "Memory/PageAllocation.h"
 #include "Memory/PageAllocatorBase.h"
 #include "Memory/HeapPageAllocator.h"
-#include "Memory/SegmentBase.h"
-
-namespace Memory
-{
-typedef void* FunctionTableHandle;
-}
