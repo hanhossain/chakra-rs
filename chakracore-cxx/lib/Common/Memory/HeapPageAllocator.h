@@ -1,4 +1,5 @@
 #pragma once
+#include "Interface/CommonDefines.h"
 #include "Interface/EnumHelp.h"
 #include "Memory/PageAllocatorBase.h"
 
