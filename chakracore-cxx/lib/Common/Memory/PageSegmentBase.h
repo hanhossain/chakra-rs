@@ -25,19 +25,13 @@ public:
 
     typedef BVStatic<MaxPageCount> PageBitVector;
 
-    uint GetAvailablePageCount() const
-    {
-        size_t availablePageCount = Base::GetAvailablePageCount();
-        Assert(availablePageCount < std::numeric_limits<uint32_t>::max());
-        return static_cast<uint>(availablePageCount);
-    }
-
+    uint GetAvailablePageCount() const;
     void Prime();
 #ifdef PAGEALLOCATOR_PROTECT_FREEPAGE
     bool Initialize(uint32_t allocFlags, bool excludeGuardPages);
 #endif
-    uint GetFreePageCount() const { return freePageCount; }
-    uint GetDecommitPageCount() const { return decommitPageCount; }
+    uint GetFreePageCount() const;
+    uint GetDecommitPageCount() const;
 
     static bool IsAllocationPageAligned(char* address, size_t pageCount, uint *nextIndex = nullptr);
 
@@ -70,66 +64,24 @@ public:
     template <bool notPageAligned>
     char * DoAllocDecommitPages(uint pageCount);
     uint GetMaxPageCount();
-
     size_t DecommitFreePages(size_t pageToDecommit);
-
-    bool IsEmpty() const
-    {
-        return this->freePageCount == this->GetAvailablePageCount();
-    }
+    bool IsEmpty() const;
 
     //
     // If a segment has decommitted pages - then it's not considered full as allocations can take place from it
     // However, if secondary allocations cannot be made from it - it's considered full nonetheless
     //
-    bool IsFull() const
-    {
-        return (this->freePageCount == 0 && !ShouldBeInDecommittedList()) ||
-            (this->secondaryAllocator != nullptr && !this->secondaryAllocator->CanAllocate());
-    }
-
-    bool IsAllDecommitted() const
-    {
-        return this->GetAvailablePageCount() == this->decommitPageCount;
-    }
-
-    bool ShouldBeInDecommittedList() const
-    {
-        return this->decommitPageCount != 0;
-    }
-
-    bool IsFreeOrDecommitted(void* address, uint pageCount) const
-    {
-        Assert(this->IsInSegment(address));
-
-        uint base = GetBitRangeBase(address);
-        return this->TestRangeInDecommitPagesBitVector(base, pageCount) || this->TestRangeInFreePagesBitVector(base, pageCount);
-    }
-
-    bool IsFreeOrDecommitted(void* address) const
-    {
-        Assert(this->IsInSegment(address));
-
-        uint base = GetBitRangeBase(address);
-        return this->TestInDecommitPagesBitVector(base) || this->TestInFreePagesBitVector(base);
-    }
-
-    PageBitVector GetUnAllocatedPages() const
-    {
-        PageBitVector unallocPages = freePages;
-        unallocPages.Or(&decommitPages);
-        return unallocPages;
-    }
+    bool IsFull() const;
+    bool IsAllDecommitted() const;
+    bool ShouldBeInDecommittedList() const;
+    bool IsFreeOrDecommitted(void* address, uint pageCount) const;
+    bool IsFreeOrDecommitted(void* address) const;
+    PageBitVector GetUnAllocatedPages() const;
 
     //---------- Private members ---------------/
 private:
     void DecommitFreePagesInternal(uint index, uint pageCount);
-
-    uint GetBitRangeBase(void* address) const
-    {
-        uint base = ((uint)(((char *)address) - this->address)) / AutoSystemInfo::PageSize;
-        return base;
-    }
+    uint GetBitRangeBase(void* address) const;
 
     PageBitVector freePages;
     PageBitVector decommitPages;
