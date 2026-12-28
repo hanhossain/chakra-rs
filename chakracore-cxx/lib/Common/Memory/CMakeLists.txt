@@ -38,6 +38,7 @@ set (CCM_SOURCE_FILES ${CCM_SOURCE_FILES}
     RecyclerSweep.cpp
     RecyclerSweepManager.cpp
     RecyclerWriteBarrierManager.cpp
+    SegmentBase.cpp
     SmallFinalizableHeapBlock.cpp
     SmallFinalizableHeapBucket.cpp
     SmallHeapBlockAllocator.cpp
