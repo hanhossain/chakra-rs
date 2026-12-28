@@ -1,6 +1,8 @@
 #pragma once
-#include "PageAllocatorBaseCommon.h"
 #include "DataStructures/DList.h"
+#include "PageAllocatorBaseCommon.h"
+
+class AllocationPolicyManager;
 
 namespace Memory {
 class SecondaryAllocator;
@@ -382,29 +384,9 @@ public:
     size_t GetNumberOfSegments() const { return this->numberOfSegments; }
 
 private:
-    bool RequestAlloc(size_t byteCount) {
-        if (disableAllocationOutOfMemory) {
-            return false;
-        }
-
-        if (policyManager != nullptr) {
-            return policyManager->RequestAlloc(byteCount);
-        }
-
-        return true;
-    }
-
-    void ReportExternalAlloc(size_t byteCount) {
-        if (policyManager != nullptr) {
-            policyManager->RequestAlloc(byteCount, true);
-        }
-    }
-
-    void ReportFree(size_t byteCount) {
-        if (policyManager != nullptr) {
-            policyManager->ReportFree(byteCount);
-        }
-    }
+    bool RequestAlloc(size_t byteCount);
+    void ReportExternalAlloc(size_t byteCount);
+    void ReportFree(size_t byteCount);
 
     template <typename T>
     void ReleaseSegmentList(DListBase<T> *segmentList);
@@ -423,14 +405,6 @@ protected:
     void LogRecommitPages(size_t pageCount);
     void LogDecommitPages(size_t pageCount);
 
-    void ReportFailure(size_t byteCount) {
-        if (this->stopAllocationOnOutOfMemory) {
-            this->disableAllocationOutOfMemory = true;
-        }
-
-        if (policyManager != nullptr) {
-            policyManager->ReportFailure(byteCount);
-        }
-    }
+    void ReportFailure(size_t byteCount);
 };
 } // namespace Memory
