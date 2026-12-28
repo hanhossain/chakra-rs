@@ -4,6 +4,7 @@
 //-------------------------------------------------------------------------------------------------------
 #pragma once
 #include "Core/Output.h"
+#include "DataStructures/UnitBitVector.h"
 
 typedef  BVUnit64 SparseBVUnit;
 

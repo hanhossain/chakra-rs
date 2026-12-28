@@ -6,6 +6,7 @@
 #include "Base/CallInfo.h"
 #include "Base/ThreadConfiguration.h"
 #include "Memory/DefaultRecyclerCollectionWrapper.h"
+#include "Memory/VirtualAllocWrapper.h"
 
 #include <cstdint>
 

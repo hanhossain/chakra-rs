@@ -2,6 +2,10 @@
 #include "HeapPageAllocator.h"
 
 namespace Memory {
+#if ENABLE_NATIVE_CODEGEN
+class PreReservedVirtualAllocWrapper;
+#endif
+
 /*
  * A Page Allocation is an allocation made by a page allocator
  * This has a base address, and tracks the number of pages that

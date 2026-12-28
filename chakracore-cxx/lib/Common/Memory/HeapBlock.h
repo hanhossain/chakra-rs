@@ -37,7 +37,8 @@ class MarkContext;
 class VirtualAllocWrapper;
 struct FreeObject;
 
-template<typename TVirtualAlloc> class PageSegmentBase;
+template <typename TVirtualAlloc> class SegmentBase;
+template <typename TVirtualAlloc> class PageSegmentBase;
 
 #if defined(RECYCLER_MEMORY_VERIFY) || defined(MEMSPECT_TRACKING)
 #define RECYCLER_TRACK_NATIVE_ALLOCATED_OBJECTS

@@ -1,6 +1,7 @@
 #include "SegmentBase.h"
 
 #include "SecondaryAllocator.h"
+#include "VirtualAllocWrapper.h"
 
 namespace Memory {
 SegmentBaseCommon::SegmentBaseCommon(PageAllocatorBaseCommon *allocator) : allocator(allocator) {}
