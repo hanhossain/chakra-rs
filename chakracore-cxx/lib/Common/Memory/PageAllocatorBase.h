@@ -1,5 +1,6 @@
 #pragma once
 #include "PageAllocatorBaseCommon.h"
+#include "DataStructures/DList.h"
 
 namespace Memory {
 class SecondaryAllocator;
