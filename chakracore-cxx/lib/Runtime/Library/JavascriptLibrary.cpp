@@ -27,8 +27,13 @@
 #include "Library/StackScriptFunction.h"
 #include "Memory/Arena/CacheAllocator.h"
 
-namespace Js
-{
+namespace Js {
+#if ENABLE_COPYONACCESS_ARRAY
+bool CacheForCopyOnAccessArraySegments::IsNotFull() const {
+    return count < (uint32_t) CONFIG_FLAG(CopyOnAccessArraySegmentCacheSize);
+}
+#endif
+
     SimplePropertyDescriptor const JavascriptLibrary::SharedFunctionPropertyDescriptors[2] =
     {
         SimplePropertyDescriptor(BuiltInPropertyRecords::prototype, _no_write_barrier_tag(), PropertyWritable),

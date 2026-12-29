@@ -37,17 +37,11 @@ namespace Wasm {
         static uint32_t GetMaxGlobals() { return MaxGlobals; }
         static uint32_t GetMaxDataSegments() { return MaxDataSegments; }
         static uint32_t GetMaxElementSegments() { return MaxElementSegments; }
-        static uint32_t GetMaxTableSize() { return CONFIG_FLAG(WasmMaxTableSize); }
+        static uint32_t GetMaxTableSize();
         static uint32_t GetMaxStringSize() { return MaxStringSize; }
         static uint32_t GetMaxFunctionLocals() { return MaxFunctionLocals; }
         static uint32_t GetMaxFunctionParams() { return MaxFunctionParams; }
-        static uint32_t GetMaxFunctionReturns() {
-            if (CONFIG_FLAG(WasmMultiValue))
-            {
-                return MaxFunctionReturns;
-            }
-            return 1;
-        }
+        static uint32_t GetMaxFunctionReturns();
         static unsigned long GetMaxBrTableElems() { return MaxBrTableElems; }
         static uint32_t GetMaxMemoryInitialPages() { return MaxMemoryInitialPages; }
         static uint32_t GetMaxMemoryMaximumPages() { return MaxMemoryMaximumPages; }

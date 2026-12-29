@@ -7,6 +7,7 @@ add_library (Chakra.WasmReader OBJECT
     WasmElementSegment.cpp
     WasmFunctionInfo.cpp
     WasmGlobal.cpp
+    WasmLimits.cpp
     WasmSection.cpp
     WasmSignature.cpp
     )
