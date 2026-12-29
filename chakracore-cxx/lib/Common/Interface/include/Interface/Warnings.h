@@ -10,8 +10,6 @@
 // Warnings that we don't care about
 #pragma warning(disable: 4100)  // unreferenced formal parameter
 
-#pragma warning(disable: 4324)  // structure was padded due to alignment specifier
-
 // warnings caused by normal optimizations
 #if DBG
 #else // DBG
