@@ -205,6 +205,10 @@ if (CMAKE_BUILD_TYPE STREQUAL Debug)
         RECYCLER_STRESS
         # Flag to control availability of other flags to control regex debugging, tracing, profiling, etc.
         ENABLE_REGEX_CONFIG_OPTIONS=1
+        BYTECODE_TESTING
+        RECYCLER_NO_PAGE_REUSE
+        VALIDATE_ARRAY
+        ENABLE_ENTRYPOINT_CLEANUP_TRACE=1
     )
 else ()
     add_compile_definitions(NDEBUG DBG_DUMP=0)

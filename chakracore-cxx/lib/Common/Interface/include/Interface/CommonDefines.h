@@ -12,27 +12,6 @@
 #include "Interface/Warnings.h"
 #include "Interface/ChakraCoreVersion.h"
 
-//----------------------------------------------------------------------------------------------------
-// Debug and fretest features
-//----------------------------------------------------------------------------------------------------
-
-//----------------------------------------------------------------------------------------------------
-// Debug only features
-//----------------------------------------------------------------------------------------------------
-#ifdef DEBUG
-#define BYTECODE_TESTING
-
-// currently depends on io.h
-#define RECYCLER_NO_PAGE_REUSE
-#endif
-
-#ifdef DBG
-#define VALIDATE_ARRAY
-#define ENABLE_ENTRYPOINT_CLEANUP_TRACE 1
-
-// xplat-todo: Do we need dump generation for non-Win32 platforms?
-#endif
-
 #if DBG_DUMP
 #define INLINE_CACHE_STATS
 #define FIELD_ACCESS_STATS

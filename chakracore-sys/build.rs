@@ -100,6 +100,10 @@ fn main() {
         // Flag to control availability of other flags to control regex debugging, tracing, profiling, etc.
         cxx_bridge.define("ENABLE_REGEX_CONFIG_OPTIONS", Some("1"));
         cxx_bridge.define("EXCEPTION_CHECK", None);
+        cxx_bridge.define("BYTECODE_TESTING", None);
+        cxx_bridge.define("RECYCLER_NO_PAGE_REUSE", None);
+        cxx_bridge.define("VALIDATE_ARRAY", None);
+        cxx_bridge.define("ENABLE_ENTRYPOINT_CLEANUP_TRACE", Some("1"));
     } else {
         cxx_bridge.define("DBG_DUMP", Some("0"));
     }
