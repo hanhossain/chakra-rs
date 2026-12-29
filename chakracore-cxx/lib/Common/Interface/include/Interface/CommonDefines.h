@@ -13,22 +13,6 @@
 #include "Interface/ChakraCoreVersion.h"
 
 #if DBG_DUMP
-#define INLINE_CACHE_STATS
-#define FIELD_ACCESS_STATS
-#define MISSING_PROPERTY_STATS
-#define MEMSPECT_TRACKING
-// Needs to compile in debug mode
-// Just needs strings converted
-
-#define RECYCLER_SLOW_CHECK_ENABLED          // This can be disabled to speed up the debug build's GC
-#define RECYCLER_FINALIZE_CHECK
-#define RECYCLER_FREE_MEM_FILL
-#define RECYCLER_DUMP_OBJECT_GRAPH
-#define RECYCLER_MEMORY_VERIFY
-#define RECYCLER_ZERO_MEM_CHECK
-#define RECYCLER_TRACE
-#define RECYCLER_VERIFY_MARK
-
 #define PAGEALLOCATOR_PROTECT_FREEPAGE
 #define ARENA_MEMORY_VERIFY
 #define SEPARATE_ARENA

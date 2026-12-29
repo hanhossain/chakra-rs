@@ -104,6 +104,18 @@ fn main() {
         cxx_bridge.define("RECYCLER_NO_PAGE_REUSE", None);
         cxx_bridge.define("VALIDATE_ARRAY", None);
         cxx_bridge.define("ENABLE_ENTRYPOINT_CLEANUP_TRACE", Some("1"));
+        cxx_bridge.define("INLINE_CACHE_STATS", None);
+        cxx_bridge.define("FIELD_ACCESS_STATS", None);
+        cxx_bridge.define("MISSING_PROPERTY_STATS", None);
+        cxx_bridge.define("MEMSPECT_TRACKING", None);
+        cxx_bridge.define("RECYCLER_SLOW_CHECK_ENABLED", None);
+        cxx_bridge.define("RECYCLER_FINALIZE_CHECK", None);
+        cxx_bridge.define("RECYCLER_FREE_MEM_FILL", None);
+        cxx_bridge.define("RECYCLER_DUMP_OBJECT_GRAPH", None);
+        cxx_bridge.define("RECYCLER_MEMORY_VERIFY", None);
+        cxx_bridge.define("RECYCLER_ZERO_MEM_CHECK", None);
+        cxx_bridge.define("RECYCLER_TRACE", None);
+        cxx_bridge.define("RECYCLER_VERIFY_MARK", None);
     } else {
         cxx_bridge.define("DBG_DUMP", Some("0"));
     }
