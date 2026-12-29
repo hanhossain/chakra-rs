@@ -4,6 +4,7 @@
 //-------------------------------------------------------------------------------------------------------
 
 #pragma once
+#include "Memory/RecyclerHeapObjectInfo.h"
 
 template <class TBlockAttributes>
 void

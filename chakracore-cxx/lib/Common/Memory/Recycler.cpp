@@ -5459,25 +5459,6 @@ bool Recycler::DoExternalAllocation(size_t size, const std::function<bool()> &ex
     return false;
 }
 
-size_t RecyclerHeapObjectInfo::GetSize() const {
-    Assert(m_heapBlock);
-
-    size_t size;
-    if (isUsingLargeHeapBlock) {
-        size = m_largeHeapBlockHeader->objectSize;
-    } else {
-        // All small heap block types have the same layout for the object size field.
-        size = static_cast<SmallHeapBlock *>(m_heapBlock)->GetObjectSize();
-    }
-
-#ifdef RECYCLER_MEMORY_VERIFY
-    if (m_recycler->VerifyEnabled()) {
-        size -= *reinterpret_cast<size_t *>(static_cast<char *>(m_address) + size - sizeof(size_t));
-    }
-#endif
-    return size;
-}
-
 template char *Recycler::AllocWithAttributesInlined<static_cast<Memory::ObjectInfoBits>(32), false>(size_t);
 } // namespace Memory
 

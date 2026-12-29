@@ -32,6 +32,7 @@ set (CCM_SOURCE_FILES ${CCM_SOURCE_FILES}
     PagePool.cpp
     PageSegmentBase.cpp
     Recycler.cpp
+    RecyclerHeapObjectInfo.cpp
     RecyclerHeuristic.cpp
     RecyclerObjectGraphDumper.cpp
     RecyclerPageAllocator.cpp
