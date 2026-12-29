@@ -1665,16 +1665,6 @@ private:
     CollectedRecyclerWeakRefHeapBlock() : HeapBlock(BlockTypeCount) { isPendingConcurrentSweep = false; }
 };
 
-class AutoIdleDecommit {
-public:
-    AutoIdleDecommit(Recycler *recycler) : recycler(recycler) { recycler->EnterIdleDecommit(); }
-
-    ~AutoIdleDecommit() { recycler->LeaveIdleDecommit(); }
-
-private:
-    Recycler *recycler;
-};
-
 template <typename SmallHeapBlockAllocatorType>
 void Recycler::AddSmallAllocator(SmallHeapBlockAllocatorType *allocator, size_t sizeCat) {
     this->GetDefaultHeapInfo()->AddSmallAllocator(allocator, sizeCat);
