@@ -5498,6 +5498,39 @@ void Recycler::VerifyFinalize() {
 #endif
 }
 #endif
+
+bool Recycler::DoExternalAllocation(size_t size, const std::function<bool()> &externalAllocFunc) {
+    // Request external memory allocation
+    if (!RequestExternalMemoryAllocation(size)) {
+        // Attempt to free some memory then try again
+        CollectNow<CollectOnTypedArrayAllocation>();
+        if (!RequestExternalMemoryAllocation(size)) {
+            return false;
+        }
+    }
+
+    struct AutoExternalAllocation {
+        bool allocationSucceeded = false;
+        Recycler *recycler;
+        size_t size;
+
+        AutoExternalAllocation(Recycler *recycler, size_t size) : recycler(recycler), size(size) {}
+
+        // In case the externalAllocFunc throws or fails, the destructor will report the failure
+        ~AutoExternalAllocation() {
+            if (!allocationSucceeded)
+                recycler->ReportExternalMemoryFailure(size);
+        }
+    };
+
+    AutoExternalAllocation externalAllocation(this, size);
+    if (externalAllocFunc()) {
+        externalAllocation.allocationSucceeded = true;
+        return true;
+    }
+    return false;
+}
+
 size_t RecyclerHeapObjectInfo::GetSize() const {
     Assert(m_heapBlock);
 
