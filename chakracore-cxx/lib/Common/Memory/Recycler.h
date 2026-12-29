@@ -967,8 +967,6 @@ public:
 
     char *HeapAllocR(HeapInfo *eHeap, size_t size) { return RealAlloc<LeafBit, /* nothrow = */ false>(eHeap, size); }
 
-    void HeapFree(HeapInfo *eHeap, void *candidate);
-
     void EnumerateObjects(ObjectInfoBits infoBits, void (*CallBackFunction)(void *address, size_t size));
 
     void RootAddRef(void *obj, uint *count = nullptr);
@@ -1859,8 +1857,6 @@ struct ForceLeafAllocator<RecyclerNonLeafAllocator> {
 _Ret_notnull_ inline void *operator new(size_t byteSize, Recycler *alloc, HeapInfo *heapInfo) {
     return alloc->HeapAllocR(heapInfo, byteSize);
 }
-
-inline void operator delete(void *obj, Recycler *alloc, HeapInfo *heapInfo) { alloc->HeapFree(heapInfo, obj); }
 
 template <ObjectInfoBits infoBits>
 _Ret_notnull_ void *operator new(size_t byteSize, Recycler *recycler, const InfoBitsWrapper<infoBits> &) {
