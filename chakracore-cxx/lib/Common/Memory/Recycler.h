@@ -18,7 +18,6 @@
 #include <string_view>
 
 #include "RecyclerWaitReason.h"
-#include "Memory/ArenaAllocator.h"
 #include "DataStructures/SimpleHashTable.h"
 #include "Memory/RecyclerWriteBarrierManager.h"
 #include "Memory/MarkContextWrapper.h"

@@ -8,7 +8,6 @@
 #pragma once
 #include "DataStructures/BaseDictionary.h"
 #include "DataStructures/SList.h"
-#include "Memory/ArenaAllocator.h"
 
 namespace Js
 {

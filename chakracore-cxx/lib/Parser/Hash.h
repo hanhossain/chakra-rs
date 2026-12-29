@@ -4,7 +4,6 @@
 //-------------------------------------------------------------------------------------------------------
 #pragma once
 #include <string>
-#include "Memory/ArenaAllocator.h"
 #include "Codex/Utf8Codex.h"
 
 // StaticSym contains a string literal at the end (flexible array) and is
