@@ -146,7 +146,6 @@ Recycler::Recycler(AllocationPolicyManager *policyManager, IdleDecommitPageAlloc
 #ifdef RECYCLER_FINALIZE_CHECK
     collectionStats.finalizeCount = 0;
 #endif
-    RecyclerMemoryTracking::ReportRecyclerCreate(this);
 #if DBG_DUMP
     forceTraceMark = false;
 #endif
@@ -973,8 +972,6 @@ bool Recycler::AllowNativeCodeBumpAllocation() {
 void Recycler::TrackNativeAllocatedMemoryBlock(Recycler *recycler, void *memBlock, size_t sizeCat) {
     Assert(HeapInfo::IsAlignedSize(sizeCat));
     Assert(HeapInfo::IsSmallObject(sizeCat));
-
-    RecyclerMemoryTracking::ReportAllocation(recycler, memBlock, sizeCat);
 #ifdef RECYCLER_MEMORY_VERIFY
     AssertMsg(!recycler->VerifyEnabled(),
               "Why did we register allocation tracking callback if all allocations are forced to slow path?");
@@ -5431,8 +5428,6 @@ void Recycler::ClearObjectBeforeCollectCallbacks() {
 }
 
 void Recycler::NotifyFree(char *address, size_t size) {
-    RecyclerMemoryTracking::ReportFree(this, address, size);
-
 #ifdef RECYCLER_MEMORY_VERIFY
     if (this->VerifyEnabled()) {
         VerifyCheckPad(address, size);

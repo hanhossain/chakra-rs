@@ -17,39 +17,5 @@ class VirtualAllocWrapper;
 template <typename TVirtualAlloc>
 class PageAllocatorBase;
 
-class ArenaMemoryTracking
-{
-public:
-    static void Activate();
-    static void ArenaCreated(Allocator *arena,  const char16_t* name);
-    static void ArenaDestroyed(Allocator *arena);
-    static void ReportAllocation(Allocator *arena, void *address, size_t size);
-    static void ReportReallocation(Allocator *arena, void *address, size_t existingSize, size_t newSize);
-    static void ReportFree(Allocator *arena, void *address, size_t size);
-    static void ReportFreeAll(Allocator *arena);
-};
-
 class Recycler;
-
-class RecyclerMemoryTracking
-{
-public:
-    static bool IsActive();
-    static void Activate();
-    static void ReportRecyclerCreate(Recycler * recycler);
-    static void ReportRecyclerDestroy(Recycler * recycler);
-    static void ReportAllocation(Recycler * recycler, void *address, size_t size);
-    static void ReportFree(Recycler * recycler, void *address, size_t size);
-    static void ReportUnallocated(Recycler * recycler, void* address, void *endAddress, size_t sizeCat);
-};
-
-class PageTracking
-{
-public:
-    static void Activate();
-    static void PageAllocatorCreated(PageAllocatorBase<VirtualAllocWrapper> *pageAllocator);
-    static void PageAllocatorDestroyed(PageAllocatorBase<VirtualAllocWrapper> *pageAllocator);
-    static void ReportAllocation(PageAllocatorBase<VirtualAllocWrapper> *pageAllocator, void *address, size_t size);
-    static void ReportFree(PageAllocatorBase<VirtualAllocWrapper> *pageAllocator, void *address, size_t size);
-};
 }

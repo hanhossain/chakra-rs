@@ -142,8 +142,6 @@ PageAllocatorBase<TVirtualAlloc>::PageAllocatorBase(AllocationPolicyManager * po
     this->verifyEnabled = false;
     this->disablePageReuse = false;
 #endif
-
-    PageTracking::PageAllocatorCreated(reinterpret_cast<PageAllocatorBase<VirtualAllocWrapper>*>(this));
 }
 
 template<typename TVirtualAlloc>
@@ -165,8 +163,6 @@ PageAllocatorBase<TVirtualAlloc>::~PageAllocatorBase()
     ReleaseSegmentList(&emptySegments);
     ReleaseSegmentList(&decommitSegments);
     ReleaseSegmentList(&largeSegments);
-
-    PageTracking::PageAllocatorDestroyed(reinterpret_cast<PageAllocatorBase<VirtualAllocWrapper>*>(this));
 }
 
 template<typename TVirtualAlloc>
@@ -588,8 +584,6 @@ PageAllocatorBase<TVirtualAlloc>::AllocSegment(size_t pageCount)
 
     LogAllocSegment(segment);
     LogAllocPages(segment->GetPageCount());
-
-    PageTracking::ReportAllocation(reinterpret_cast<PageAllocatorBase<VirtualAllocWrapper>*>(this), segment->GetAddress(), AutoSystemInfo::PageSize * segment->GetPageCount());
 #ifdef RECYCLER_MEMORY_VERIFY
     if (verifyEnabled)
     {
@@ -742,8 +736,6 @@ PageAllocatorBase<TVirtualAlloc>::AllocPagesInternal(uint pageCount, PageSegment
         allocation = SnailAllocPages<notPageAligned>(pageCount, pageSegment);
     }
     ResumeIdleDecommit();
-
-    PageTracking::ReportAllocation(reinterpret_cast<PageAllocatorBase<VirtualAllocWrapper>*>(this), allocation, AutoSystemInfo::PageSize * pageCount);
 
     if (!notPageAligned)
     {
@@ -944,7 +936,6 @@ PageAllocatorBase<TVirtualAlloc>::ReleaseSegment(SegmentBase<TVirtualAlloc> * se
         return;
     }
 #endif
-    PageTracking::ReportFree(reinterpret_cast<PageAllocatorBase<VirtualAllocWrapper>*>(this), segment->GetAddress(), AutoSystemInfo::PageSize * segment->GetPageCount());
     LogFreePages(segment->GetPageCount());
     LogFreeSegment(segment);
     largeSegments.RemoveElement(&NoThrowNoMemProtectHeapAllocator::Instance, segment);
@@ -977,8 +968,6 @@ PageAllocatorBase<TVirtualAlloc>::ReleasePages(void * address, uint pageCount, v
         return;
     }
 #endif
-
-    PageTracking::ReportFree(reinterpret_cast<PageAllocatorBase<VirtualAllocWrapper>*>(this), address, AutoSystemInfo::PageSize * pageCount);
 
     DListBase<PageSegmentBase<TVirtualAlloc>> * fromSegmentList = GetSegmentList(segment);
     Assert(fromSegmentList != nullptr);

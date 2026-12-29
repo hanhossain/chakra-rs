@@ -417,11 +417,6 @@ HeapInfo::~HeapInfo()
     MediumNormalWithBarrierHeapBucket::DeleteHeapBlockList(this->newMediumNormalWithBarrierHeapBlockList, recycler);
     MediumFinalizableWithBarrierHeapBucket::DeleteHeapBlockList(this->newMediumFinalizableWithBarrierHeapBlockList, recycler);
     MediumFinalizableHeapBucket::DeleteHeapBlockList(this->newMediumFinalizableHeapBlockList, recycler);
-
-    // We do this here, instead of in the Recycler destructor, because the above stuff may
-    // generate additional tracking events, particularly ReportUnallocated.
-    // Arguably we shouldn't report these things as ReportUnallocated...
-    RecyclerMemoryTracking::ReportRecyclerDestroy(recycler);
 }
 
 void

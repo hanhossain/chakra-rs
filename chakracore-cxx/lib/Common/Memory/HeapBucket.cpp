@@ -246,9 +246,6 @@ HeapBucketT<TBlockType>::IntegrateBlock(char * blockAddress, PageSegmentBase<Vir
 #endif
 
     recycler->autoHeap.uncollectedAllocBytes += heapBlock->GetAndClearLastFreeCount() * heapBlock->GetObjectSize();
-    RecyclerMemoryTracking::ReportAllocation(recycler, blockAddress, heapBlock->GetObjectSize() * heapBlock->GetObjectCount());
-    ;
-    ;
 
     if (heapBlock->IsLargeHeapBlock())
     {
