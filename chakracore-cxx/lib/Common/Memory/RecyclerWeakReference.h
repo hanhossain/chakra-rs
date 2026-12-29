@@ -70,25 +70,6 @@ public:
 
 };
 
-template <class T>
-class WeakReferenceCache
-{
-private:
-    RecyclerWeakReference<T> * weakReference;
-public:
-    WeakReferenceCache() : weakReference(nullptr) {};
-    RecyclerWeakReference<T> * GetWeakReference(Recycler * recycler)
-    {
-        RecyclerWeakReference<T> * weakRef = this->weakReference;
-        if (weakRef == nullptr)
-        {
-            weakRef = recycler->CreateWeakReferenceHandle((T*)this);
-            this->weakReference = weakRef;
-        }
-        return weakRef;
-    }
-};
-
 ///
 /// Hashtable class that maps strong references to weak references
 /// This is slightly unique in that the weak reference is a complete entry in the hashtable
