@@ -46,8 +46,6 @@ public:
             memBlock = recycler->SmallAllocatorAlloc<attributes>(&allocator, sizeCat, size);
             Assert(memBlock != nullptr);
         }
-
-        RecyclerMemoryTracking::ReportAllocation(this->recycler, memBlock, sizeof(T));
 #ifdef RECYCLER_MEMORY_VERIFY
         recycler->FillCheckPad(memBlock, sizeof(T), sizeCat);
 #endif
@@ -89,7 +87,6 @@ public:
 
     static void TrackNativeAllocatedObject(Recycler * recycler, void * memBlock, size_t sizeCat)
     {
-        RecyclerMemoryTracking::ReportAllocation(recycler, memBlock, sizeof(T));
 #ifdef RECYCLER_MEMORY_VERIFY
         recycler->FillCheckPad(memBlock, sizeof(T), sizeCat, true);
 #endif

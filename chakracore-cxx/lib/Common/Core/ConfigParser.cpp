@@ -32,24 +32,4 @@ void ConfigParser::ProcessConfiguration()
     }
 
     ForcedMemoryConstraint::Apply();
-
-#ifdef MEMSPECT_TRACKING
-    bool all = false;
-    if (Js::Configuration::Global.flags.Memspect.IsEnabled(Js::AllPhase))
-    {
-        all = true;
-    }
-    if (all || Js::Configuration::Global.flags.Memspect.IsEnabled(Js::RecyclerPhase))
-    {
-        RecyclerMemoryTracking::Activate();
-    }
-    if (all || Js::Configuration::Global.flags.Memspect.IsEnabled(Js::PageAllocatorPhase))
-    {
-        PageTracking::Activate();
-    }
-    if (all || Js::Configuration::Global.flags.Memspect.IsEnabled(Js::ArenaPhase))
-    {
-        ArenaMemoryTracking::Activate();
-    }
-#endif
 }

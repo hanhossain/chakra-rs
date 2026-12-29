@@ -21,7 +21,6 @@ Memory::ArenaAllocatorBase<TFreeListPolicy, ObjectAlignmentBitShiftArg, RequireO
 #if DBG
     needsDelayFreeList = false;
 #endif
-    ArenaMemoryTracking::ArenaCreated(this, name);
 }
 
 template <class TFreeListPolicy, std::size_t ObjectAlignmentBitShiftArg, bool RequireObjectAlignment,
@@ -35,8 +34,6 @@ template <class TFreeListPolicy, size_t ObjectAlignmentBitShiftArg, bool Require
 Memory::ArenaAllocatorBase<TFreeListPolicy, ObjectAlignmentBitShiftArg, RequireObjectAlignment,
                            MaxObjectSize>::~ArenaAllocatorBase() {
     Assert(!lockBlockList);
-    ArenaMemoryTracking::ReportFreeAll(this);
-    ArenaMemoryTracking::ArenaDestroyed(this);
 
     if (!pageAllocator->IsClosed()) {
         ReleasePageMemory();
@@ -84,7 +81,6 @@ void Memory::ArenaAllocatorBase<TFreeListPolicy, ObjectAlignmentBitShiftArg, Req
     Assert(!lockBlockList);
 
     freeList = TFreeListPolicy::Reset(freeList);
-    ArenaMemoryTracking::ReportFreeAll(this);
 
     if (this->blockState == 1) {
         Assert(this->bigBlocks != nullptr && this->fullBlocks == nullptr && this->mallocBlocks == nullptr &&
@@ -103,7 +99,6 @@ void Memory::ArenaAllocatorBase<TFreeListPolicy, ObjectAlignmentBitShiftArg, Req
                                 MaxObjectSize>::Clear() {
     ASSERT_THREAD();
     Assert(!lockBlockList);
-    ArenaMemoryTracking::ReportFreeAll(this);
 
     freeList = TFreeListPolicy::Reset(freeList);
 #ifdef ARENA_ALLOCATOR_FREE_LIST_SIZE
@@ -188,8 +183,6 @@ char *Memory::ArenaAllocatorBase<TFreeListPolicy, ObjectAlignmentBitShiftArg, Re
         Assert(bigBlocks->GetBytes() <= cacheBlockCurrent && cacheBlockCurrent <= cacheBlockEnd);
         cacheBlockCurrent = p + nbytes;
 
-        ArenaMemoryTracking::ReportAllocation(this, p, nbytes);
-
         return (p);
     }
 
@@ -253,8 +246,6 @@ char *Memory::ArenaAllocatorBase<TFreeListPolicy, ObjectAlignmentBitShiftArg, Re
                     fullBlocks = blockp;
                 }
 
-                ArenaMemoryTracking::ReportAllocation(this, p, nbytes);
-
                 return (p);
             }
             currentLargestHole = std::max(currentLargestHole, remainingBytes);
@@ -277,8 +268,6 @@ char *Memory::ArenaAllocatorBase<TFreeListPolicy, ObjectAlignmentBitShiftArg, Re
     char *p = cacheBlockCurrent;
     Assert(p + nbytes <= cacheBlockEnd);
     cacheBlockCurrent += nbytes;
-
-    ArenaMemoryTracking::ReportAllocation(this, p, nbytes);
 
     return (p);
 }
@@ -311,8 +300,6 @@ char *Memory::ArenaAllocatorBase<TFreeListPolicy, ObjectAlignmentBitShiftArg, Re
     memoryBlock->next = this->mallocBlocks;
     this->mallocBlocks = memoryBlock;
     this->blockState = 2; // set the block state to 2 to disable the reset fast path.
-
-    ArenaMemoryTracking::ReportAllocation(this, buffer + sizeof(ArenaMemoryBlock), requestBytes);
 
     return buffer + sizeof(ArenaMemoryBlock);
 }
@@ -441,7 +428,6 @@ char *Memory::ArenaAllocatorBase<TFreeListPolicy, ObjectAlignmentBitShiftArg, Re
             this->freeListSize -= nbytes;
 #endif
 
-            ArenaMemoryTracking::ReportAllocation(this, freeObject, nbytes);
             return static_cast<char *>(freeObject);
         }
     } else {
@@ -468,8 +454,6 @@ void Memory::ArenaAllocatorBase<TFreeListPolicy, ObjectAlignmentBitShiftArg, Req
     // Since we successfully allocated, we shouldn't have integer overflow here
     size_t size = Math::Align(byteSize, ArenaAllocator::ObjectAlignment);
     Assert(size >= byteSize);
-
-    ArenaMemoryTracking::ReportFree(this, buffer, byteSize);
 
     if (buffer == cacheBlockCurrent - byteSize) {
         cacheBlockCurrent = static_cast<char *>(buffer);
@@ -542,8 +526,6 @@ Memory::ArenaAllocatorBase<TFreeListPolicy, ObjectAlignmentBitShiftArg, RequireO
     }
 
     if (nbytes < nbytesExisting) {
-        ArenaMemoryTracking::ReportReallocation(this, buffer, nbytesExisting, nbytes);
-
         Free(static_cast<char *>(buffer) + nbytes, nbytesExisting - nbytes);
         return static_cast<char *>(buffer);
     }

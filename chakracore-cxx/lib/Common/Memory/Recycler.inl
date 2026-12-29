@@ -100,8 +100,6 @@ Recycler::AllocWithAttributesInlined(size_t size)
         }
     }
 
-    RecyclerMemoryTracking::ReportAllocation(this, memBlock, size);
-
 #ifdef RECYCLER_MEMORY_VERIFY
     size_t alignedSize = HeapInfo::GetAlignedSizeNoCheck(allocSize);
 

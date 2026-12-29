@@ -62,7 +62,6 @@ SmallHeapBlockAllocator<TBlockType>::Clear()
             TrackNativeAllocatedObjects();
             lastNonNativeBumpAllocatedBlock = nullptr;
 #endif
-            RecyclerMemoryTracking::ReportUnallocated(this->heapBlock->heapBucket->heapInfo->recycler, reinterpret_cast<char*>(this->freeObjectList), this->endAddress, heapBlock->heapBucket->sizeCat);
             Assert(heapBlock->freeObjectList == nullptr);
             this->endAddress = nullptr;
         }

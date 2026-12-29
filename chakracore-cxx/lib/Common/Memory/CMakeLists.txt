@@ -27,7 +27,6 @@ set (CCM_SOURCE_FILES ${CCM_SOURCE_FILES}
     LargeHeapBlock.cpp
     LargeHeapBucket.cpp
         MarkContext.cpp
-    MemoryTracking.cpp
     PageAllocatorBase.cpp
     PageAllocatorBaseCommon.cpp
     PagePool.cpp
