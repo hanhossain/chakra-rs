@@ -5,6 +5,7 @@
 //-------------------------------------------------------------------------------------------------------
 #pragma once
 
+#include "Interface/CommonDefines.h"
 #include "DataStructures/Cache.h"
 #include "Memory/RecyclerFastAllocator.h"
 #include <functional>
@@ -139,10 +140,7 @@ namespace Js
             return count < MAX_SIZE;
         }
 
-        bool IsNotFull()
-        {
-            return count < (uint32_t) CONFIG_FLAG(CopyOnAccessArraySegmentCacheSize);
-        }
+        bool IsNotFull() const;
 
         bool IsValidIndex(uint32_t index)
         {

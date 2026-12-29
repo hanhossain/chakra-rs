@@ -2839,11 +2839,7 @@ namespace Js
         bool CanInlineRecursively(uint depth, bool tryAggressive = true);
     public:
 #if ENABLE_NATIVE_CODEGEN
-        bool CanInlineAgain() const
-        {
-            // Block excessive recursive inlining of the same function
-            return inlineDepth < static_cast<byte>(std::max(1, std::min(0xff, CONFIG_FLAG(MaxFuncInlineDepth))));
-        }
+        bool CanInlineAgain() const;
 
         void OnBeginInlineInto()
         {

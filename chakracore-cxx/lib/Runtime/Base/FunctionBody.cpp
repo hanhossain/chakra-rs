@@ -1280,6 +1280,11 @@ namespace Js
     }
 
 #if ENABLE_NATIVE_CODEGEN
+    bool FunctionBody::CanInlineAgain() const {
+        // Block excessive recursive inlining of the same function
+        return inlineDepth < static_cast<byte>(std::max(1, std::min(0xff, CONFIG_FLAG(MaxFuncInlineDepth))));
+    }
+
     uint32_t FunctionBody::GetFrameHeight(EntryPointInfo* entryPointInfo) const
     {
         return entryPointInfo->GetNativeEntryPointData()->GetFrameHeight();
