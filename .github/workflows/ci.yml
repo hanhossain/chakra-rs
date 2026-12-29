@@ -36,7 +36,10 @@ jobs:
           - os: ubuntu
             # TODO: use ubuntu-latest again
             os-image: ubuntu-26.04
-            deps: sudo apt-get install -y ninja-build clang-19 lld-19 libc++-19-dev libc++abi-19-dev
+            deps: |
+              sudo apt-get update
+              sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+                ninja-build clang-19 lld-19 libc++-19-dev libc++abi-19-dev
             compiler: CXX=/usr/bin/clang++-19 CC=/usr/bin/clang-19
           - build-type: debug
             features: "--features compile-cpp"
@@ -49,7 +52,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - name: Install dependencies
         run: ${{ matrix.deps }}
-        timeout-minutes: 2
+        timeout-minutes: 5
       - name: Install cargo-nextest
         uses: taiki-e/install-action@v2
         with:
@@ -87,7 +90,10 @@ jobs:
             # TODO: use ubuntu-latest again
             os-image: ubuntu-26.04
             os-prefix: linux
-            deps: sudo apt-get install -y ninja-build clang-19 lld-19 libc++-19-dev libc++abi-19-dev
+            deps: |
+              sudo apt-get update
+              sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+                ninja-build clang-19 lld-19 libc++-19-dev libc++abi-19-dev
             compiler: CXX=/usr/bin/clang++-19 CC=/usr/bin/clang-19
     env:
       CARGO_BUILD_WARNINGS: deny
@@ -96,7 +102,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - name: Install dependencies
         run: ${{ matrix.deps }}
-        timeout-minutes: 2
+        timeout-minutes: 5
       - uses: Swatinem/rust-cache@v2
         with:
           key: ${{ matrix.build-type }}
