@@ -18,6 +18,7 @@
 #include "DataStructures/DoublyLinkedListElement.inl"
 #include "DataStructures/DoublyLinkedList.inl"
 
+#include "Core/ConfigFlagsTable.h"
 #include "Common/Event.h"
 #include "Common/ThreadService.h"
 #include "Common/Jobs.h"

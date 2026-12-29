@@ -177,16 +177,7 @@ namespace Js
         FldInfoFlags flags;
         byte polymorphicInlineCacheUtilization;
 
-        bool ShouldUsePolymorphicInlineCache()
-        {
-#if DBG
-            if (PHASE_FORCE1(PolymorphicInlineCachePhase))
-            {
-                return true;
-            }
-#endif
-            return polymorphicInlineCacheUtilization > PolymorphicInlineCacheUtilizationThreshold;
-        }
+        bool ShouldUsePolymorphicInlineCache();
 
         bool WasLdFldProfiled() const
         {
@@ -370,8 +361,8 @@ namespace Js
         ProfileId callSiteNumber;
 #endif
 
-        bool IsNativeIntArray() const { return !(bits & NotNativeIntBit) && !PHASE_OFF1(NativeArrayPhase); }
-        bool IsNativeFloatArray() const { return !(bits & NotNativeFloatBit) && !PHASE_OFF1(NativeArrayPhase); }
+        bool IsNativeIntArray() const;
+        bool IsNativeFloatArray() const;
         bool IsNativeArray() const { return IsNativeFloatArray(); }
         void SetIsNotNativeIntArray();
         void SetIsNotNativeArray();
