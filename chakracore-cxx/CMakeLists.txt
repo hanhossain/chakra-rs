@@ -154,6 +154,9 @@ add_compile_options(-Wno-ignored-qualifiers)
 add_compile_options(-Wno-cast-function-type-mismatch)
 add_compile_options(-Wno-deprecated-copy-with-user-provided-copy)
 
+# previously ignored by Warnings.h
+add_compile_options(-Wno-unused-parameter)
+
 # this keeps causing issues with the docker build even if paths are correct
 add_compile_options(-Wno-nonportable-include-path)
 

@@ -4,12 +4,6 @@
 //-------------------------------------------------------------------------------------------------------
 #pragma once
 
-//=============================
-// Disabled Warnings
-//=============================
-// Warnings that we don't care about
-#pragma warning(disable: 4100)  // unreferenced formal parameter
-
 // warnings caused by normal optimizations
 #if DBG
 #else // DBG
