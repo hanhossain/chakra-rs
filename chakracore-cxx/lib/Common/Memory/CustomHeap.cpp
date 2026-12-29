@@ -77,12 +77,10 @@ void Heap<TAlloc, TPreReservedAlloc>::Free(Allocation* object)
 
     if (bucket == BucketId::LargeObjectList)
     {
-#if PDATA_ENABLED
         if(!object->xdata.IsFreed())
         {
             FreeXdata(&object->xdata, object->largeObjectAllocation.segment);
         }
-#endif
         if (!object->largeObjectAllocation.isDecommitted)
         {
             FreeLargeObject(object);
@@ -90,12 +88,10 @@ void Heap<TAlloc, TPreReservedAlloc>::Free(Allocation* object)
         return;
     }
 
-#if PDATA_ENABLED
     if(!object->xdata.IsFreed())
     {
         FreeXdata(&object->xdata, object->page->segment);
     }
-#endif
 
     if (!object->page->isDecommitted)
     {
@@ -363,9 +359,7 @@ Allocation* Heap<TAlloc, TPreReservedAlloc>::AllocLargeObject(size_t bytes, usho
     void * segment = nullptr;
     char* address = nullptr;
 
-#if PDATA_ENABLED
     XDataAllocation xdata;
-#endif
 
     {
         std::unique_lock autoLock(this->codePageAllocators->cs);
@@ -388,7 +382,6 @@ Allocation* Heap<TAlloc, TPreReservedAlloc>::AllocLargeObject(size_t bytes, usho
         uint32_t protectFlags = 0;
         protectFlags = PAGE_EXECUTE_READ;
         this->codePageAllocators->ProtectPages(address, pages, segment, protectFlags /*dwVirtualProtectFlags*/, PAGE_READWRITE /*desiredOldProtectFlags*/);
-#if PDATA_ENABLED
         if(pdataCount > 0)
         {
             if (!this->codePageAllocators->AllocSecondary(segment, reinterpret_cast<size_t>(address), bytes, pdataCount, xdataSize, &xdata))
@@ -397,7 +390,6 @@ Allocation* Heap<TAlloc, TPreReservedAlloc>::AllocLargeObject(size_t bytes, usho
                 return nullptr;
             }
         }
-#endif
     }
 
 #if defined(DBG)
@@ -415,12 +407,10 @@ Allocation* Heap<TAlloc, TPreReservedAlloc>::AllocLargeObject(size_t bytes, usho
         std::unique_lock autoLock(this->codePageAllocators->cs);
         this->codePageAllocators->Release(address, pages, segment);
 
-#if PDATA_ENABLED
         if(pdataCount > 0)
         {
             this->codePageAllocators->ReleaseSecondary(xdata, segment);
         }
-#endif
         return nullptr;
     }
 
@@ -430,9 +420,7 @@ Allocation* Heap<TAlloc, TPreReservedAlloc>::AllocLargeObject(size_t bytes, usho
     allocation->size = pages * AutoSystemInfo::PageSize;
     allocation->thunkAddress = 0;
 
-#if PDATA_ENABLED
     allocation->xdata = xdata;
-#endif
     return allocation;
 }
 
@@ -480,9 +468,7 @@ void Heap<TAlloc, TPreReservedAlloc>::FreeLargeObjects()
     FOREACH_DLISTBASE_ENTRY_EDITING(Allocation, allocation, &this->largeObjectAllocations, largeObjectIter)
     {
         EnsureAllocationWriteable(&allocation);
-#if PDATA_ENABLED
         Assert(allocation.xdata.IsFreed());
-#endif
         this->codePageAllocators->Release(allocation.address, allocation.GetPageCount(), allocation.largeObjectAllocation.segment);
 
         largeObjectIter.RemoveCurrent(this->auxiliaryAllocator);
@@ -496,9 +482,7 @@ void Heap<TAlloc, TPreReservedAlloc>::FreeLargeObject(Allocation* allocation)
     std::unique_lock autoLock(this->codePageAllocators->cs);
 
     EnsureAllocationWriteable(allocation);
-#if PDATA_ENABLED
     Assert(allocation->xdata.IsFreed());
-#endif
     this->codePageAllocators->Release(allocation->address, allocation->GetPageCount(), allocation->largeObjectAllocation.segment);
 
     this->largeObjectAllocations.RemoveElement(this->auxiliaryAllocator, allocation);
@@ -528,7 +512,6 @@ bool Heap<TAlloc, TPreReservedAlloc>::AllocInPage(Page* page, size_t bytes, usho
     }
     char* address = page->address + Page::Alignment * index;
 
-#if PDATA_ENABLED
     XDataAllocation xdata;
     if(pdataCount > 0)
     {
@@ -552,7 +535,6 @@ bool Heap<TAlloc, TPreReservedAlloc>::AllocInPage(Page* page, size_t bytes, usho
             return true;
         }
     }
-#endif
 
 #if DBG
     allocation->isAllocationUsed = false;
@@ -601,9 +583,7 @@ bool Heap<TAlloc, TPreReservedAlloc>::AllocInPage(Page* page, size_t bytes, usho
         page->inFullList = true;
     }
 
-#if PDATA_ENABLED
     allocation->xdata = xdata;
-#endif
 
     *allocationOut = allocation;
     return true;
@@ -961,7 +941,6 @@ bool Heap<TAlloc, TPreReservedAlloc>::UpdateFullPages()
     return updated;
 }
 
-#if PDATA_ENABLED
 template<typename TAlloc, typename TPreReservedAlloc>
 void Heap<TAlloc, TPreReservedAlloc>::FreeXdata(XDataAllocation* xdata, void* segment)
 {
@@ -972,7 +951,6 @@ void Heap<TAlloc, TPreReservedAlloc>::FreeXdata(XDataAllocation* xdata, void* se
         xdata->Free();
     }
 }
-#endif
 
 #if DBG_DUMP
 template<typename TAlloc, typename TPreReservedAlloc>

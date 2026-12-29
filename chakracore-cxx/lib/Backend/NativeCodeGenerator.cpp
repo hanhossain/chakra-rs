@@ -16,11 +16,7 @@
 Js::JavascriptMethod checkCodeGenThunk;
 #endif
 
-#ifdef ENABLE_PREJIT
 #define IS_PREJIT_ON() (Js::Configuration::Global.flags.Prejit)
-#else
-#define IS_PREJIT_ON() (DEFAULT_CONFIG_Prejit)
-#endif
 
 #define ASSERT_THREAD() AssertMsg(mainThreadId == GetCurrentThreadContextId(), \
     "Cannot use this member of native code generator from thread other than the creating context's current thread")
@@ -181,7 +177,6 @@ NativeCodeGenerator::NewLoopBodyCodeGen(Js::FunctionBody *functionBody, Js::Entr
     return HeapNewNoThrow(JsLoopBodyCodeGen, this, functionBody, info, loopHeader);
 }
 
-#ifdef ENABLE_PREJIT
 bool
 NativeCodeGenerator::DoBackEnd(Js::FunctionBody *fn)
 {
@@ -232,7 +227,6 @@ NativeCodeGenerator::GenerateAllFunctions(Js::FunctionBody * fn)
         GenerateAllFunctions(functionToJIT);
     }
 }
-#endif
 
 #if _M_ARM
 unsigned short ArmExtractThumbImmediate16(unsigned short * address)

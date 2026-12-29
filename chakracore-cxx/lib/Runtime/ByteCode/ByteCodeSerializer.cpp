@@ -4549,7 +4549,7 @@ public:
         sourceInfo->GetSrcInfo()->sourceContextInfo->EnsureInitialized();
         int32_t hr = E_FAIL;
 
-#if ENABLE_NATIVE_CODEGEN && defined(ENABLE_PREJIT)
+#if ENABLE_NATIVE_CODEGEN
         bool prejit = false;
         prejit = (!scriptContext->GetConfig()->IsNoNative() && Js::Configuration::Global.flags.Prejit && nativeModule == nullptr);
         allowDefer = allowDefer && !prejit;
@@ -4563,7 +4563,7 @@ public:
         sourceInfo->ClearTopLevelFunctionInfoList();
         sourceInfo->AddTopLevelFunctionInfo(functionBody->GetFunctionInfo(), this->scriptContext->GetRecycler());
 
-#if ENABLE_NATIVE_CODEGEN && defined(ENABLE_PREJIT)
+#if ENABLE_NATIVE_CODEGEN
         if (prejit)
         {
             Assert(!allowDefer);

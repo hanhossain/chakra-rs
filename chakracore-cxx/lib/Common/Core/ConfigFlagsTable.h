@@ -383,9 +383,7 @@ namespace Js
         NoNativeFlag,
         OffFlag,
         OnFlag,
-        #ifdef ENABLE_PREJIT
         PrejitFlag,
-        #endif
         #ifdef PROFILE_EXEC
         ProfileFlag,
         #endif
@@ -1709,9 +1707,7 @@ namespace Js
         Boolean NoNative;
         Phases Off;
         Phases On;
-        #ifdef ENABLE_PREJIT
             Boolean Prejit;
-        #endif
         #ifdef PROFILE_EXEC
             Phases Profile;
         #endif

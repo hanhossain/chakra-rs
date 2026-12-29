@@ -2674,9 +2674,7 @@ namespace Js
     bool FunctionProxy::IsJitLoopBodyPhaseForced() const {
         return IsJitLoopBodyPhaseEnabled() &&
             (PHASE_FORCE(JITLoopBodyPhase, this)
-#ifdef ENABLE_PREJIT
              || Configuration::Global.flags.Prejit
-#endif
             );
     }
 

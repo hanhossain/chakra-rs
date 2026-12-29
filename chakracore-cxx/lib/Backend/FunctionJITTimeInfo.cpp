@@ -466,9 +466,7 @@ FunctionJITTimeInfo::ForceJITLoopBody() const
         !GetBody()->HasTry() &&
         (
             PHASE_FORCE(Js::JITLoopBodyPhase, this)
-#ifdef ENABLE_PREJIT
             || Js::Configuration::Global.flags.Prejit
-#endif
             );
 }
 

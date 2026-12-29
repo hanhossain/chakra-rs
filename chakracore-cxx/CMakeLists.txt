@@ -92,7 +92,7 @@ endif ()
 add_compile_definitions(TARGET_64 INT32VAR=1)
 
 if (CAN_BUILD_WABT)
-    add_compile_definitions(CAN_BUILD_WABT)
+    add_compile_definitions(CAN_BUILD_WABT ENABLE_WABT)
 endif ()
 
 if (CMAKE_CXX_COMPILER_ID STREQUAL AppleClang
@@ -102,7 +102,7 @@ endif ()
 
 if (CC_TARGETS_AMD64)
     set(IS_64BIT_BUILD 1)
-    add_compile_definitions(_M_X64 _M_AMD64 _AMD64_ VTUNE_PROFILING)
+    add_compile_definitions(_M_X64 _M_AMD64 _AMD64_ VTUNE_PROFILING ASMJS_PLAT ENABLE_WASM ENABLE_WASM_THREADS ENABLE_WASM_SIMD)
 elseif (CC_TARGETS_ARM64)
     set(IS_64BIT_BUILD 1)
     add_compile_definitions(_M_ARM64)
@@ -221,6 +221,11 @@ if (CMAKE_BUILD_TYPE STREQUAL Debug)
         RECYCLER_ZERO_MEM_CHECK
         RECYCLER_TRACE
         RECYCLER_VERIFY_MARK
+        PAGEALLOCATOR_PROTECT_FREEPAGE
+        ARENA_MEMORY_VERIFY
+        SEPARATE_ARENA
+        ERROR_TRACE
+        PROPERTY_RECORD_TRACE
     )
 else ()
     add_compile_definitions(NDEBUG DBG_DUMP=0)

@@ -34,9 +34,7 @@ public:
 private:
     bool allocXdata;
     void ReleaseDecommittedSegment(SegmentBase<TVirtualAlloc> *segment);
-#if PDATA_ENABLED
     virtual bool CreateSecondaryAllocator(SegmentBase<TVirtualAlloc> *segment, bool committed,
                                           SecondaryAllocator **allocator) override;
-#endif
 };
 } // namespace Memory

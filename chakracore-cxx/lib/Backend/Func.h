@@ -503,11 +503,6 @@ static const unsigned long c_debugFillPattern = c_debugFillPattern8;
     byte GetPolyCacheUtil(const uint index) const;
     byte GetPolyCacheUtilToInitialize(const uint index) const;
 
-#if LOWER_SPLIT_INT64
-    Int64RegPair FindOrCreateInt64Pair(IR::Opnd*);
-    void Int64SplitExtendLoopLifetime(Loop* loop);
-#endif
-
 #if defined(_M_ARM32_OR_ARM64)
     RegNum GetLocalsPointer() const;
 #endif
@@ -967,12 +962,6 @@ private:
     bool canHoistConstantAddressLoad;
 #if DBG
     VtableHashMap * vtableMap;
-#endif
-#if LOWER_SPLIT_INT64
-    struct Int64SymPair {StackSym* high = nullptr; StackSym* low = nullptr;};
-    // Key is an long symId, value is a pair of int32_t StackSym
-    typedef JsUtil::BaseDictionary<SymID, Int64SymPair, JitArenaAllocator> Int64SymPairMap;
-    Int64SymPairMap* m_int64SymPairMap;
 #endif
 #ifdef RECYCLER_WRITE_BARRIER_JIT
 public:

@@ -2028,7 +2028,7 @@ void ByteCodeGenerator::Generate(ParseNodeProg *pnodeProg, uint32_t grfscr, Byte
 #ifdef PROFILE_EXEC
     scriptContext->ProfileEnd(Js::ByteCodePhase);
 #endif
-#if ENABLE_NATIVE_CODEGEN && defined(ENABLE_PREJIT)
+#if ENABLE_NATIVE_CODEGEN
     if (!byteCodeGenerator->forceNoNative && !scriptContext->GetConfig()->IsNoNative()
         && Js::Configuration::Global.flags.Prejit
         && (grfscr & fscrNoPreJit) == 0)

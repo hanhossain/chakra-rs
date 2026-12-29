@@ -68,9 +68,14 @@ fn main() {
         cxx_bridge.define("_M_AMD64", None);
         cxx_bridge.define("_AMD64_", None);
         cxx_bridge.define("VTUNE_PROFILING", None);
+        cxx_bridge.define("ASMJS_PLAT", None);
+        cxx_bridge.define("ENABLE_WASM", None);
+        cxx_bridge.define("ENABLE_WASM_THREADS", None);
+        cxx_bridge.define("ENABLE_WASM_SIMD", None);
 
         if build_type != "Release" {
             cxx_bridge.define("CAN_BUILD_WABT", None);
+            cxx_bridge.define("ENABLE_WABT", None);
         }
 
         if build_type == "Debug" {
@@ -116,6 +121,11 @@ fn main() {
         cxx_bridge.define("RECYCLER_ZERO_MEM_CHECK", None);
         cxx_bridge.define("RECYCLER_TRACE", None);
         cxx_bridge.define("RECYCLER_VERIFY_MARK", None);
+        cxx_bridge.define("PAGEALLOCATOR_PROTECT_FREEPAGE", None);
+        cxx_bridge.define("ARENA_MEMORY_VERIFY", None);
+        cxx_bridge.define("SEPARATE_ARENA", None);
+        cxx_bridge.define("ERROR_TRACE", None);
+        cxx_bridge.define("PROPERTY_RECORD_TRACE", None);
     } else {
         cxx_bridge.define("DBG_DUMP", Some("0"));
     }
