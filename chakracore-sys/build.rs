@@ -63,12 +63,19 @@ fn main() {
         cxx_bridge.define("ENABLE_FIXED_FIELDS", Some("1"));
         cxx_bridge.define("ENABLE_COPYONACCESS_ARRAY", Some("1"));
         cxx_bridge.define("SUPPORT_FIXED_FIELDS_ON_PATH_TYPES", None);
+        cxx_bridge.define("DYNAMIC_PROFILE_STORAGE", None);
         cxx_bridge.define("_M_X64", None);
         cxx_bridge.define("_M_AMD64", None);
         cxx_bridge.define("_AMD64_", None);
+        cxx_bridge.define("VTUNE_PROFILING", None);
+        cxx_bridge.define("ASMJS_PLAT", None);
+        cxx_bridge.define("ENABLE_WASM", None);
+        cxx_bridge.define("ENABLE_WASM_THREADS", None);
+        cxx_bridge.define("ENABLE_WASM_SIMD", None);
 
         if build_type != "Release" {
             cxx_bridge.define("CAN_BUILD_WABT", None);
+            cxx_bridge.define("ENABLE_WABT", None);
         }
 
         if build_type == "Debug" {
@@ -98,6 +105,27 @@ fn main() {
         // Flag to control availability of other flags to control regex debugging, tracing, profiling, etc.
         cxx_bridge.define("ENABLE_REGEX_CONFIG_OPTIONS", Some("1"));
         cxx_bridge.define("EXCEPTION_CHECK", None);
+        cxx_bridge.define("BYTECODE_TESTING", None);
+        cxx_bridge.define("RECYCLER_NO_PAGE_REUSE", None);
+        cxx_bridge.define("VALIDATE_ARRAY", None);
+        cxx_bridge.define("ENABLE_ENTRYPOINT_CLEANUP_TRACE", Some("1"));
+        cxx_bridge.define("INLINE_CACHE_STATS", None);
+        cxx_bridge.define("FIELD_ACCESS_STATS", None);
+        cxx_bridge.define("MISSING_PROPERTY_STATS", None);
+        cxx_bridge.define("MEMSPECT_TRACKING", None);
+        cxx_bridge.define("RECYCLER_SLOW_CHECK_ENABLED", None);
+        cxx_bridge.define("RECYCLER_FINALIZE_CHECK", None);
+        cxx_bridge.define("RECYCLER_FREE_MEM_FILL", None);
+        cxx_bridge.define("RECYCLER_DUMP_OBJECT_GRAPH", None);
+        cxx_bridge.define("RECYCLER_MEMORY_VERIFY", None);
+        cxx_bridge.define("RECYCLER_ZERO_MEM_CHECK", None);
+        cxx_bridge.define("RECYCLER_TRACE", None);
+        cxx_bridge.define("RECYCLER_VERIFY_MARK", None);
+        cxx_bridge.define("PAGEALLOCATOR_PROTECT_FREEPAGE", None);
+        cxx_bridge.define("ARENA_MEMORY_VERIFY", None);
+        cxx_bridge.define("SEPARATE_ARENA", None);
+        cxx_bridge.define("ERROR_TRACE", None);
+        cxx_bridge.define("PROPERTY_RECORD_TRACE", None);
     } else {
         cxx_bridge.define("DBG_DUMP", Some("0"));
     }

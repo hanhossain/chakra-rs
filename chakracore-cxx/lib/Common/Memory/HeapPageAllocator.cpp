@@ -2,10 +2,7 @@
 
 #include "SecondaryAllocator.h"
 #include "VirtualAllocWrapper.h"
-
-#if PDATA_ENABLED
 #include "Memory/XDataAllocator.h"
-#endif
 
 #if DBG
 #define ASSERT_THREAD() AssertMsg(this->ValidThreadAccess(), "Page allocation should only be used by a single thread");
@@ -240,8 +237,6 @@ bool HeapPageAllocator<T>::IsAddressFromAllocator(void *address) {
     return false;
 }
 
-#if PDATA_ENABLED
-
 template <typename T>
 bool HeapPageAllocator<T>::CreateSecondaryAllocator(SegmentBase<T> *segment, bool committed,
                                                     SecondaryAllocator **allocator) {
@@ -281,7 +276,6 @@ bool HeapPageAllocator<T>::CreateSecondaryAllocator(SegmentBase<T> *segment, boo
     *allocator = secondaryAllocator;
     return success;
 }
-#endif
 
 template class HeapPageAllocator<VirtualAllocWrapper>;
 #if ENABLE_NATIVE_CODEGEN

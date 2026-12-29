@@ -37,10 +37,8 @@ public:
     void GenerateLoopBody(Js::FunctionBody * functionBody, Js::LoopHeader * loopHeader, Js::EntryPointInfo* info = nullptr, uint localCount = 0, Js::Var localSlots[] = nullptr);
     static bool IsValidVar(const Js::Var var, Recycler *const recycler);
 
-#ifdef ENABLE_PREJIT
     void GenerateAllFunctions(Js::FunctionBody * fn);
     bool DoBackEnd(Js::FunctionBody * fn);
-#endif
 
 public:
     static Js::Var CheckCodeGenThunk(Js::RecyclableObject* function, Js::CallInfo callInfo, ...);

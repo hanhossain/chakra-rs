@@ -2977,7 +2977,6 @@ void ByteCodeGenerator::EmitOneFunction(ParseNodeFnc *pnodeFnc)
         throw;
     }
 
-#ifdef PERF_HINT
     if (PHASE_TRACE1(Js::PerfHintPhase) && !byteCodeFunction->GetIsGlobalFunc())
     {
         if (byteCodeFunction->GetHasTry())
@@ -2994,7 +2993,6 @@ void ByteCodeGenerator::EmitOneFunction(ParseNodeFnc *pnodeFnc)
             WritePerfHint(PerfHints::ChildCallsEval, byteCodeFunction);
         }
     }
-#endif
 
     if (!byteCodeFunction->GetSourceContextInfo()->IsDynamic() && byteCodeFunction->GetIsTopLevel() && !(this->flags & fscrEvalCode))
     {
@@ -11893,12 +11891,10 @@ void Emit(ParseNode* pnode, ByteCodeGenerator* byteCodeGenerator, FuncInfo* func
         byteCodeGenerator->Writer()->Reg2(Js::OpCode::NewUnscopablesWrapperObject, pnodeWith->location, regVal);
         byteCodeGenerator->EndStatement(pnodeWith);
 
-#ifdef PERF_HINT
         if (PHASE_TRACE1(Js::PerfHintPhase))
         {
             WritePerfHint(PerfHints::HasWithBlock, funcInfo->byteCodeFunction->GetFunctionBody(), byteCodeGenerator->Writer()->GetCurrentOffset() - 1);
         }
-#endif
         if (pnodeWith->pnodeBody != nullptr)
         {
             Scope *scope = pnodeWith->scope;

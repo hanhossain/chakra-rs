@@ -2045,13 +2045,11 @@ void BailOutRecord::ScheduleFunctionCodeGen(Js::ScriptFunction * function, Js::S
         if (profileInfo->GetRejitCount() >= 100 ||
             (profileInfo->GetBailOutOffsetForLastRejit() == actualBailOutOffset && function->IsNewEntryPointAvailable()))
         {
-#ifdef REJIT_STATS
             Js::ScriptContext* scriptContext = executeFunction->GetScriptContext();
             if (scriptContext->rejitReasonCountsCap != nullptr)
             {
                 scriptContext->rejitReasonCountsCap[static_cast<byte>(rejitReason)]++;
             }
-#endif
             reThunk = true;
             rejitReason = RejitReason::None;
         }
@@ -2066,7 +2064,6 @@ void BailOutRecord::ScheduleFunctionCodeGen(Js::ScriptFunction * function, Js::S
         function->GetFunctionBody()->GetDisplayName(), ::GetBailOutKindName(bailOutKind), bailOutRecord->bailOutCount, callsCount,
         GetRejitReasonName(rejitReason), reThunk ? trueString : falseString);
 
-#ifdef REJIT_STATS
     executeFunction->GetScriptContext()->LogBailout(executeFunction, bailOutKind);
     if (bailOutRecord->bailOutCount > 500)
     {
@@ -2086,7 +2083,6 @@ void BailOutRecord::ScheduleFunctionCodeGen(Js::ScriptFunction * function, Js::S
             }
         }
     }
-#endif
 
     if (reThunk && executeFunction->DontRethunkAfterBailout())
     {
@@ -2111,9 +2107,7 @@ void BailOutRecord::ScheduleFunctionCodeGen(Js::ScriptFunction * function, Js::S
             // were flowing in.
             profileInfo->DisableFieldPRE();
         }
-#ifdef REJIT_STATS
         executeFunction->GetScriptContext()->LogRejit(executeFunction, rejitReason);
-#endif
         executeFunction->ClearDontRethunkAfterBailout();
 
         GenerateFunction(executeFunction->GetScriptContext()->GetNativeCodeGenerator(), executeFunction, function);
@@ -2430,15 +2424,11 @@ void BailOutRecord::ScheduleLoopBodyCodeGen(Js::ScriptFunction * function, Js::S
         function->GetFunctionBody()->GetDisplayName(), executeFunction->GetLoopNumber(loopHeader),
         ::GetBailOutKindName(bailOutKind), GetRejitReasonName(rejitReason));
 
-#ifdef REJIT_STATS
     executeFunction->GetScriptContext()->LogBailout(executeFunction, bailOutKind);
-#endif
 
     if (rejitReason != RejitReason::None)
     {
-#ifdef REJIT_STATS
         executeFunction->GetScriptContext()->LogRejit(executeFunction, rejitReason);
-#endif
         // Single bailout triggers re-JIT of loop body. the actual codegen scheduling of the new
         // loop body happens in the interpreter
         loopHeader->interpretCount = executeFunction->GetLoopInterpretCount(loopHeader) - 2;

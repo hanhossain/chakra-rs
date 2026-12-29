@@ -865,9 +865,7 @@ namespace Js
     {
         ScriptContext * scriptContext = functionBody->GetScriptContext();
         InlineCache * inlineCaches = AllocatorNewArrayZ(InlineCacheAllocator, scriptContext->GetInlineCacheAllocator(), InlineCache, size);
-#ifdef POLY_INLINE_CACHE_SIZE_STATS
         scriptContext->GetInlineCacheAllocator()->LogPolyCacheAlloc(size * sizeof(InlineCache));
-#endif
         FunctionBodyPolymorphicInlineCache * polymorphicInlineCache = RecyclerNewFinalizedLeaf(scriptContext->GetRecycler(), FunctionBodyPolymorphicInlineCache, inlineCaches, size, functionBody);
 
         polymorphicInlineCache->prev = nullptr;
@@ -929,9 +927,7 @@ namespace Js
             }
 
             AllocatorDeleteArray(InlineCacheAllocator, this->functionBody->GetScriptContext()->GetInlineCacheAllocator(), size, inlineCaches);
-#ifdef POLY_INLINE_CACHE_SIZE_STATS
             this->functionBody->GetScriptContext()->GetInlineCacheAllocator()->LogPolyCacheFree(size * sizeof(InlineCache));
-#endif
         }
 
         // Remove this PolymorphicInlineCache from the list
@@ -971,9 +967,7 @@ namespace Js
     {
         ScriptContext * scriptContext = javascriptLibrary->GetScriptContext();
         InlineCache * inlineCaches = AllocatorNewArrayZ(InlineCacheAllocator, scriptContext->GetInlineCacheAllocator(), InlineCache, size);
-#ifdef POLY_INLINE_CACHE_SIZE_STATS
         scriptContext->GetInlineCacheAllocator()->LogPolyCacheAlloc(size * sizeof(InlineCache));
-#endif
         ScriptContextPolymorphicInlineCache * polymorphicInlineCache = RecyclerNewFinalized(scriptContext->GetRecycler(), ScriptContextPolymorphicInlineCache, inlineCaches, size, javascriptLibrary);
 
         return polymorphicInlineCache;
@@ -1025,9 +1019,7 @@ namespace Js
                 }
             }
             AllocatorDeleteArray(InlineCacheAllocator, this->javascriptLibrary->scriptContext->GetInlineCacheAllocator(), size, inlineCaches);
-#ifdef POLY_INLINE_CACHE_SIZE_STATS
             this->javascriptLibrary->scriptContext->GetInlineCacheAllocator()->LogPolyCacheFree(size * sizeof(InlineCache));
-#endif
         }
 
         inlineCaches = nullptr;

@@ -505,9 +505,7 @@ namespace Js
         static char16_t const * GetImplicitCallFlagsString(ImplicitCallFlags flags);
 #endif
         static bool NeedProfileInfoList();
-#if JS_PROFILE_DATA_INTERFACE
         friend class ProfileDataObject;
-#endif
     private:
         // Have the dynamicProfileFunctionInfo after loaded from cache.
         // Replaced with the function body it is verified and matched (See DynamicProfileInfo::MatchFunctionBody)

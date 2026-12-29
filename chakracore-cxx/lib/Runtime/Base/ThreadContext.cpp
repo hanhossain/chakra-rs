@@ -283,7 +283,7 @@ ThreadContext::ThreadContext(AllocationPolicyManager * allocationPolicyManager, 
 #if DYNAMIC_INTERPRETER_THUNK || defined(ASMJS_PLAT)
     thunkPageAllocators(allocationPolicyManager, /* allocXData */ false, /* virtualAllocator */ nullptr),
 #endif
-    codePageAllocators(allocationPolicyManager, ALLOC_XDATA, GetPreReservedVirtualAllocator()),
+    codePageAllocators(allocationPolicyManager, true, GetPreReservedVirtualAllocator()),
 #endif
     dynamicObjectEnumeratorCacheMap(&HeapAllocator::Instance, 16),
     //threadContextFlags(ThreadContextFlagNoFlag),
@@ -2894,9 +2894,7 @@ ThreadContext::ClearInlineCaches()
             scriptContextCount++;
             size += scriptContext->GetInlineCacheAllocator()->AllocatedSize();
             freeListSize += scriptContext->GetInlineCacheAllocator()->FreeListSize();
-#ifdef POLY_INLINE_CACHE_SIZE_STATS
             polyInlineCacheSize += scriptContext->GetInlineCacheAllocator()->GetPolyInlineCacheSize();
-#endif
         };
         Output::Print(u"Inline cache arena: total = %5I64u KB, free list = %5I64u KB, poly caches = %5I64u KB, script contexts = %u\n",
             static_cast<unsigned long>(size / 1024), static_cast<unsigned long>(freeListSize / 1024), static_cast<unsigned long>(polyInlineCacheSize / 1024), scriptContextCount);

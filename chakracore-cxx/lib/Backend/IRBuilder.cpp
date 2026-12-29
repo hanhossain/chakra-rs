@@ -7179,12 +7179,10 @@ IRBuilder::BuildBr(Js::OpCode newOpcode, uint32_t offset)
         m_switchBuilder.EndSwitch(offset, targetOffset);
         return;
     }
-#ifdef PERF_HINT
     else if (PHASE_TRACE1(Js::PerfHintPhase) && (newOpcode == Js::OpCode::TryCatch || newOpcode == Js::OpCode::TryFinally) )
     {
         WritePerfHint(PerfHints::HasTryBlock, this->m_func, offset);
     }
-#endif
 
     if (isLongBranchIsland && (targetOffset == (uint)m_jnReader.GetCurrentOffset()))
     {

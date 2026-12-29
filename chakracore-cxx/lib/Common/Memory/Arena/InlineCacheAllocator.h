@@ -16,10 +16,8 @@ public:
                          void (*recoverMemoryFunc)() = JsUtil::ExternalApi::RecoverUnusedMemory)
         : ArenaAllocatorBase(name, pageAllocator, outOfMemoryFunc, recoverMemoryFunc), hasUsedInlineCache(false),
           hasProtoOrStoreFieldInlineCache(false)
-#ifdef POLY_INLINE_CACHE_SIZE_STATS
           ,
           polyCacheAllocSize(0)
-#endif
 #if DBG
           ,
           verifiedAllZeroAndLockedDown(false)
@@ -50,18 +48,14 @@ public:
     void ClearCacheIfHasDeadWeakRefs(Recycler *recycler, CacheLayout *cache);
     void ClearCachesWithDeadWeakRefs(Recycler *recycler);
 
-#ifdef POLY_INLINE_CACHE_SIZE_STATS
     size_t GetPolyInlineCacheSize() { return this->polyCacheAllocSize; }
     void LogPolyCacheAlloc(size_t size) { this->polyCacheAllocSize += size; }
     void LogPolyCacheFree(size_t size) { this->polyCacheAllocSize -= size; }
-#endif
 
 private:
     bool hasUsedInlineCache;
     bool hasProtoOrStoreFieldInlineCache;
-#ifdef POLY_INLINE_CACHE_SIZE_STATS
     size_t polyCacheAllocSize;
-#endif
 
 #if DBG
     bool verifiedAllZeroAndLockedDown;

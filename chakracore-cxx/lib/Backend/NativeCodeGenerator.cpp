@@ -16,11 +16,7 @@
 Js::JavascriptMethod checkCodeGenThunk;
 #endif
 
-#ifdef ENABLE_PREJIT
 #define IS_PREJIT_ON() (Js::Configuration::Global.flags.Prejit)
-#else
-#define IS_PREJIT_ON() (DEFAULT_CONFIG_Prejit)
-#endif
 
 #define ASSERT_THREAD() AssertMsg(mainThreadId == GetCurrentThreadContextId(), \
     "Cannot use this member of native code generator from thread other than the creating context's current thread")
@@ -181,7 +177,6 @@ NativeCodeGenerator::NewLoopBodyCodeGen(Js::FunctionBody *functionBody, Js::Entr
     return HeapNewNoThrow(JsLoopBodyCodeGen, this, functionBody, info, loopHeader);
 }
 
-#ifdef ENABLE_PREJIT
 bool
 NativeCodeGenerator::DoBackEnd(Js::FunctionBody *fn)
 {
@@ -232,7 +227,6 @@ NativeCodeGenerator::GenerateAllFunctions(Js::FunctionBody * fn)
         GenerateAllFunctions(functionToJIT);
     }
 }
-#endif
 
 #if _M_ARM
 unsigned short ArmExtractThumbImmediate16(unsigned short * address)
@@ -825,14 +819,12 @@ NativeCodeGenerator::CodeGen(PageAllocatorBase<VirtualAllocWrapper> * pageAlloca
 
     NativeCodeGenerator::LogCodeGenDone(workItem, &start_time);
 
-#ifdef BGJIT_STATS
     // Must be interlocked because the following data may be modified from the background and foreground threads concurrently
     Js::ScriptContext *scriptContext = workItem->GetScriptContext();
     if (workItem->Type() == JsFunctionType)
     {
         InterlockedExchangeAdd(&scriptContext->bytecodeJITCount, workItem->GetByteCodeCount());
     }
-#endif
 }
 
 
@@ -1166,10 +1158,8 @@ NativeCodeGenerator::CheckCodeGenDone(
     Js::ScriptContext *scriptContext = functionBody->GetScriptContext();
     if (!functionBody->GetNativeEntryPointUsed())
     {
-#ifdef BGJIT_STATS
         scriptContext->jitCodeUsed += functionBody->GetByteCodeCount();
         scriptContext->funcJitCodeUsed++;
-#endif
 
         functionBody->SetNativeEntryPointUsed(true);
     }
@@ -1258,9 +1248,7 @@ NativeCodeGenerator::PrioritizedButNotYetProcessed(JsUtil::Job *const job)
     CodeGenWorkItem *const codeGenWorkItem = static_cast<CodeGenWorkItem *>(job);
     if(codeGenWorkItem->Type() == JsFunctionType && codeGenWorkItem->IsInJitQueue())
     {
-#ifdef BGJIT_STATS
         codeGenWorkItem->GetScriptContext()->interpretedCallsHighPri++;
-#endif
         if(codeGenWorkItem->GetJitMode() == ExecutionMode::FullJit)
         {
             QueuedFullJitWorkItem *const queuedFullJitWorkItem = codeGenWorkItem->GetQueuedFullJitWorkItem();
@@ -1612,9 +1600,7 @@ NativeCodeGenerator::GetJobToProcessProactively()
                 auto lock = Processor()->LockCriticalSection();
                 scriptContext->GetThreadContext()->RegisterCodeGenRecyclableData(recyclableData);
             }
-#ifdef BGJIT_STATS
             scriptContext->speculativeJitCount++;
-#endif
 
             QueuedFullJitWorkItem *const queuedFullJitWorkItem = workItem->EnsureQueuedFullJitWorkItem();
             if(queuedFullJitWorkItem) // ignore OOM, this work item just won't be removed from the job processor's queue

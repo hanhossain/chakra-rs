@@ -285,10 +285,8 @@ bool InterpreterThunkEmitter::NewThunkBlock()
         Js::Throw::OutOfMemory();
     }
 
-#if PDATA_ENABLED
     PRUNTIME_FUNCTION pdataStart = nullptr;
     intptr_t epilogEnd = 0;
-#endif
 
     uint32_t count = this->thunkCount;
     FillBuffer(
@@ -297,10 +295,8 @@ bool InterpreterThunkEmitter::NewThunkBlock()
         (intptr_t)buffer,
         BlockSize,
         buffer,
-#if PDATA_ENABLED
         &pdataStart,
         &epilogEnd,
-#endif
         &count
     );
 
@@ -319,11 +315,9 @@ bool InterpreterThunkEmitter::NewThunkBlock()
 
     // Update object state only at the end when everything has succeeded - and no exceptions can be thrown.
     auto block = this->thunkBlocks.PrependNode(allocator, buffer, count);
-#if PDATA_ENABLED
     void* pdataTable;
     PDataManager::RegisterPdata((PRUNTIME_FUNCTION)pdataStart, (size_t)buffer, (size_t)epilogEnd, &pdataTable);
     block->SetPdata(pdataTable);
-#endif
     this->thunkBuffer = buffer;
     this->thunkCount = count;
     return true;
@@ -336,10 +330,8 @@ void InterpreterThunkEmitter::FillBuffer(
     _In_ intptr_t finalAddr,
     _In_ size_t bufferSize,
     _Out_writes_bytes_all_(BlockSize) uint8_t* buffer,
-#if PDATA_ENABLED
     _Out_ PRUNTIME_FUNCTION * pdataTableStart,
     _Out_ intptr_t * epilogEndAddr,
-#endif
     _Out_ uint32_t * thunkCount
     )
 {
@@ -428,7 +420,6 @@ void InterpreterThunkEmitter::FillBuffer(
     bytesRemaining -= bytesWritten;
 
     // Generate and register PDATA
-#if PDATA_ENABLED
     uint8_t* epilogEnd = epilogStart + epilogSize;
     uint32_t functionSize = (uint32_t)(epilogEnd - buffer);
     Assert(pdataStart == currentBuffer);
@@ -443,7 +434,6 @@ void InterpreterThunkEmitter::FillBuffer(
 #endif
     *pdataTableStart = (PRUNTIME_FUNCTION)finalPdataStart;
     *epilogEndAddr = finalEpilogStart;
-#endif
     *thunkCount = thunks;
 }
 
@@ -673,14 +663,12 @@ InterpreterThunkEmitter::IsInHeap(void* address)
 // The destructor of emitBufferManager will cause the eventual release.
 void InterpreterThunkEmitter::Close()
 {
-#if PDATA_ENABLED
     auto unregisterPdata = ([&] (const ThunkBlock& block)
     {
         PDataManager::UnregisterPdata((PRUNTIME_FUNCTION) block.GetPdata());
     });
     thunkBlocks.Iterate(unregisterPdata);
     freeListedThunkBlocks.Iterate(unregisterPdata);
-#endif
 
     this->thunkBlocks.Clear(allocator);
     this->freeListedThunkBlocks.Clear(allocator);

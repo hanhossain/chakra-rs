@@ -71,11 +71,9 @@ public:
     void Cleanup(Js::ScriptContext * scriptContext, bool isShutdown, bool reset);
     void ClearTypeRefsAndGuards(Js::ScriptContext * scriptContext);   
 
-#if PDATA_ENABLED
     XDataAllocation* GetXDataInfo() { return this->xdataInfo; }
     void CleanupXDataInfo();
     void SetXDataInfo(XDataAllocation* xdataInfo) { this->xdataInfo = xdataInfo; }   
-#endif
 private:
     void RegisterEquivalentTypeCaches(Js::ScriptContext * scriptContext, Js::EntryPointInfo * entryPointInfo);
     void UnregisterEquivalentTypeCaches(Js::ScriptContext * scriptContext);
@@ -119,9 +117,7 @@ private:
 
     typename WriteBarrierFieldTypeTraits<Js::SmallSpanSequence *, _no_write_barrier_policy, _no_write_barrier_policy>::Type nativeThrowSpanSequence;
 
-#if PDATA_ENABLED
     typename WriteBarrierFieldTypeTraits<XDataAllocation *>::Type xdataInfo;
-#endif
 
     typename WriteBarrierFieldTypeTraits<int>::Type propertyGuardCount;
     typename WriteBarrierFieldTypeTraits<int>::Type equivalentTypeCacheCount;

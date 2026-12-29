@@ -902,9 +902,7 @@ namespace Js
         u"NoNative",
         u"Off",
         u"On",
-#ifdef ENABLE_PREJIT
         u"Prejit",
-#endif
 #ifdef PROFILE_EXEC
         u"Profile",
 #endif
@@ -1724,9 +1722,7 @@ namespace Js
         u"Disable native codegen",
         u"Turn off specific phases or feature.(Might not work for all phases)",
         u"Turn on specific phases or feature.(Might not work for all phases)",
-#ifdef ENABLE_PREJIT
         u"Prejit everything, including things that are not called, ignoring limits (default: false)",
-#endif
 #ifdef PROFILE_EXEC
         u"Profile the given phase",
 #endif
@@ -2139,9 +2135,7 @@ namespace Js
         NoParentFlag,
         NoParentFlag,
         NoParentFlag,
-#ifdef ENABLE_PREJIT
         NoParentFlag,
-#endif
 #ifdef PROFILE_EXEC
         NoParentFlag,
 #endif
@@ -2573,9 +2567,7 @@ namespace Js
         NoNative(false),
         Off(),
         On(),
-#ifdef ENABLE_PREJIT
         Prejit(DEFAULT_CONFIG_Prejit),
-#endif
 #ifdef PROFILE_EXEC
         Profile(),
 #endif
@@ -3075,9 +3067,7 @@ namespace Js
     #endif
 
         if( (
-            #ifdef ENABLE_PREJIT
                 Prejit ||
-            #endif
                 ForceNative
             ) &&
             !NoNative)
@@ -3780,10 +3770,8 @@ namespace Js
             return FlagPhases;
         case OnFlag:
             return FlagPhases;
-        #ifdef ENABLE_PREJIT
         case PrejitFlag:
             return FlagBoolean;
-        #endif
         #ifdef PROFILE_EXEC
         case ProfileFlag:
             return FlagPhases;
@@ -4493,10 +4481,8 @@ namespace Js
             return reinterpret_cast<void*>(const_cast<Phases*>(&Off));
         case OnFlag:
             return reinterpret_cast<void*>(const_cast<Phases*>(&On));
-        #ifdef ENABLE_PREJIT
         case PrejitFlag:
             return reinterpret_cast<void*>(const_cast<Boolean*>(&Prejit));
-        #endif
         #ifdef PROFILE_EXEC
         case ProfileFlag:
             return reinterpret_cast<void*>(const_cast<Phases*>(&Profile));
@@ -5170,11 +5156,9 @@ namespace Js
         case NoNativeFlag:
             retValue = false;
             break;
-        #ifdef ENABLE_PREJIT
         case PrejitFlag:
             retValue = DEFAULT_CONFIG_Prejit;
             break;
-        #endif
         #ifdef RECYCLER_STRESS
         case RecyclerStressFlag:
             retValue = false;

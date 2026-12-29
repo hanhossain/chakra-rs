@@ -1648,12 +1648,10 @@ GlobOpt::OptArguments(IR::Instr *instr)
                 {
                     if (CurrentBlockData()->IsArgumentsOpnd(src1))
                     {
-#ifdef PERF_HINT
                         if (PHASE_TRACE1(Js::PerfHintPhase))
                         {
                             WritePerfHint(PerfHints::HeapArgumentsCreated, instr->m_func, instr->GetByteCodeOffset());
                         }
-#endif
                         CannotAllocateArgumentsObjectOnStack(instr->m_func);
                         return;
                     }
@@ -1666,12 +1664,10 @@ GlobOpt::OptArguments(IR::Instr *instr)
                 {
                     if (CurrentBlockData()->IsArgumentsOpnd(src2))
                     {
-#ifdef PERF_HINT
                         if (PHASE_TRACE1(Js::PerfHintPhase))
                         {
                             WritePerfHint(PerfHints::HeapArgumentsCreated, instr->m_func, instr->GetByteCodeOffset());
                         }
-#endif
                         CannotAllocateArgumentsObjectOnStack(instr->m_func);
                         return;
                     }
@@ -1685,12 +1681,10 @@ GlobOpt::OptArguments(IR::Instr *instr)
                 {
                     if (CurrentBlockData()->IsArgumentsOpnd(dst))
                     {
-#ifdef PERF_HINT
                         if (PHASE_TRACE1(Js::PerfHintPhase))
                         {
                             WritePerfHint(PerfHints::HeapArgumentsModification, instr->m_func, instr->GetByteCodeOffset());
                         }
-#endif
                         CannotAllocateArgumentsObjectOnStack(instr->m_func);
                         return;
                     }
@@ -1699,12 +1693,10 @@ GlobOpt::OptArguments(IR::Instr *instr)
                 {
                     if (this->currentBlock->loop && CurrentBlockData()->IsArgumentsOpnd(dst))
                     {
-#ifdef PERF_HINT
                         if (PHASE_TRACE1(Js::PerfHintPhase))
                         {
                             WritePerfHint(PerfHints::HeapArgumentsModification, instr->m_func, instr->GetByteCodeOffset());
                         }
-#endif
                         CannotAllocateArgumentsObjectOnStack(instr->m_func);
                         return;
                     }

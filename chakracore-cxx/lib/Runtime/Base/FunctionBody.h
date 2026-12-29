@@ -642,9 +642,7 @@ namespace Js
             loopHeader(loopHeader),
             jittedLoopIterationsSinceLastBailout(0),
             totalJittedLoopIterations(0)
-#ifdef BGJIT_STATS
             ,used(false)
-#endif
         { }
 
         FunctionBody *GetFunctionBody() const override;
@@ -661,7 +659,6 @@ namespace Js
         }
 #endif
 
-#ifdef BGJIT_STATS
         bool IsUsed() const
         {
             return this->used;
@@ -673,7 +670,6 @@ namespace Js
         }
     private:
         typename WriteBarrierFieldTypeTraits<bool>::Type used;
-#endif
     };
 
     typedef RecyclerWeakReference<FunctionEntryPointInfo> FunctionEntryPointWeakRef;

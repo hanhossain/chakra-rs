@@ -102,7 +102,6 @@ struct Allocation
     bool isNotExecutableBecauseOOM: 1;
 #endif
 
-#if PDATA_ENABLED
     XDataAllocation xdata;
     XDataAllocator* GetXDataAllocator()
     {
@@ -117,7 +116,6 @@ struct Allocation
         }
         return allocator;
     }
-#endif
 };
 
 // Wrapper for the two HeapPageAllocator with and without the prereserved segment.
@@ -485,9 +483,7 @@ private:
     bool FreeAllocation(Allocation* allocation);
     void FreeAllocationHelper(Allocation * allocation, BVIndex index, uint length);
 
-#if PDATA_ENABLED
     void FreeXdata(XDataAllocation* xdata, void* segment);
-#endif
 
     void FreeDecommittedBuckets();
     void FreeDecommittedLargeObjects();

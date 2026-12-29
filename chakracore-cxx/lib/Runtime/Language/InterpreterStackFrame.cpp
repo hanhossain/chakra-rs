@@ -1798,10 +1798,8 @@ namespace Js
 #endif
 
         executeFunction->IncreaseInterpretedCount();
-#ifdef BGJIT_STATS
         functionScriptContext->interpretedCount++;
         functionScriptContext->maxFuncInterpret = std::max(functionScriptContext->maxFuncInterpret, executeFunction->GetInterpretedCount());
-#endif
 
         AssertMsg(!executeFunction->IsDeferredParseFunction(),
             "Non-intrinsic functions must provide byte-code to execute");
@@ -5410,9 +5408,7 @@ namespace Js
 #if DBG_DUMP
             loopHeader->nativeCount++;
 #endif
-#ifdef BGJIT_STATS
             entryPointInfo->MarkAsUsed();
-#endif
 
             entryPointInfo->EnsureIsReadyToCall();
             entryPointInfo->SetNativeEntryPointProcessed();

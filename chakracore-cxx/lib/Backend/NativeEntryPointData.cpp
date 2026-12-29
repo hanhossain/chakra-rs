@@ -16,9 +16,7 @@ NativeEntryPointData::NativeEntryPointData() :
     equivalentTypeCacheCount(0), equivalentTypeCaches(nullptr), registeredEquivalentTypeCacheRef(nullptr),
     sharedPropertyGuards(nullptr), constructorCaches(nullptr), weakFuncRefSet(nullptr), jitTransferData(nullptr),
     nativeThrowSpanSequence(nullptr), codeSize(0), nativeAddress(nullptr), thunkAddress(nullptr), validationCookie(nullptr)
-#if PDATA_ENABLED
     , xdataInfo(nullptr)
-#endif
 #if DBG_DUMP | defined(VTUNE_PROFILING)
     , nativeOffsetMaps(&HeapAllocator::Instance)
 #endif
@@ -63,9 +61,7 @@ NativeEntryPointData::RecordNativeCode(Js::JavascriptMethod thunkAddress, Js::Ja
 void
 NativeEntryPointData::FreeNativeCode(ScriptContext * scriptContext, bool isShutdown)
 {
-#if PDATA_ENABLED
     this->CleanupXDataInfo();
-#endif
 
     // if scriptContext is shutting down, no need to free that native code
     if (!isShutdown && this->nativeAddress != nullptr)
@@ -310,7 +306,6 @@ NativeEntryPointData::ClearTypeRefsAndGuards(ScriptContext * scriptContext)
     this->UnregisterEquivalentTypeCaches(scriptContext);
 }
 
-#if PDATA_ENABLED
 void
 NativeEntryPointData::CleanupXDataInfo()
 {
@@ -320,7 +315,6 @@ NativeEntryPointData::CleanupXDataInfo()
         this->xdataInfo = nullptr;
     }
 }
-#endif //PDATA_ENABLED
 
 void
 NativeEntryPointData::Cleanup(ScriptContext * scriptContext, bool isShutdown, bool reset)

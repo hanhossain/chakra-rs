@@ -51,13 +51,11 @@ InProcCodeGenAllocators* GetForegroundAllocator(NativeCodeGenerator * nativeCode
 {
     return nativeCodeGen->GetCodeGenAllocator(pageallocator);
 }
-#ifdef ENABLE_PREJIT
 void
 GenerateAllFunctions(NativeCodeGenerator * nativeCodeGen, Js::FunctionBody *fn)
 {
     nativeCodeGen->GenerateAllFunctions(fn);
 }
-#endif
 
 void
 GenerateLoopBody(NativeCodeGenerator *nativeCodeGen, Js::FunctionBody *fn, Js::LoopHeader * loopHeader, Js::EntryPointInfo* info, uint localCount, Js::Var localSlots[])

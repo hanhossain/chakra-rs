@@ -76,9 +76,7 @@ private:
     char *SnailAlloc(size_t nbytes);
     BigBlock *AddBigBlock(size_t pages);
 
-#ifdef ARENA_ALLOCATOR_FREE_LIST_SIZE
     size_t freeListSize;
-#endif
     void *freeList;
 };
 } // namespace Memory

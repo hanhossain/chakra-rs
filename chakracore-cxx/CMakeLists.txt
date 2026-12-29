@@ -92,7 +92,7 @@ endif ()
 add_compile_definitions(TARGET_64 INT32VAR=1)
 
 if (CAN_BUILD_WABT)
-    add_compile_definitions(CAN_BUILD_WABT)
+    add_compile_definitions(CAN_BUILD_WABT ENABLE_WABT)
 endif ()
 
 if (CMAKE_CXX_COMPILER_ID STREQUAL AppleClang
@@ -102,7 +102,7 @@ endif ()
 
 if (CC_TARGETS_AMD64)
     set(IS_64BIT_BUILD 1)
-    add_compile_definitions(_M_X64 _M_AMD64 _AMD64_)
+    add_compile_definitions(_M_X64 _M_AMD64 _AMD64_ VTUNE_PROFILING ASMJS_PLAT ENABLE_WASM ENABLE_WASM_THREADS ENABLE_WASM_SIMD)
 elseif (CC_TARGETS_ARM64)
     set(IS_64BIT_BUILD 1)
     add_compile_definitions(_M_ARM64)
@@ -153,6 +153,9 @@ add_compile_options(-Wno-missing-field-initializers)
 add_compile_options(-Wno-ignored-qualifiers)
 add_compile_options(-Wno-cast-function-type-mismatch)
 add_compile_options(-Wno-deprecated-copy-with-user-provided-copy)
+
+# previously ignored by Warnings.h
+add_compile_options(-Wno-unused-parameter)
 
 # this keeps causing issues with the docker build even if paths are correct
 add_compile_options(-Wno-nonportable-include-path)
@@ -205,6 +208,27 @@ if (CMAKE_BUILD_TYPE STREQUAL Debug)
         RECYCLER_STRESS
         # Flag to control availability of other flags to control regex debugging, tracing, profiling, etc.
         ENABLE_REGEX_CONFIG_OPTIONS=1
+        BYTECODE_TESTING
+        RECYCLER_NO_PAGE_REUSE
+        VALIDATE_ARRAY
+        ENABLE_ENTRYPOINT_CLEANUP_TRACE=1
+        INLINE_CACHE_STATS
+        FIELD_ACCESS_STATS
+        MISSING_PROPERTY_STATS
+        MEMSPECT_TRACKING
+        RECYCLER_SLOW_CHECK_ENABLED
+        RECYCLER_FINALIZE_CHECK
+        RECYCLER_FREE_MEM_FILL
+        RECYCLER_DUMP_OBJECT_GRAPH
+        RECYCLER_MEMORY_VERIFY
+        RECYCLER_ZERO_MEM_CHECK
+        RECYCLER_TRACE
+        RECYCLER_VERIFY_MARK
+        PAGEALLOCATOR_PROTECT_FREEPAGE
+        ARENA_MEMORY_VERIFY
+        SEPARATE_ARENA
+        ERROR_TRACE
+        PROPERTY_RECORD_TRACE
     )
 else ()
     add_compile_definitions(NDEBUG DBG_DUMP=0)
@@ -239,6 +263,7 @@ else ()
         ENABLE_BACKGROUND_JOB_PROCESSOR=1
         DYNAMIC_INTERPRETER_THUNK=1
         ENABLE_COPYONACCESS_ARRAY=1
+        DYNAMIC_PROFILE_STORAGE
     )
 
     if (CMAKE_BUILD_TYPE STREQUAL Debug)

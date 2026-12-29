@@ -9,9 +9,7 @@
 class ThunkBlock
 {
 private:
-#if PDATA_ENABLED
     void* registeredPdataTable;
-#endif
     uint8_t*    start;
     BVFixed* freeList;
     uint32_t    thunkCount;
@@ -21,9 +19,7 @@ public:
         start(start),
         thunkCount(thunkCount),
         freeList(NULL)
-#if PDATA_ENABLED
         , registeredPdataTable(NULL)
-#endif
     {}
 
     bool Contains(uint8_t* address) const;
@@ -33,10 +29,8 @@ public:
     bool IsFreeListEmpty() const;
     uint8_t* GetStart() const { return start; }
 
-#if PDATA_ENABLED
     void* GetPdata() const { return registeredPdataTable; }
     void SetPdata(void* pdata) { Assert(!this->registeredPdataTable); this->registeredPdataTable = pdata; }
-#endif
 
 private:
     BVIndex FromThunkAddress(uint8_t* address);
@@ -134,10 +128,8 @@ public:
         _In_ intptr_t finalAddr,
         _In_ size_t bufferSize,
         _Out_writes_bytes_all_(BlockSize) uint8_t* buffer,
-#if PDATA_ENABLED
         _Out_ PRUNTIME_FUNCTION * pdataTableStart,
         _Out_ intptr_t * epilogEndAddr,
-#endif
         _Out_ uint32_t * thunkCount
     );
 

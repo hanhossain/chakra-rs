@@ -102,12 +102,7 @@ enum FileVersionScheme : byte
     LibraryByteCodeVersioningScheme = 0,
     EngineeringVersioningScheme = 11,
     ReleaseVersioningScheme = 21,
-
-#if CHAKRA_CORE_VERSION_RELEASE
-    CurrentFileVersionScheme = ReleaseVersioningScheme
-#else
     CurrentFileVersionScheme = EngineeringVersioningScheme
-#endif
 };
 
 
@@ -4549,7 +4544,7 @@ public:
         sourceInfo->GetSrcInfo()->sourceContextInfo->EnsureInitialized();
         int32_t hr = E_FAIL;
 
-#if ENABLE_NATIVE_CODEGEN && defined(ENABLE_PREJIT)
+#if ENABLE_NATIVE_CODEGEN
         bool prejit = false;
         prejit = (!scriptContext->GetConfig()->IsNoNative() && Js::Configuration::Global.flags.Prejit && nativeModule == nullptr);
         allowDefer = allowDefer && !prejit;
@@ -4563,7 +4558,7 @@ public:
         sourceInfo->ClearTopLevelFunctionInfoList();
         sourceInfo->AddTopLevelFunctionInfo(functionBody->GetFunctionInfo(), this->scriptContext->GetRecycler());
 
-#if ENABLE_NATIVE_CODEGEN && defined(ENABLE_PREJIT)
+#if ENABLE_NATIVE_CODEGEN
         if (prejit)
         {
             Assert(!allowDefer);

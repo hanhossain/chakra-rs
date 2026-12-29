@@ -144,9 +144,6 @@ Func::Func(JitArenaAllocator *alloc, JITTimeWorkItem * workItem,
     , argInsCount(0)
     , m_globalObjTypeSpecFldInfoArray(nullptr)
     , m_generatorFrameSym(nullptr)
-#if LOWER_SPLIT_INT64
-    , m_int64SymPairMap(nullptr)
-#endif
 #ifdef RECYCLER_WRITE_BARRIER_JIT
     , m_lowerer(nullptr)
 #endif
@@ -687,119 +684,6 @@ Func::SetDoFastPaths()
     this->hasCalledSetDoFastPaths = true;
 #endif
 }
-
-#if LOWER_SPLIT_INT64
-Int64RegPair Func::FindOrCreateInt64Pair(IR::Opnd* opnd)
-{
-    if (!this->IsTopFunc())
-    {
-        return GetTopFunc()->FindOrCreateInt64Pair(opnd);
-    }
-    AssertMsg(currentPhases.Top() == Js::LowererPhase, "New Int64 sym map is only allowed during lower");
-    Int64RegPair pair;
-    IRType pairType = opnd->GetType();
-    if (opnd->IsInt64())
-    {
-        pairType = IRType_IsSignedInt(pairType) ? TyInt32 : TyUint32;
-    }
-    if (opnd->IsIndirOpnd())
-    {
-        IR::IndirOpnd* indir = opnd->AsIndirOpnd();
-        indir->SetType(pairType);
-        pair.low = indir;
-        pair.high = indir->Copy(this)->AsIndirOpnd();
-        pair.high->AsIndirOpnd()->SetOffset(indir->GetOffset() + 4);
-        return pair;
-    }
-
-    // Only indir opnd can have a type other than long
-    Assert(opnd->IsInt64());
-
-    if (opnd->IsImmediateOpnd())
-    {
-        long value = opnd->GetImmediateValue(this);
-        pair.low = IR::IntConstOpnd::New((int32_t)value, pairType, this);
-        pair.high = IR::IntConstOpnd::New((int32_t)(value >> 32), pairType, this);
-        return pair;
-    }
-
-    Int64SymPair symPair;
-
-    if (!m_int64SymPairMap)
-    {
-        m_int64SymPairMap = Anew(m_alloc, Int64SymPairMap, m_alloc);
-    }
-    StackSym* stackSym = opnd->GetStackSym();
-    AssertOrFailFastMsg(stackSym, "Invalid long operand type");
-
-    SymID symId = stackSym->m_id;
-    if (!m_int64SymPairMap->TryGetValue(symId, &symPair))
-    {
-        if (stackSym->IsArgSlotSym() || stackSym->IsParamSlotSym())
-        {
-            const bool isArg = stackSym->IsArgSlotSym();
-            if (isArg)
-            {
-                Js::ArgSlot slotNumber = stackSym->GetArgSlotNum();
-                symPair.low = StackSym::NewArgSlotSym(slotNumber, this, pairType);
-                symPair.high = StackSym::NewArgSlotSym(slotNumber, this, pairType);
-            }
-            else
-            {
-                Js::ArgSlot slotNumber = stackSym->GetParamSlotNum();
-                symPair.low = StackSym::NewParamSlotSym(slotNumber, this, pairType);
-                symPair.high = StackSym::NewParamSlotSym(slotNumber + 1, this, pairType);
-            }
-            symPair.low->m_allocated = true;
-            symPair.low->m_offset = stackSym->m_offset;
-            symPair.high->m_allocated = true;
-            symPair.high->m_offset = stackSym->m_offset + 4;
-        }
-        else
-        {
-            symPair.low = StackSym::New(pairType, this);
-            symPair.high = StackSym::New(pairType, this);
-        }
-        m_int64SymPairMap->Add(symId, symPair);
-    }
-
-    if (opnd->IsSymOpnd())
-    {
-        pair.low = IR::SymOpnd::New(symPair.low, opnd->AsSymOpnd()->m_offset, pairType, this);
-        pair.high = IR::SymOpnd::New(symPair.high, opnd->AsSymOpnd()->m_offset, pairType, this);
-    }
-    else
-    {
-        pair.low = IR::RegOpnd::New(symPair.low, pairType, this);
-        pair.high = IR::RegOpnd::New(symPair.high, pairType, this);
-    }
-    return pair;
-}
-
-void Func::Int64SplitExtendLoopLifetime(Loop* loop)
-{
-    if (!this->IsTopFunc())
-    {
-        GetTopFunc()->Int64SplitExtendLoopLifetime(loop);
-        return;
-    }
-    if (m_int64SymPairMap)
-    {
-        BVSparse<JitArenaAllocator> *liveOnBackEdgeSyms = loop->regAlloc.liveOnBackEdgeSyms;
-        FOREACH_BITSET_IN_SPARSEBV(symId, liveOnBackEdgeSyms)
-        {
-            Int64SymPair pair;
-            if (m_int64SymPairMap->TryGetValue(symId, &pair))
-            {
-                // If we have replaced any sym that was live on the back edge for 2 other syms
-                // these 2 syms needs to be live on back edge as well.
-                liveOnBackEdgeSyms->Set(pair.low->m_id);
-                liveOnBackEdgeSyms->Set(pair.high->m_id);
-            }
-        } NEXT_BITSET_IN_SPARSEBV;
-    }
-}
-#endif
 
 #if defined(_M_ARM32_OR_ARM64)
 
@@ -1971,9 +1855,7 @@ bool Func::DoRecordNativeMap() const
 }
 #endif
 
-#ifdef PERF_HINT
 void WritePerfHint(PerfHints hint, Func* func, uint byteCodeOffset /*= Js::Constants::NoByteCodeOffset*/)
 {
     WritePerfHint(hint, (Js::FunctionBody*)func->GetJITFunctionBody()->GetAddr(), byteCodeOffset);
 }
-#endif

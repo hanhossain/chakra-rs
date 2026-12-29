@@ -896,37 +896,6 @@ LowererMD::LowerRet(IR::Instr * retInstr)
         case Js::AsmJsRetType::Int64:
         {
             regType = TyInt64;
-#if LOWER_SPLIT_INT64
-            regType = TyInt32;
-            {
-                IR::Opnd* lowOpnd = nullptr;
-                IR::Opnd* highOpnd = nullptr;
-                if (retInstr->GetSrc1()->IsRegOpnd())
-                {
-                    Int64RegPair srcPair = m_func->FindOrCreateInt64Pair(retInstr->GetSrc1()->AsRegOpnd());
-                    lowOpnd = srcPair.low;
-                    highOpnd = srcPair.high;
-                }
-                else if (retInstr->GetSrc1()->IsImmediateOpnd())
-                {
-                    long value = retInstr->GetSrc1()->GetImmediateValue(m_func);
-                    lowOpnd = IR::IntConstOpnd::New(value & UINT_MAX, regType, m_func);
-                    highOpnd = IR::IntConstOpnd::New(value >> 32, regType, m_func);
-                }
-                else
-                {
-                    Assert(UNREACHED);
-                }
-                retInstr->UnlinkSrc1();
-                retInstr->SetSrc1(lowOpnd);
-
-                // Mov high bits to edx
-                IR::RegOpnd* regEdx = IR::RegOpnd::New(regType, this->m_func);
-                regEdx->SetReg(RegEDX);
-                Lowerer::InsertMove(regEdx, highOpnd, retInstr);
-                retInstr->SetSrc2(regEdx);
-            }
-#endif
             break;
         }
         case Js::AsmJsRetType::Void:
@@ -2734,17 +2703,6 @@ void LowererMD::GenerateFastCmXx(IR::Instr *instr)
     IR::Instr *newInstr;
 
     Assert(src1->IsRegOpnd());
-
-#if LOWER_SPLIT_INT64
-    Int64RegPair src1Pair, src2Pair;
-    if (isInt64Src)
-    {
-        src1Pair = this->m_func->FindOrCreateInt64Pair(src1);
-        src2Pair = this->m_func->FindOrCreateInt64Pair(src2);
-        src1 = src1Pair.high;
-        src2 = src2Pair.high;
-    }
-#endif
 
     IR::Instr * done;
     if (isFloatSrc)
@@ -6990,39 +6948,6 @@ LowererMD::EmitReinterpretPrimitive(IR::Opnd* dst, IR::Opnd* src, IR::Instr* ins
     {
 #if _M_AMD64
         LegalizeInsert(IR::Instr::New(Js::OpCode::MOVQ, dst, src, m_func));
-#elif LOWER_SPLIT_INT64
-        if (dst->IsInt64())
-        {
-            //    movd xmm2, xmm1
-            //    movd low_bits, xmm2
-            //    shufps xmm2, xmm2, 1
-            //    movd high_bits, xmm2
-            Assert(src->IsFloat64());
-            Int64RegPair dstPair = m_func->FindOrCreateInt64Pair(dst);
-
-            // shufps modifies the register, we shouldn't change the source here
-            IR::RegOpnd* tmpDouble = IR::RegOpnd::New(TyFloat64, m_func);
-            Lowerer::InsertMove(tmpDouble, src, insertBeforeInstr);
-            LegalizeInsert(IR::Instr::New(Js::OpCode::MOVD, dstPair.low, tmpDouble, m_func));
-            LegalizeInsert(IR::Instr::New(Js::OpCode::SHUFPS, tmpDouble, tmpDouble, IR::IntConstOpnd::New(1, TyInt8, m_func, true), m_func));
-            LegalizeInsert(IR::Instr::New(Js::OpCode::MOVD, dstPair.high, tmpDouble, m_func));
-        }
-        else
-        {
-            //    movd xmm0, lowBits;
-            //    movd xmm1, highBits;
-            //    shufps xmm0, xmm1, (0 | 2 << 2 | 0 << 4 | 1 << 6);
-            //    shufps xmm0, xmm0, (0 | 2 << 2 | 3 << 4 | 3 << 6);
-            Assert(src->IsInt64());
-            Assert(dst->IsFloat64());
-            Int64RegPair srcPair = m_func->FindOrCreateInt64Pair(src);
-
-            IR::RegOpnd* tmpDouble = IR::RegOpnd::New(TyFloat64, m_func);
-            LegalizeInsert(IR::Instr::New(Js::OpCode::MOVD, dst, srcPair.low, m_func));
-            LegalizeInsert(IR::Instr::New(Js::OpCode::MOVD, tmpDouble, srcPair.high, m_func));
-            LegalizeInsert(IR::Instr::New(Js::OpCode::SHUFPS, dst, tmpDouble, IR::IntConstOpnd::New((0 | 2 << 2 | 0 << 4 | 1 << 6), TyInt8, m_func, true), m_func));
-            LegalizeInsert(IR::Instr::New(Js::OpCode::SHUFPS, dst, dst, IR::IntConstOpnd::New((0 | 2 << 2 | 3 << 4 | 3 << 6), TyInt8, m_func, true), m_func));
-        }
 #endif
     }
     else if (dst->GetSize() == 4)
@@ -7997,26 +7922,6 @@ LowererMD::NegZeroBranching(IR::Opnd* opnd, IR::Instr* instr, IR::LabelInstr* is
     // MOV intOpnd, src
     IR::RegOpnd *intOpnd = IR::RegOpnd::New(regType, this->m_func);
     EmitReinterpretFloatToInt(intOpnd, opnd, instr);
-
-#if LOWER_SPLIT_INT64
-    if (!is32Bits)
-    {
-        // For 64bits comparisons on x86 we need to check 2 registers
-        // CMP intOpnd.high, (k_NegZero >> 32).i32
-        // BRNEQ isNotNeg0Label
-        // CMP intOpnd.low, k_NegZero.i32
-        // BREQ isNeg0Label
-        // JMP isNotNeg0Label
-        Int64RegPair dstPair = m_func->FindOrCreateInt64Pair(intOpnd);
-        const uint32_t high64NegZero = Js::NumberConstants::k_NegZero >> 32;
-        const uint32_t low64NegZero = Js::NumberConstants::k_NegZero & UINT32_MAX;
-        IR::IntConstOpnd *negZeroHighOpnd = IR::IntConstOpnd::New(high64NegZero, TyUint32, m_func);
-        IR::IntConstOpnd *negZeroLowOpnd = IR::IntConstOpnd::New(low64NegZero, TyUint32, m_func);
-        m_lowerer->InsertCompareBranch(dstPair.high, negZeroHighOpnd, Js::OpCode::BrNeq_A, isNotNeg0Label, instr);
-        m_lowerer->InsertCompareBranch(dstPair.low, negZeroLowOpnd, Js::OpCode::BrEq_A, isNeg0Label, instr);
-    }
-    else
-#endif
     {
         IR::IntConstOpnd *negZeroOpnd = IR::IntConstOpnd::New(is32Bits ? Js::NumberConstants::k_Float32NegZero : Js::NumberConstants::k_NegZero, regType, m_func);
         // CMP intOpnd, k_NegZero

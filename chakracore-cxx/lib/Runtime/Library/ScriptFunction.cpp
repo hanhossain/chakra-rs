@@ -44,10 +44,8 @@ using namespace Js;
                 body->GetDefaultFunctionEntryPointInfo()->IsCodeGenDone())
             {
                 MemoryBarrier();
-#ifdef BGJIT_STATS
                 type->GetScriptContext()->jitCodeUsed += body->GetByteCodeCount();
                 type->GetScriptContext()->funcJitCodeUsed++;
-#endif
                 body->SetNativeEntryPointUsed(true);
             }
         }

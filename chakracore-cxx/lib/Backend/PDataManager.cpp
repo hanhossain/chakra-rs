@@ -4,8 +4,6 @@
 //-------------------------------------------------------------------------------------------------------
 #include "Backend.h"
 
-// Conditionally-compiled on x64 and arm/arm64
-#if PDATA_ENABLED
 // ----------------------------------------------------------------------------
 //  non-windows x64 unwind uses .eh_frame
 // ----------------------------------------------------------------------------
@@ -22,5 +20,3 @@ void PDataManager::UnregisterPdata(RUNTIME_FUNCTION* pdata)
 {
     __DEREGISTER_FRAME(pdata);
 }
-
-#endif  // PDATA_ENABLED

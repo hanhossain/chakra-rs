@@ -120,11 +120,9 @@ ScriptContext::ScriptContext(ThreadContext *threadContext)
       ,
       isInitialized(false), isCloningGlobal(false), bind_ref_(Memory::StdArenaAllocator<void *>(miscAllocator))
 #endif
-#ifdef REJIT_STATS
       ,
       rejitStatsMap(nullptr), bailoutReasonCounts(nullptr), bailoutReasonCountsCap(nullptr), rejitReasonCounts(nullptr),
       rejitReasonCountsCap(nullptr)
-#endif
 #ifdef INLINE_CACHE_STATS
       ,
       cacheDataMap(nullptr)
@@ -142,10 +140,8 @@ ScriptContext::ScriptContext(ThreadContext *threadContext)
 
     createTime = time(nullptr);
 
-#ifdef BGJIT_STATS
     interpretedCount = maxFuncInterpret = bytecodeJITCount = interpretedCallsHighPri = jitCodeUsed = funcJitCodeUsed =
         speculativeJitCount = 0;
-#endif
 
 #if DBG_DUMP
     byteCodeDataSize = 0;
@@ -192,12 +188,10 @@ void ScriptContext::InitializeAllocations() {
     this->valueOfInlineCache = AllocatorNewZ(InlineCacheAllocator, GetInlineCacheAllocator(), InlineCache);
     this->toStringInlineCache = AllocatorNewZ(InlineCacheAllocator, GetInlineCacheAllocator(), InlineCache);
 
-#ifdef REJIT_STATS
     rejitReasonCounts = AnewArrayZ(GeneralAllocator(), uint, NumRejitReasons);
     rejitReasonCountsCap = AnewArrayZ(GeneralAllocator(), uint, NumRejitReasons);
     bailoutReasonCounts = Anew(GeneralAllocator(), BailoutStatsMap, GeneralAllocator());
     bailoutReasonCountsCap = Anew(GeneralAllocator(), BailoutStatsMap, GeneralAllocator());
-#endif
 }
 
 void ScriptContext::ShutdownClearSourceLists() {
@@ -2650,10 +2644,8 @@ void ConvertKey(const FastEvalMapString &src, EvalMapString &dest) {
 
 void ScriptContext::PrintStats() {
 #if ENABLE_NATIVE_CODEGEN
-#ifdef REJIT_STATS
     this->ClearBailoutReasonCountsMap();
     this->ClearRejitReasonCountsArray();
-#endif
 
 #if ENABLE_REGEX_CONFIG_OPTIONS
     if (regexStatsDatabase != 0)
@@ -2672,7 +2664,6 @@ void ScriptContext::PrintStats() {
 
 void ScriptContext::SetNextPendingClose(ScriptContext *nextPendingClose) { this->nextPendingClose = nextPendingClose; }
 
-#ifdef REJIT_STATS
 void ScriptContext::LogRejit(Js::FunctionBody *body, RejitReason reason) {
     byte reasonIndex = static_cast<byte>(reason);
     Assert(reasonIndex < NumRejitReasons);
@@ -2710,7 +2701,6 @@ void ScriptContext::ClearRejitReasonCountsArray() {
         }
     }
 }
-#endif
 
 void ScriptContext::SetIsDiagnosticsScriptContext(bool set) {
     this->isDiagnosticsScriptContext = set;
