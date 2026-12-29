@@ -13,74 +13,20 @@
 #include "Interface/ChakraCoreVersion.h"
 
 //----------------------------------------------------------------------------------------------------
-// Default debug/fretest/release flags values
-//  - Set the default values of debug/fretest/release flags if it is not set by the command line
-//----------------------------------------------------------------------------------------------------
-#ifndef DBG_DUMP
-#define DBG_DUMP 0
-#endif
-
-#ifdef _DEBUG
-#ifdef DEBUG
-#undef DEBUG
-#endif
-#define DEBUG 1
-#endif
-
-#if DBG || DBG_DUMP
-    // Flag to control availability of other flags to control regex debugging, tracing, profiling, etc.
-    #ifndef ENABLE_REGEX_CONFIG_OPTIONS
-        #define ENABLE_REGEX_CONFIG_OPTIONS     1
-    #endif
-#endif
-
-//----------------------------------------------------------------------------------------------------
-//  Define Architectures' aliases for Simplicity
-//----------------------------------------------------------------------------------------------------
-#if defined(_M_ARM) || defined(_M_ARM64)
-#define _M_ARM32_OR_ARM64 1
-#endif
-
-//----------------------------------------------------------------------------------------------------
 // Enabled features
 //----------------------------------------------------------------------------------------------------
-
-// NOTE: Disabling these might not work and are not fully supported and maintained
-// Even if it builds, it may not work properly. Disable at your own risk
-
-#if !DISABLE_JIT
-#define ENABLE_FIXED_FIELDS 1                       // Turn on fixed fields if JIT is enabled
-#endif
-
-#if ENABLE_FIXED_FIELDS
-#define SUPPORT_FIXED_FIELDS_ON_PATH_TYPES
-#endif
-
 
 // JIT features
 
 #if DISABLE_JIT
-#define ENABLE_NATIVE_CODEGEN 0
-#define ENABLE_PROFILE_INFO 0
-#define ENABLE_BACKGROUND_JOB_PROCESSOR 0
-#define ENABLE_BACKGROUND_PARSING 0                 // Disable background parsing in this mode
-                                                    // We need to decouple the Jobs infrastructure out of
-                                                    // Backend to make background parsing work with JIT disabled
 #define DYNAMIC_INTERPRETER_THUNK 0
 #define DISABLE_DYNAMIC_PROFILE_DEFER_PARSE
 #define ENABLE_COPYONACCESS_ARRAY 0
 #else
-#define ENABLE_PROFILE_INFO 1
 
-#define ENABLE_BACKGROUND_JOB_PROCESSOR 1
 #define ENABLE_COPYONACCESS_ARRAY 1
 #ifndef DYNAMIC_INTERPRETER_THUNK
 #define DYNAMIC_INTERPRETER_THUNK 1
-#endif
-
-// Only enable background parser in debug build.
-#ifdef DBG
-#define ENABLE_BACKGROUND_PARSING 1
 #endif
 #endif
 

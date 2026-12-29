@@ -8,10 +8,8 @@
 #ifdef ASMJS_PLAT
 #include "ByteCode/Symbol.h"
 #include "ByteCode/FuncInfo.h"
-#ifdef DBG_DUMP
 #include "ByteCode/ByteCodeDumper.h"
 #include "ByteCode/AsmJsByteCodeDumper.h"
-#endif
 #include "ByteCode/ByteCodeWriter.h"
 #include "ByteCode/ByteCodeGenerator.h"
 #include "ByteCode/AsmJsByteCodeWriter.h"

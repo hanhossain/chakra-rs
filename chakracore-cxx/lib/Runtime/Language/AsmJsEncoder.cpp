@@ -8,10 +8,8 @@
 #include "AsmJsMath.h"
 
 #include "CodeGenAllocators.h"
-#ifdef DBG_DUMP
 #include "ByteCode/ByteCodeDumper.h"
 #include "ByteCode/AsmJsByteCodeDumper.h"
-#endif
 #include "AsmJsEncoder.inl"
 
 #if DBG_DUMP

@@ -203,9 +203,11 @@ if (CMAKE_BUILD_TYPE STREQUAL Debug)
         EXCEPTION_CHECK
         RECYCLER_STATS
         RECYCLER_STRESS
+        # Flag to control availability of other flags to control regex debugging, tracing, profiling, etc.
+        ENABLE_REGEX_CONFIG_OPTIONS=1
     )
 else ()
-    add_compile_definitions(NDEBUG)
+    add_compile_definitions(NDEBUG DBG_DUMP=0)
 endif (CMAKE_BUILD_TYPE STREQUAL Debug)
 
 if (IS_64BIT_BUILD)
@@ -216,10 +218,27 @@ endif (IS_64BIT_BUILD)
 
 if (DISABLE_JIT)
     set(BuildJIT 0)
-    add_compile_definitions(DISABLE_JIT=1 ENABLE_NATIVE_CODEGEN=0)
+    add_compile_definitions(
+        DISABLE_JIT=1
+        ENABLE_NATIVE_CODEGEN=0
+        ENABLE_PROFILE_INFO=0
+        ENABLE_BACKGROUND_JOB_PROCESSOR=0
+        ENABLE_BACKGROUND_PARSING=0
+    )
 else ()
     set(BuildJIT 1)
-    add_compile_definitions(ENABLE_NATIVE_CODEGEN=1)
+    add_compile_definitions(
+        ENABLE_NATIVE_CODEGEN=1
+        ENABLE_PROFILE_INFO=1
+        # Turn on fixed fields if JIT is enabled
+        ENABLE_FIXED_FIELDS=1
+        SUPPORT_FIXED_FIELDS_ON_PATH_TYPES
+        ENABLE_BACKGROUND_JOB_PROCESSOR=1
+    )
+
+    if (CMAKE_BUILD_TYPE STREQUAL Debug)
+        add_compile_definitions(ENABLE_BACKGROUND_PARSING=1)
+    endif ()
 endif ()
 
 enable_language(ASM)
