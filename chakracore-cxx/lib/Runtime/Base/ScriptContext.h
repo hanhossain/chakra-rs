@@ -445,7 +445,6 @@ public:
     uint32_t forinCache;
     uint32_t forinNoCache;
 #endif
-#ifdef BGJIT_STATS
     uint interpretedCount;
     uint bytecodeJITCount;
     uint interpretedCallsHighPri;
@@ -453,14 +452,12 @@ public:
     uint jitCodeUsed;
     uint funcJitCodeUsed;
     uint speculativeJitCount;
-#endif
 #if DBG
     // Count how many Out of Memory and Stack overflow exceptions happened during the execution
     uint oomExceptionCount = 0;
     uint soExceptionCount = 0;
 #endif
 
-#ifdef REJIT_STATS
     // Used to store bailout stats
     typedef JsUtil::BaseDictionary<uint, uint, ArenaAllocator> BailoutStatsMap;
 
@@ -491,7 +488,6 @@ public:
     uint *rejitReasonCountsCap;
     void ClearBailoutReasonCountsMap();
     void ClearRejitReasonCountsArray();
-#endif
 #ifdef INLINE_CACHE_STATS
     // This is a strongly referenced dictionary, since we want to know hit rates for dead caches.
     typedef JsUtil::BaseDictionary<const Js::PolymorphicInlineCache *, InlineCacheData *, Recycler> CacheDataMap;

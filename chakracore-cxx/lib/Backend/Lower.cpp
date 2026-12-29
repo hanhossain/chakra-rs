@@ -797,12 +797,10 @@ Lowerer::LowerRange(IR::Instr *instrStart, IR::Instr *instrEnd, bool defaultDoFa
                 m_lowererMD.LowerCallI(instr, (ushort)flags);
             }
 
-#ifdef PERF_HINT
             if (PHASE_TRACE1(Js::PerfHintPhase))
             {
                 WritePerfHint(PerfHints::CallsEval, this->m_func, instr->GetByteCodeOffset());
             }
-#endif
             break;
         }
 

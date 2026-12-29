@@ -841,12 +841,10 @@ namespace Js
             Output::Flush();
         }
 
-#ifdef PERF_HINT
         if (PHASE_TRACE1(Js::PerfHintPhase))
         {
             WritePerfHint(PerfHints::PolymorphicInilineCap, inliner);
         }
-#endif
 
         // We reached the max allowed to inline, no point in continuing collecting the information. Reset and move on.
         ResetPolymorphicCallSiteInfo(callSiteId, CallSiteMixed, lock);

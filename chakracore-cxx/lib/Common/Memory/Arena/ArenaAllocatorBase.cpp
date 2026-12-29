@@ -14,9 +14,7 @@ Memory::ArenaAllocatorBase<TFreeListPolicy, ObjectAlignmentBitShiftArg, RequireO
                            MaxObjectSize>::ArenaAllocatorBase(const char16_t *name, PageAllocatorBase<VirtualAllocWrapper> *pageAllocator,
                                                               void (*outOfMemoryFunc)(), void (*recoverMemoryFunc)())
     : Allocator(outOfMemoryFunc, recoverMemoryFunc), ArenaData(pageAllocator),
-#ifdef ARENA_ALLOCATOR_FREE_LIST_SIZE
       freeListSize(0),
-#endif
       freeList(nullptr), largestHole(0), cacheBlockEnd(nullptr), blockState(0) {
 #if DBG
     needsDelayFreeList = false;
@@ -101,9 +99,7 @@ void Memory::ArenaAllocatorBase<TFreeListPolicy, ObjectAlignmentBitShiftArg, Req
     Assert(!lockBlockList);
 
     freeList = TFreeListPolicy::Reset(freeList);
-#ifdef ARENA_ALLOCATOR_FREE_LIST_SIZE
     this->freeListSize = 0;
-#endif
     ReleaseMemory();
     this->cacheBlockCurrent = nullptr;
     this->cacheBlockEnd = nullptr;
@@ -145,11 +141,7 @@ template <class TFreeListPolicy, std::size_t ObjectAlignmentBitShiftArg, bool Re
 size_t
 Memory::ArenaAllocatorBase<TFreeListPolicy, ObjectAlignmentBitShiftArg, RequireObjectAlignment, MaxObjectSize>::FreeListSize()
     const {
-#ifdef ARENA_ALLOCATOR_FREE_LIST_SIZE
     return this->freeListSize;
-#else
-    return 0;
-#endif
 }
 
 template <class TFreeListPolicy, size_t ObjectAlignmentBitShiftArg, bool RequireObjectAlignment, size_t MaxObjectSize>
@@ -424,9 +416,7 @@ char *Memory::ArenaAllocatorBase<TFreeListPolicy, ObjectAlignmentBitShiftArg, Re
             TFreeListPolicy::VerifyFreeObjectIsFreeMemFilled(freeObject, nbytes);
 #endif
 
-#ifdef ARENA_ALLOCATOR_FREE_LIST_SIZE
             this->freeListSize -= nbytes;
-#endif
 
             return static_cast<char *>(freeObject);
         }
@@ -486,9 +476,7 @@ void Memory::ArenaAllocatorBase<TFreeListPolicy, ObjectAlignmentBitShiftArg, Req
 #endif
         *policy = TFreeListPolicy::Free(*policy, buffer, size);
 
-#ifdef ARENA_ALLOCATOR_FREE_LIST_SIZE
         this->freeListSize += size;
-#endif
 
         return;
     }

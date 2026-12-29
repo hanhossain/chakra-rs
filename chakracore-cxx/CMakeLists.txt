@@ -102,7 +102,7 @@ endif ()
 
 if (CC_TARGETS_AMD64)
     set(IS_64BIT_BUILD 1)
-    add_compile_definitions(_M_X64 _M_AMD64 _AMD64_)
+    add_compile_definitions(_M_X64 _M_AMD64 _AMD64_ VTUNE_PROFILING)
 elseif (CC_TARGETS_ARM64)
     set(IS_64BIT_BUILD 1)
     add_compile_definitions(_M_ARM64)
@@ -239,6 +239,7 @@ else ()
         ENABLE_BACKGROUND_JOB_PROCESSOR=1
         DYNAMIC_INTERPRETER_THUNK=1
         ENABLE_COPYONACCESS_ARRAY=1
+        DYNAMIC_PROFILE_STORAGE
     )
 
     if (CMAKE_BUILD_TYPE STREQUAL Debug)

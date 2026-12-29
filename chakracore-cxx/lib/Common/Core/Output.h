@@ -15,17 +15,10 @@ enum Flag: unsigned short;
 enum Phase: unsigned short;
 };
 
-#if defined(BGJIT_STATS)
 #define OUTPUT_TRACE(Phase, ...) Output::Trace((Phase), __VA_ARGS__)
 #define OUTPUT_TRACE_2(Phase, ...) Output::Trace2((Phase), __VA_ARGS__)
 #define OUTPUT_STATS(Phase, ...)
 #define OUTPUT_FLUSH() Output::Flush()
-#else
-#define OUTPUT_TRACE(Phase, ...)
-#define OUTPUT_TRACE_2(Phase, ...)
-#define OUTPUT_STATS(Phase, ...)
-#define OUTPUT_FLUSH()
-#endif
 
 #if DBG
 #define OUTPUT_TRACE_DEBUGONLY_ENABLED 1

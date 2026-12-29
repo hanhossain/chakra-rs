@@ -2518,18 +2518,15 @@ FuncInfo* PreVisitFunction(ParseNodeFnc* pnodeFnc, ByteCodeGenerator* byteCodeGe
             if (pnodeFnc->HasHeapArguments())
             {
                 bool doStackArgsOpt = (!pnodeFnc->HasAnyWriteToFormals() || funcInfo->GetIsStrictMode());
-#ifdef PERF_HINT
                 if (PHASE_TRACE1(Js::PerfHintPhase) && !doStackArgsOpt)
                 {
                     WritePerfHint(PerfHints::HeapArgumentsDueToWriteToFormals, funcInfo->GetParsedFunctionBody(), 0);
                 }
-#endif
 
                 //With statements - need scope object to be present.
                 if ((doStackArgsOpt && pnodeFnc->funcInfo->GetParamScope()->Count() > 1) && ((byteCodeGenerator->GetFlags() & fscrEval) || pnodeFnc->HasWithStmt() || PHASE_OFF1(Js::StackArgFormalsOptPhase) || PHASE_OFF1(Js::StackArgOptPhase)))
                 {
                     doStackArgsOpt = false;
-#ifdef PERF_HINT
                     if (PHASE_TRACE1(Js::PerfHintPhase))
                     {
                         if (pnodeFnc->HasWithStmt())
@@ -2542,7 +2539,6 @@ FuncInfo* PreVisitFunction(ParseNodeFnc* pnodeFnc, ByteCodeGenerator* byteCodeGe
                             WritePerfHint(PerfHints::SrcIsEval, funcInfo->GetParsedFunctionBody(), 0);
                         }
                     }
-#endif
                 }
                 funcInfo->SetHasHeapArguments(true, !pnodeFnc->IsCoroutine() && doStackArgsOpt /*= Optimize arguments in backend*/);
                 if (funcInfo->inArgsCount == 0)
@@ -3070,12 +3066,10 @@ FuncInfo* PostVisitFunction(ParseNodeFnc* pnodeFnc, ByteCodeGenerator* byteCodeG
             if (doStackArgsOpt && hasAnyParamInClosure)
             {
                 top->SetHasHeapArguments(true, false /*= Optimize arguments in backend*/);
-#ifdef PERF_HINT
                 if (PHASE_TRACE1(Js::PerfHintPhase))
                 {
                     WritePerfHint(PerfHints::HeapArgumentsDueToNonLocalRef, top->GetParsedFunctionBody(), 0);
                 }
-#endif
             }
             else if (!top->GetHasLocalInClosure() && !(byteCodeGenerator->GetFlags() & fscrEval) && !top->byteCodeFunction->IsEval())
             {

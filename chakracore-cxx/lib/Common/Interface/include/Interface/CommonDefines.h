@@ -16,24 +16,6 @@
 // Debug and fretest features
 //----------------------------------------------------------------------------------------------------
 
-#if ENABLE_PROFILE_INFO
-#define DYNAMIC_PROFILE_STORAGE
-#endif
-#define SECURITY_TESTING
-
-#define BGJIT_STATS
-#define REJIT_STATS
-#define PERF_HINT
-#define POLY_INLINE_CACHE_SIZE_STATS
-
-#define JS_PROFILE_DATA_INTERFACE 1
-#define ARENA_ALLOCATOR_FREE_LIST_SIZE
-
-// VTUNE profiling requires ETW trace
-#if defined(_M_X64)
-#define VTUNE_PROFILING
-#endif
-
 //----------------------------------------------------------------------------------------------------
 // Debug only features
 //----------------------------------------------------------------------------------------------------
@@ -52,9 +34,6 @@
 #endif
 
 #if DBG_DUMP
-#define BGJIT_STATS
-#define REJIT_STATS
-#define POLY_INLINE_CACHE_SIZE_STATS
 #define INLINE_CACHE_STATS
 #define FIELD_ACCESS_STATS
 #define MISSING_PROPERTY_STATS
@@ -86,8 +65,6 @@
 
 #define PROPERTY_RECORD_TRACE
 
-#define ARENA_ALLOCATOR_FREE_LIST_SIZE
-
 #endif // DBG_DUMP
 
 //----------------------------------------------------------------------------------------------------
@@ -98,8 +75,6 @@
 // #define LOG_BYTECODE_AST_RATIO       // log the ratio between AST size and bytecode generated.
 
 // ----- Fretest or free build special build features (already enabled in debug builds) -----
-
-// #define BGJIT_STATS
 
 // Profile defines that can be enabled in release build
 // #define MEMSPECT_TRACKING
@@ -166,12 +141,4 @@
 #if defined(USED_IN_STATIC_LIB)
 #undef RECYCLER_DUMP_OBJECT_GRAPH
 #undef RECYCLER_STATS
-#endif
-
-//----------------------------------------------------------------------------------------------------
-// Default flags values
-//  - Set the default values of flags if it is not set by the command line or above
-//----------------------------------------------------------------------------------------------------
-#ifndef JS_PROFILE_DATA_INTERFACE
-#define JS_PROFILE_DATA_INTERFACE 0
 #endif

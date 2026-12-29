@@ -1971,9 +1971,7 @@ bool Func::DoRecordNativeMap() const
 }
 #endif
 
-#ifdef PERF_HINT
 void WritePerfHint(PerfHints hint, Func* func, uint byteCodeOffset /*= Js::Constants::NoByteCodeOffset*/)
 {
     WritePerfHint(hint, (Js::FunctionBody*)func->GetJITFunctionBody()->GetAddr(), byteCodeOffset);
 }
-#endif

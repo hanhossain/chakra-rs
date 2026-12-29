@@ -63,9 +63,11 @@ fn main() {
         cxx_bridge.define("ENABLE_FIXED_FIELDS", Some("1"));
         cxx_bridge.define("ENABLE_COPYONACCESS_ARRAY", Some("1"));
         cxx_bridge.define("SUPPORT_FIXED_FIELDS_ON_PATH_TYPES", None);
+        cxx_bridge.define("DYNAMIC_PROFILE_STORAGE", None);
         cxx_bridge.define("_M_X64", None);
         cxx_bridge.define("_M_AMD64", None);
         cxx_bridge.define("_AMD64_", None);
+        cxx_bridge.define("VTUNE_PROFILING", None);
 
         if build_type != "Release" {
             cxx_bridge.define("CAN_BUILD_WABT", None);
