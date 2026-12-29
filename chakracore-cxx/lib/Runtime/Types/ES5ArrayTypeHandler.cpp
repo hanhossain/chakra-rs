@@ -4,6 +4,7 @@
 //-------------------------------------------------------------------------------------------------------
 
 #include "Library/ES5Array.h"
+#include "Exceptions/ExceptionBase.h"
 
 namespace Js
 {

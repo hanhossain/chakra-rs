@@ -7,7 +7,6 @@
 // This allows us to free the pages when we know it is multi-thread safe to do so,
 // e.g. after all parallel marking is completed.
 #pragma once
-#include "Memory/PageAllocator.h"
 #include "Memory/PageAllocatorBase.h"
 
 namespace Memory
