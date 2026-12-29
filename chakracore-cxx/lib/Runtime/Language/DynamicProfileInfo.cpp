@@ -33,6 +33,24 @@ namespace Js
             ;
     }
 
+    bool FldInfo::ShouldUsePolymorphicInlineCache() {
+#if DBG
+        if (PHASE_FORCE1(PolymorphicInlineCachePhase))
+        {
+            return true;
+        }
+#endif
+        return polymorphicInlineCacheUtilization > PolymorphicInlineCacheUtilizationThreshold;
+    }
+
+    bool ArrayCallSiteInfo::IsNativeIntArray() const {
+        return !(bits & NotNativeIntBit) && !PHASE_OFF1(NativeArrayPhase);
+    }
+
+    bool ArrayCallSiteInfo::IsNativeFloatArray() const {
+        return !(bits & NotNativeFloatBit) && !PHASE_OFF1(NativeArrayPhase);
+    }
+
     void ArrayCallSiteInfo::SetIsNotNativeIntArray()
     {
         bits |= NotNativeIntBit;
