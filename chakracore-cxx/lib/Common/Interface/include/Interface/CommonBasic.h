@@ -4,7 +4,5 @@
 //-------------------------------------------------------------------------------------------------------
 #pragma once
 
-#include "Interface/CommonDefines.h"
-
 #include "PlatformAgnostic/CommonPal.h"
 #include "PlatformAgnostic/CommonTypedefs.h"

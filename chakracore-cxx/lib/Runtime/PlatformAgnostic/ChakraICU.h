@@ -4,8 +4,6 @@
 //-------------------------------------------------------------------------------------------------------
 #pragma once
 
-#include "Interface/CommonDefines.h"
-
 // Normalize ICU_VERSION for non-Kit ICU
 #ifndef ICU_VERSION
 #include <unicode/uvernum.h>

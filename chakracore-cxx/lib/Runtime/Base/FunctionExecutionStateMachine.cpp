@@ -3,7 +3,6 @@
 // Licensed under the MIT license. See LICENSE.txt file in the project root for full license information.
 //-------------------------------------------------------------------------------------------------------
 #include "FunctionExecutionStateMachine.h"
-#include "Interface/Warnings.h"
 
 namespace Js
 {
