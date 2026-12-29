@@ -9,7 +9,6 @@
 //=============================
 // Warnings that we don't care about
 #pragma warning(disable: 4100)  // unreferenced formal parameter
-#pragma warning(disable: 4512)  // private operator= are good to have
 #pragma warning(disable: 4481)  // allow use of abstract and override keywords
 
 #pragma warning(disable: 4324)  // structure was padded due to alignment specifier
