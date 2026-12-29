@@ -102,12 +102,7 @@ enum FileVersionScheme : byte
     LibraryByteCodeVersioningScheme = 0,
     EngineeringVersioningScheme = 11,
     ReleaseVersioningScheme = 21,
-
-#if CHAKRA_CORE_VERSION_RELEASE
-    CurrentFileVersionScheme = ReleaseVersioningScheme
-#else
     CurrentFileVersionScheme = EngineeringVersioningScheme
-#endif
 };
 
 

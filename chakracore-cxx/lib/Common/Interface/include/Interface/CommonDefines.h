@@ -10,4 +10,3 @@
  *****************************************************************************************************/
 
 #include "Interface/Warnings.h"
-#include "Interface/ChakraCoreVersion.h"
