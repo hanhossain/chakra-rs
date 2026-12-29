@@ -1803,7 +1803,7 @@ void ScriptContext::CleanDynamicFunctionCache(TCacheType *cacheType) {
     // Remove eval map functions that haven't been recently used
     // TODO: Metric based on allocation size too? So don't clean if there hasn't been much allocated?
 
-    cacheType->Clean([](const typename TCacheType::KeyType &key, typename TCacheType::ValueType value) {
+    cacheType->Clean(CONFIG_FLAG(ForceCleanCacheOnCollect), [](const typename TCacheType::KeyType &key, typename TCacheType::ValueType value) {
         if (CONFIG_FLAG(DumpEvalStringOnRemoval)) {
             Output::Print(u"EvalMap: Removing Dynamic Function String from dynamic function cache: %s\n",
                           key.str.GetBuffer());

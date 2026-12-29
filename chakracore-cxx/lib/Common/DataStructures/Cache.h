@@ -201,18 +201,18 @@ namespace JsUtil
         }
 
         template <class Fn>
-        void Clean(Fn callback)
+        void Clean(bool forceCleanCacheOnCollect, Fn callback)
         {
             if (!this->cacheStore->IsInAdd())
             {
                 // Queue up items to be removed
                 // TODO: Don't use Contains since that's linear- store pointers to the eval map key instead, and set a bit indicating that its in the dictionary?
-                cacheStore->MapAndRemoveIf([this, callback](const typename CacheStore::EntryType &entry) {
-                    if (this->cachePolicyType.CanEvict(entry.Key()) || CONFIG_FLAG(ForceCleanCacheOnCollect))
+                cacheStore->MapAndRemoveIf([this, callback, forceCleanCacheOnCollect](const typename CacheStore::EntryType &entry) {
+                    if (this->cachePolicyType.CanEvict(entry.Key()) || forceCleanCacheOnCollect)
                     {
                         callback(entry.Key(), entry.Value());
 
-                        if (!CONFIG_FLAG(ForceCleanCacheOnCollect))
+                        if (!forceCleanCacheOnCollect)
                         {
                             return true;
                         }
@@ -220,7 +220,7 @@ namespace JsUtil
                     return false;
                 });
 
-                if (CONFIG_FLAG(ForceCleanCacheOnCollect))
+                if (forceCleanCacheOnCollect)
                 {
                     this->cacheStore->Clear();
                     Assert(this->cacheStore->Count() == 0);
