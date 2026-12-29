@@ -1077,7 +1077,6 @@ size_t Recycler::ScanStack() {
     size_t lastMarkCount = this->collectionStats.markData.markCount;
 #endif
 
-    RECYCLER_PROFILE_EXEC_BEGIN(this, Js::ScanStackPhase);
 
     SAVE_THREAD_CONTEXT();
     void *stackTop = this->savedThreadContext.GetStackTop();
@@ -1156,7 +1155,6 @@ size_t Recycler::ScanStack() {
     }
 #endif
 
-    RECYCLER_PROFILE_EXEC_END(this, Js::ScanStackPhase);
     RECYCLER_STATS_ADD(this, stackCount, this->collectionStats.markData.markCount - lastMarkCount);
     return stackScanned;
 }
@@ -1217,7 +1215,6 @@ size_t Recycler::FindRoots() {
     size_t lastMarkCount = this->collectionStats.markData.markCount;
 #endif
 
-    RECYCLER_PROFILE_EXEC_BEGIN(this, Js::FindRootPhase);
 
 #if DBG_DUMP
     if (GetRecyclerFlagsTable().Trace.IsEnabled(Js::MarkPhase) ||
@@ -1239,7 +1236,6 @@ size_t Recycler::FindRoots() {
 #endif
 
     Assert(!this->hasPendingConcurrentFindRoot);
-    RECYCLER_PROFILE_EXEC_BEGIN(this, Js::FindRootArenaPhase);
     DListBase<GuestArenaAllocator>::EditingIterator guestArenaIter(&guestArenaList);
     while (guestArenaIter.Next()) {
         GuestArenaAllocator &allocator = guestArenaIter.Data();
@@ -1260,25 +1256,21 @@ size_t Recycler::FindRoots() {
     while (externalGuestArenaIter.Next()) {
         scanRootBytes += ScanArena(externalGuestArenaIter.Data(), false);
     }
-    RECYCLER_PROFILE_EXEC_END(this, Js::FindRootArenaPhase);
 
     this->ScanImplicitRoots();
 
-    RECYCLER_PROFILE_EXEC_END(this, Js::FindRootPhase);
     RECYCLER_STATS_ADD(this, rootCount, this->collectionStats.markData.markCount - lastMarkCount);
     return scanRootBytes;
 }
 
 void Recycler::ScanImplicitRoots() {
     if (this->enableScanImplicitRoots) {
-        RECYCLER_PROFILE_EXEC_BEGIN(this, Js::FindImplicitRootPhase);
         if (!this->hasScannedInitialImplicitRoots) {
             this->ScanInitialImplicitRoots();
             this->hasScannedInitialImplicitRoots = true;
         } else {
             this->ScanNewImplicitRoots();
         }
-        RECYCLER_PROFILE_EXEC_END(this, Js::FindImplicitRootPhase);
     }
 }
 
@@ -1352,7 +1344,6 @@ void Recycler::ResetMarks(ResetMarkFlags flags) {
     Assert(!this->CollectionInProgress());
     this->SetCollectionState(CollectionStateResetMarks);
 
-    RECYCLER_PROFILE_EXEC_BEGIN(this, Js::ResetMarksPhase);
 
     Assert(IsMarkStackEmpty());
     this->scanPinnedObjectMap = true;
@@ -1362,7 +1353,6 @@ void Recycler::ResetMarks(ResetMarkFlags flags) {
 
     autoHeap.ResetMarks(flags);
 
-    RECYCLER_PROFILE_EXEC_END(this, Js::ResetMarksPhase);
 }
 
 #if DBG
@@ -1429,7 +1419,6 @@ void Recycler::ProcessMarkContext(MarkContext *markContext) {
 
 void Recycler::ProcessMark(bool background) {
 
-    RECYCLER_PROFILE_EXEC_THREAD_BEGIN(background, this, Js::MarkPhase);
 
     if (this->enableScanInteriorPointers) {
         this->ProcessMarkContext</* parallel */ false, /* interior */ true>(&markContext);
@@ -1437,13 +1426,11 @@ void Recycler::ProcessMark(bool background) {
         this->ProcessMarkContext</* parallel */ false, /* interior */ false>(&markContext);
     }
 
-    RECYCLER_PROFILE_EXEC_THREAD_END(background, this, Js::MarkPhase);
 
     DebugOnly(this->markContext.VerifyPostMarkState());
 }
 
 void Recycler::ProcessParallelMark(bool background, MarkContext *markContext) {
-    RECYCLER_PROFILE_EXEC_THREAD_BEGIN(background, this, Js::MarkPhase);
 
     if (this->enableScanInteriorPointers) {
         this->ProcessMarkContext</* parallel */ true, /* interior */ true>(markContext);
@@ -1451,7 +1438,6 @@ void Recycler::ProcessParallelMark(bool background, MarkContext *markContext) {
         this->ProcessMarkContext</* parallel */ true, /* interior */ false>(markContext);
     }
 
-    RECYCLER_PROFILE_EXEC_THREAD_END(background, this, Js::MarkPhase);
 }
 
 void Recycler::Mark() {
@@ -1981,7 +1967,6 @@ bool Recycler::Sweep(size_t rescanRootBytes, bool concurrent, bool adjustPartial
         concurrent = false;
     }
 
-    RECYCLER_PROFILE_EXEC_BEGIN(this, concurrent ? Js::ConcurrentSweepPhase : Js::SweepPhase);
 
     recyclerSweepManagerInstance.BeginSweep(this, rescanRootBytes, adjustPartialHeuristics);
 
@@ -1992,7 +1977,6 @@ bool Recycler::Sweep(size_t rescanRootBytes, bool concurrent, bool adjustPartial
         recyclerSweepManager->EndSweep();
     }
 
-    RECYCLER_PROFILE_EXEC_END(this, concurrent ? Js::ConcurrentSweepPhase : Js::SweepPhase);
 
     this->SetCollectionState(CollectionStatePostSweepRedeferralCallback);
     // Note that PostSweepRedeferralCallback can't have exception escape.
@@ -2020,7 +2004,6 @@ bool Recycler::Sweep(size_t rescanRootBytes, bool concurrent, bool adjustPartial
 CollectedRecyclerWeakRefHeapBlock CollectedRecyclerWeakRefHeapBlock::Instance;
 
 void Recycler::SweepWeakReference() {
-    RECYCLER_PROFILE_EXEC_BEGIN(this, Js::SweepWeakPhase);
 
     // REVIEW: Clean up the weak reference map concurrently?
     bool hasCleanup = false;
@@ -2091,7 +2074,6 @@ void Recycler::SweepWeakReference() {
 
     this->weakReferenceCleanupId += hasCleanup;
 
-    RECYCLER_PROFILE_EXEC_END(this, Js::SweepWeakPhase);
 }
 
 void Recycler::SweepHeap(bool concurrent, RecyclerSweepManager &recyclerSweepManager) {
@@ -2246,12 +2228,13 @@ inline bool Recycler::FinishDisposeObjectsWrapped() {
  * Collect
  *------------------------------------------------------------------------------------------------*/
 BOOL Recycler::CollectOnAllocatorThread() {
+    auto span = chakra::Span::create("Recycler::CollectOnAllocatorThread");
+
     Assert(!inPartialCollectMode);
 #ifdef RECYCLER_TRACE
     PrintCollectTrace(Js::GarbageCollectPhase);
 #endif
 
-    this->CollectionBegin<Js::GarbageCollectPhase>();
     this->Mark();
 
     // Partial collect mode is not re-enabled after a non-partial in-thread GC because partial GC heuristics are not
@@ -2260,8 +2243,6 @@ BOOL Recycler::CollectOnAllocatorThread() {
     // heuristics after the full GCs. Until we have a way of adjusting partial GC heuristics after a full in-thread GC,
     // once partial collect mode is turned off, it will remain off until a concurrent GC happens
     this->Sweep();
-
-    this->CollectionEnd<Js::GarbageCollectPhase>();
 
     FinishCollection();
     return true;
@@ -2705,6 +2686,8 @@ void Recycler::EndCollection() {
 }
 
 bool Recycler::PartialCollect(bool concurrent) {
+    auto span = chakra::Span::create("Recycler::PartialCollect");
+
     Assert(IsMarkStackEmpty());
     Assert(this->inPartialCollectMode);
     Assert(collectionState == CollectionStateNotCollecting);
@@ -2726,13 +2709,10 @@ bool Recycler::PartialCollect(bool concurrent) {
 #endif
 
     bool needConcurrentSweep = false;
-    this->CollectionBegin<Js::PartialCollectPhase>();
     size_t rescanRootBytes = FinishMark(INFINITE);
     Assert(rescanRootBytes != Recycler::InvalidScanRootBytes);
 
     needConcurrentSweep = this->Sweep(rescanRootBytes, concurrent, true);
-
-    this->CollectionEnd<Js::PartialCollectPhase>();
 
     // Only reset the new page counter
     autoHeap.uncollectedNewPageCount = 0;
@@ -2768,14 +2748,12 @@ void Recycler::ClearPartialCollect() {
 
 void Recycler::FinishPartialCollect(RecyclerSweepManager *recyclerSweepManager) {
     Assert(recyclerSweepManager == nullptr || !recyclerSweepManager->IsBackground());
-    RECYCLER_PROFILE_EXEC_BEGIN(this, Js::FinishPartialPhase);
     Assert(inPartialCollectMode);
     Assert(!this->DoQueueTrackedObject());
 
     autoHeap.FinishPartialCollect(recyclerSweepManager);
     this->inPartialCollectMode = false;
     ClearPartialCollect();
-    RECYCLER_PROFILE_EXEC_END(this, Js::FinishPartialPhase);
 }
 
 void Recycler::EnsureNotCollecting() {
@@ -2806,22 +2784,11 @@ BOOL Recycler::IsFindRootsState() const { return (collectionState & Collection_F
 BOOL Recycler::IsReentrantState() const { return !this->CollectionInProgress() || this->IsConcurrentState(); }
 #endif
 
-template <Js::Phase phase>
-void Recycler::CollectionBegin() {
-    RECYCLER_PROFILE_EXEC_BEGIN2(this, Js::RecyclerPhase, phase);
-}
-
-template <Js::Phase phase>
-void Recycler::CollectionEnd() {
-    RECYCLER_PROFILE_EXEC_END2(this, phase, Js::RecyclerPhase);
-}
-
 size_t Recycler::BackgroundRescan(RescanFlags rescanFlags) {
     Assert(!this->isProcessingRescan);
 
     DebugOnly(this->isProcessingRescan = true);
 
-    RECYCLER_PROFILE_EXEC_BACKGROUND_BEGIN(this, Js::BackgroundRescanPhase);
 
     pendingWriteBarrierBlockMap.LockResize();
     pendingWriteBarrierBlockMap.Map(
@@ -2832,7 +2799,6 @@ size_t Recycler::BackgroundRescan(RescanFlags rescanFlags) {
 
     rescannedPageCount += autoHeap.Rescan(rescanFlags);
 
-    RECYCLER_PROFILE_EXEC_BACKGROUND_END(this, Js::BackgroundRescanPhase);
     this->backgroundRescanCount++;
 
     if (!this->NeedOOMRescan()) {
@@ -2851,7 +2817,6 @@ size_t Recycler::BackgroundRescan(RescanFlags rescanFlags) {
 void Recycler::BackgroundResetWriteWatchAll() { heapBlockMap.ResetDirtyPages(this); }
 
 size_t Recycler::FinishMarkRescan(bool background) {
-    RECYCLER_PROFILE_EXEC_THREAD_BEGIN(background, this, Js::RescanPhase);
 
     RescanFlags const flags = (background ? RescanFlags_ResetWriteWatch : RescanFlags_None);
 
@@ -2866,7 +2831,6 @@ size_t Recycler::FinishMarkRescan(bool background) {
 
     DebugOnly(this->isProcessingRescan = false);
 
-    RECYCLER_PROFILE_EXEC_THREAD_END(background, this, Js::RescanPhase);
 
     return scannedPageCount;
 }
@@ -2914,14 +2878,14 @@ BOOL Recycler::RequestConcurrentWrapperCallback() {
  * Concurrent
  *------------------------------------------------------------------------------------------------*/
 BOOL Recycler::CollectOnConcurrentThread() {
+    auto span = chakra::Span::create("Recycler::CollectOnConcurrentThread");
+
     Assert(!inPartialCollectMode);
 #ifdef RECYCLER_TRACE
     PrintCollectTrace(Js::ThreadCollectPhase);
 #endif
-    this->CollectionBegin<Js::ThreadCollectPhase>();
     // Synchronous concurrent mark
     if (!StartSynchronousBackgroundMark()) {
-        this->CollectionEnd<Js::ThreadCollectPhase>();
         return false;
     }
 
@@ -2935,7 +2899,6 @@ BOOL Recycler::CollectOnConcurrentThread() {
                           u"Timeout");
         }
 #endif
-        this->CollectionEnd<Js::ThreadCollectPhase>();
 
         return false;
     }
@@ -2960,7 +2923,6 @@ BOOL Recycler::CollectOnConcurrentThread() {
     // heuristics after the full GCs. Until we have a way of adjusting partial GC heuristics after a full in-thread GC,
     // once partial collect mode is turned off, it will remain off until a concurrent GC happens
     this->Sweep();
-    this->CollectionEnd<Js::ThreadCollectPhase>();
     FinishCollection();
     return true;
 }
@@ -3443,15 +3405,14 @@ bool Recycler::StartConcurrent(CollectionState const state) {
 }
 
 BOOL Recycler::StartBackgroundMarkCollect() {
+    auto span = chakra::Span::create("Recycler::StartBackgroundMarkCollect");
 #ifdef RECYCLER_TRACE
     PrintCollectTrace(Js::ConcurrentMarkPhase);
 #endif
-    this->CollectionBegin<Js::ConcurrentCollectPhase>();
 
     // Asynchronous concurrent mark
     BOOL success = StartAsynchronousBackgroundMark();
 
-    this->CollectionEnd<Js::ConcurrentCollectPhase>();
     return success;
 }
 
@@ -3503,31 +3464,28 @@ BOOL Recycler::StartAsynchronousBackgroundMark() {
 BOOL Recycler::StartSynchronousBackgroundMark() { return StartBackgroundMark(true, true); }
 
 BOOL Recycler::StartConcurrentSweepCollect() {
+    auto span = chakra::Span::create("Recycler::StartConcurrentSweepCollect");
     Assert(collectionState == CollectionStateNotCollecting);
 
 #ifdef RECYCLER_TRACE
     PrintCollectTrace(Js::ConcurrentSweepPhase);
 #endif
-    this->CollectionBegin<Js::ConcurrentCollectPhase>();
     this->Mark();
 
     // We don't have rescan data if we disabled concurrent mark, assume the worst
     // (which means it is harder to get into partial collect mode)
     bool needConcurrentSweep = this->Sweep(RecyclerSweepManager::MaxPartialCollectRescanRootBytes, true, true);
-    this->CollectionEnd<Js::ConcurrentCollectPhase>();
     FinishCollection(needConcurrentSweep);
     return true;
 }
 
 size_t Recycler::BackgroundRepeatMark() {
-    RECYCLER_PROFILE_EXEC_BACKGROUND_BEGIN(this, Js::BackgroundRepeatMarkPhase);
     Assert(this->backgroundRescanCount <= RecyclerHeuristic::MaxBackgroundRepeatMarkCount - 1);
 
     size_t rescannedPageCount = this->BackgroundRescan(RescanFlags_ResetWriteWatch);
 
     if (this->NeedOOMRescan() || this->isAborting) {
         // OOM'ed. Let's not continue
-        RECYCLER_PROFILE_EXEC_BACKGROUND_END(this, Js::BackgroundRepeatMarkPhase);
         return Recycler::InvalidScanRootBytes;
     }
 
@@ -3535,7 +3493,6 @@ size_t Recycler::BackgroundRepeatMark() {
     this->DoBackgroundParallelMark();
 
     if (this->NeedOOMRescan()) {
-        RECYCLER_PROFILE_EXEC_BACKGROUND_END(this, Js::BackgroundRepeatMarkPhase);
         return Recycler::InvalidScanRootBytes;
     }
 
@@ -3545,7 +3502,6 @@ size_t Recycler::BackgroundRepeatMark() {
     this->collectionStats.backgroundMarkData[this->backgroundRescanCount - 1] = this->collectionStats.markData;
 #endif
 
-    RECYCLER_PROFILE_EXEC_BACKGROUND_END(this, Js::BackgroundRepeatMarkPhase);
 
     return rescannedPageCount;
 }
@@ -3623,7 +3579,6 @@ void Recycler::BackgroundMarkWeakRefs() {
 }
 
 void Recycler::BackgroundResetMarks() {
-    RECYCLER_PROFILE_EXEC_BACKGROUND_BEGIN(this, Js::BackgroundResetMarksPhase);
     Assert(IsMarkStackEmpty());
     this->scanPinnedObjectMap = true;
     this->hasScannedInitialImplicitRoots = false;
@@ -3632,7 +3587,6 @@ void Recycler::BackgroundResetMarks() {
 
     autoHeap.ResetMarks(this->enableScanImplicitRoots ? ResetMarkFlags_InBackgroundThreadImplicitRoots
                                                       : ResetMarkFlags_InBackgroundThread);
-    RECYCLER_PROFILE_EXEC_BACKGROUND_END(this, Js::BackgroundResetMarksPhase);
 }
 
 void Recycler::PrepareBackgroundFindRoots() {
@@ -3692,11 +3646,9 @@ size_t Recycler::BackgroundFindRoots() {
     // the main thread won't delete any entries from the map, so concurrent read
     // to the map safe.
 
-    RECYCLER_PROFILE_EXEC_BACKGROUND_BEGIN(this, Js::BackgroundFindRootsPhase);
 
     scanRootBytes += this->ScanPinnedObjects</*background = */ true>();
 
-    RECYCLER_PROFILE_EXEC_BACKGROUND_BEGIN(this, Js::FindRootArenaPhase);
     // background mark the guest arenas. Since we are in concurrent find root state
     // the main thread won't delete any arena, so concurrent reads to them are ok.
     DListBase<GuestArenaAllocator>::EditingIterator guestArenaIter(&guestArenaList);
@@ -3709,11 +3661,9 @@ size_t Recycler::BackgroundFindRoots() {
         }
         scanRootBytes += ScanArena(&allocator, true);
     }
-    RECYCLER_PROFILE_EXEC_BACKGROUND_END(this, Js::FindRootArenaPhase);
 
     this->ScanImplicitRoots();
 
-    RECYCLER_PROFILE_EXEC_BACKGROUND_END(this, Js::BackgroundFindRootsPhase);
     this->hasPendingConcurrentFindRoot = false;
     this->SetCollectionState(CollectionStateConcurrentMark);
 
@@ -3729,9 +3679,7 @@ size_t Recycler::BackgroundFinishMark() {
     this->SetCollectionState(CollectionStateConcurrentFindRoots);
     rescannedRootBytes += this->BackgroundFindRoots();
     this->SetCollectionState(CollectionStateConcurrentFinishMark);
-    RECYCLER_PROFILE_EXEC_BACKGROUND_BEGIN(this, Js::MarkPhase);
     ProcessMark(true);
-    RECYCLER_PROFILE_EXEC_BACKGROUND_END(this, Js::MarkPhase);
     return rescannedRootBytes;
 }
 
@@ -3767,7 +3715,6 @@ BOOL Recycler::FinishConcurrentCollectWrapped(CollectionFlags flags) {
 BOOL Recycler::WaitForConcurrentThread(uint32_t waitTime, RecyclerWaitReason caller) {
     Assert(this->IsConcurrentState() || this->collectionState == CollectionStateParallelMark);
 
-    RECYCLER_PROFILE_EXEC_BEGIN(this, Js::ConcurrentWaitPhase);
 
     if (concurrentThread != NULL) {
         // Set the priority back to normal before we wait to ensure it doesn't starve
@@ -3789,7 +3736,6 @@ BOOL Recycler::WaitForConcurrentThread(uint32_t waitTime, RecyclerWaitReason cal
         }
     }
 
-    RECYCLER_PROFILE_EXEC_END(this, Js::ConcurrentWaitPhase);
 
     return (ret == WAIT_OBJECT_0);
 }
@@ -3805,10 +3751,6 @@ BOOL Recycler::FinishConcurrentCollect(CollectionFlags flags) {
 #ifdef PROFILE_EXEC
     [[maybe_unused]] Js::Phase concurrentPhase = Js::ConcurrentCollectPhase;
 #endif
-    RECYCLER_PROFILE_EXEC_BEGIN2(this, Js::RecyclerPhase,
-                                 (concurrentPhase = ((this->inPartialCollectMode && this->IsConcurrentMarkState())
-                                                         ? Js::ConcurrentPartialCollectPhase
-                                                         : Js::ConcurrentCollectPhase)));
     // Don't do concurrent sweep if we have priority boosted.
     const BOOL forceInThread = flags & CollectOverride_ForceInThread;
     bool concurrent = (flags & CollectMode_Concurrent) != 0;
@@ -3821,7 +3763,6 @@ BOOL Recycler::FinishConcurrentCollect(CollectionFlags flags) {
         forceInThread ? INFINITE : RecyclerHeuristic::FinishConcurrentCollectWaitTime(this->GetRecyclerFlagsTable());
     const BOOL waited = WaitForConcurrentThread(waitTime, RecyclerWaitReason::FinishConcurrentCollect);
     if (!waited) {
-        RECYCLER_PROFILE_EXEC_END2(this, concurrentPhase, Js::RecyclerPhase);
         return false;
     }
 
@@ -3849,7 +3790,6 @@ BOOL Recycler::FinishConcurrentCollect(CollectionFlags flags) {
 
         if (rescanRootBytes == Recycler::InvalidScanRootBytes) {
             Assert(this->IsMarkState());
-            RECYCLER_PROFILE_EXEC_END2(this, concurrentPhase, Js::RecyclerPhase);
             // we timeout trying to mark.
             return false;
         }
@@ -3863,8 +3803,6 @@ BOOL Recycler::FinishConcurrentCollect(CollectionFlags flags) {
         AssertMsg(this->collectionState == CollectionStateTransferSweptWait, "Do we need to handle this state?");
         FinishTransferSwept(flags);
     }
-
-    RECYCLER_PROFILE_EXEC_END2(this, concurrentPhase, Js::RecyclerPhase);
 
     FinishCollection(needConcurrentSweep);
 
@@ -3922,10 +3860,6 @@ void Recycler::DoBackgroundWork(bool forceForeground) {
     } else if (this->collectionState == CollectionStateParallelMark) {
         this->ProcessParallelMark(false, &this->markContext);
     } else if (this->IsConcurrentMarkState()) {
-        RECYCLER_PROFILE_EXEC_BACKGROUND_BEGIN(this,
-                                               this->collectionState == CollectionStateConcurrentFinishMark
-                                                   ? Js::BackgroundFinishMarkPhase
-                                                   : Js::ConcurrentMarkPhase);
         DebugOnly(this->markContext.GetPageAllocator()->SetConcurrentThreadId(::GetCurrentThreadId()));
         Assert(this->enableConcurrentMark);
         if (this->collectionState != CollectionStateConcurrentFinishMark) {
@@ -3958,10 +3892,6 @@ void Recycler::DoBackgroundWork(bool forceForeground) {
             Assert(false);
             break;
         };
-        RECYCLER_PROFILE_EXEC_BACKGROUND_END(this,
-                                             this->collectionState == CollectionStateConcurrentFinishMark
-                                                 ? Js::BackgroundFinishMarkPhase
-                                                 : Js::ConcurrentMarkPhase);
 
         this->SetCollectionState(CollectionStateRescanWait);
         DebugOnly(this->markContext.GetPageAllocator()->ClearConcurrentThreadId());
@@ -3973,7 +3903,6 @@ void Recycler::DoBackgroundWork(bool forceForeground) {
         }
 
         {
-            RECYCLER_PROFILE_EXEC_BACKGROUND_BEGIN(this, Js::ConcurrentSweepPhase);
             // Zero the queued pages first so they are available to be allocated
             autoHeap.BackgroundZeroQueuedPages();
             Assert(this->recyclerSweepManager != nullptr);
@@ -3992,7 +3921,6 @@ void Recycler::DoBackgroundWork(bool forceForeground) {
             this->SetCollectionState(CollectionStateTransferSweptWait);
         }
 
-        RECYCLER_PROFILE_EXEC_BACKGROUND_END(this, Js::ConcurrentSweepPhase);
     }
 
     SetEvent(this->concurrentWorkDoneEvent);

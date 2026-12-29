@@ -1199,11 +1199,6 @@ private:
     BOOL IsFindRootsState() const;
     BOOL IsInThreadFindRootsState() const;
 
-    template <Js::Phase phase>
-    void CollectionBegin();
-    template <Js::Phase phase>
-    void CollectionEnd();
-
     void ProcessClientTrackedObjects();
     bool PartialCollect(bool concurrent);
     void FinishPartialCollect(RecyclerSweepManager *recyclerSweep = nullptr);
@@ -1859,67 +1854,6 @@ template <>
 struct ForceLeafAllocator<RecyclerNonLeafAllocator> {
     typedef RecyclerLeafAllocator AllocatorType;
 };
-
-// TODO: enable -profile for GC phases.
-// access the same profiler object from multiple GC threads which shares one recycler object,
-// but profiler object is not thread safe
-#if defined(PROFILE_EXEC) && 0
-#define RECYCLER_PROFILE_EXEC_BEGIN(recycler, phase)                                                                   \
-    if (recycler->profiler != nullptr) {                                                                               \
-        recycler->profiler->Begin(phase);                                                                              \
-    }
-#define RECYCLER_PROFILE_EXEC_END(recycler, phase)                                                                     \
-    if (recycler->profiler != nullptr) {                                                                               \
-        recycler->profiler->End(phase);                                                                                \
-    }
-
-#define RECYCLER_PROFILE_EXEC_BEGIN2(recycler, phase1, phase2)                                                         \
-    if (recycler->profiler != nullptr) {                                                                               \
-        recycler->profiler->Begin(phase1);                                                                             \
-        recycler->profiler->Begin(phase2);                                                                             \
-    }
-#define RECYCLER_PROFILE_EXEC_END2(recycler, phase1, phase2)                                                           \
-    if (recycler->profiler != nullptr) {                                                                               \
-        recycler->profiler->End(phase1);                                                                               \
-        recycler->profiler->End(phase2);                                                                               \
-    }
-#define RECYCLER_PROFILE_EXEC_CHANGE(recycler, phase1, phase2)                                                         \
-    if (recycler->profiler != nullptr) {                                                                               \
-        recycler->profiler->End(phase1);                                                                               \
-        recycler->profiler->Begin(phase2);                                                                             \
-    }
-#define RECYCLER_PROFILE_EXEC_BACKGROUND_BEGIN(recycler, phase)                                                        \
-    if (recycler->backgroundProfiler != nullptr) {                                                                     \
-        recycler->backgroundProfiler->Begin(phase);                                                                    \
-    }
-#define RECYCLER_PROFILE_EXEC_BACKGROUND_END(recycler, phase)                                                          \
-    if (recycler->backgroundProfiler != nullptr) {                                                                     \
-        recycler->backgroundProfiler->End(phase);                                                                      \
-    }
-
-#define RECYCLER_PROFILE_EXEC_THREAD_BEGIN(background, recycler, phase)                                                \
-    if (background) {                                                                                                  \
-        RECYCLER_PROFILE_EXEC_BACKGROUND_BEGIN(recycler, phase);                                                       \
-    } else {                                                                                                           \
-        RECYCLER_PROFILE_EXEC_BEGIN(recycler, phase);                                                                  \
-    }
-#define RECYCLER_PROFILE_EXEC_THREAD_END(background, recycler, phase)                                                  \
-    if (background) {                                                                                                  \
-        RECYCLER_PROFILE_EXEC_BACKGROUND_END(recycler, phase);                                                         \
-    } else {                                                                                                           \
-        RECYCLER_PROFILE_EXEC_END(recycler, phase);                                                                    \
-    }
-#else
-#define RECYCLER_PROFILE_EXEC_BEGIN(recycler, phase)
-#define RECYCLER_PROFILE_EXEC_END(recycler, phase)
-#define RECYCLER_PROFILE_EXEC_BEGIN2(recycler, phase1, phase2)
-#define RECYCLER_PROFILE_EXEC_END2(recycler, phase1, phase2)
-#define RECYCLER_PROFILE_EXEC_CHANGE(recycler, phase1, phase2)
-#define RECYCLER_PROFILE_EXEC_BACKGROUND_BEGIN(recycler, phase)
-#define RECYCLER_PROFILE_EXEC_BACKGROUND_END(recycler, phase)
-#define RECYCLER_PROFILE_EXEC_THREAD_BEGIN(background, recycler, phase)
-#define RECYCLER_PROFILE_EXEC_THREAD_END(background, recycler, phase)
-#endif
 } // namespace Memory
 
 _Ret_notnull_ inline void *operator new(size_t byteSize, Recycler *alloc, HeapInfo *heapInfo) {
