@@ -55,8 +55,12 @@ fn main() {
 
     if target_arch == "x86_64" {
         cxx_bridge.define("ENABLE_NATIVE_CODEGEN", Some("1"));
+        cxx_bridge.define("ENABLE_PROFILE_INFO", Some("1"));
+        cxx_bridge.define("ENABLE_BACKGROUND_JOB_PROCESSOR", Some("1"));
         cxx_bridge.define("STACK_BACK_TRACE", None);
         cxx_bridge.define("ENABLE_DEBUG_STACK_BACK_TRACE", Some("1"));
+        cxx_bridge.define("ENABLE_FIXED_FIELDS", Some("1"));
+        cxx_bridge.define("SUPPORT_FIXED_FIELDS_ON_PATH_TYPES", None);
         cxx_bridge.define("_M_X64", None);
         cxx_bridge.define("_M_AMD64", None);
         cxx_bridge.define("_AMD64_", None);
@@ -64,8 +68,15 @@ fn main() {
         if build_type != "Release" {
             cxx_bridge.define("CAN_BUILD_WABT", None);
         }
+
+        if build_type == "Debug" {
+            cxx_bridge.define("ENABLE_BACKGROUND_PARSING", Some("1"));
+        }
     } else {
         cxx_bridge.define("ENABLE_NATIVE_CODEGEN", Some("0"));
+        cxx_bridge.define("ENABLE_PROFILE_INFO", Some("0"));
+        cxx_bridge.define("ENABLE_BACKGROUND_PARSING", Some("0"));
+        cxx_bridge.define("ENABLE_BACKGROUND_JOB_PROCESSOR", Some("0"));
         cxx_bridge.define("DISABLE_JIT", Some("1"));
         cxx_bridge.define("_ARM64_", Some("1"));
         cxx_bridge.define("__arm64__", Some("1"));
@@ -79,7 +90,11 @@ fn main() {
         cxx_bridge.define("DEBUG", Some("1"));
         cxx_bridge.define("_DEBUG", Some("1"));
         cxx_bridge.define("DBG_DUMP", Some("1"));
+        // Flag to control availability of other flags to control regex debugging, tracing, profiling, etc.
+        cxx_bridge.define("ENABLE_REGEX_CONFIG_OPTIONS", Some("1"));
         cxx_bridge.define("EXCEPTION_CHECK", None);
+    } else {
+        cxx_bridge.define("DBG_DUMP", Some("0"));
     }
 
     cxx_bridge

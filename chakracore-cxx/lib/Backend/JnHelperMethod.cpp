@@ -214,7 +214,6 @@ bool TempObjectProducing(IR::JnHelperMethod helper)
     return (JnHelperMethodAttributes[helper] & AttrTempObjectProducing) != 0;
 }
 
-#ifdef DBG_DUMP
 struct ValidateHelperHeaders
 {
     ValidateHelperHeaders()
@@ -226,6 +225,5 @@ struct ValidateHelperHeaders
     }
 };
 ValidateHelperHeaders validateHelperHeaders;
-#endif
 
 } //namespace HelperMethodAttributes
