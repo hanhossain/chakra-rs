@@ -5,11 +5,6 @@
 #pragma once
 
 //=============================
-// Enabled Warnings
-//=============================
-#pragma warning(default:4242)   // conversion possible loss of data
-
-//=============================
 // Disabled Warnings
 //=============================
 // Warnings that we don't care about
