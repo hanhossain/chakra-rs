@@ -13,28 +13,6 @@
 #include "Interface/ChakraCoreVersion.h"
 
 //----------------------------------------------------------------------------------------------------
-// Enabled features
-//----------------------------------------------------------------------------------------------------
-
-// JIT features
-
-#if DISABLE_JIT
-#define DYNAMIC_INTERPRETER_THUNK 0
-#define DISABLE_DYNAMIC_PROFILE_DEFER_PARSE
-#define ENABLE_COPYONACCESS_ARRAY 0
-#else
-
-#define ENABLE_COPYONACCESS_ARRAY 1
-#ifndef DYNAMIC_INTERPRETER_THUNK
-#define DYNAMIC_INTERPRETER_THUNK 1
-#endif
-#endif
-
-#ifndef PERFMAP_SIGNAL
-#define PERFMAP_SIGNAL SIGUSR2
-#endif
-
-//----------------------------------------------------------------------------------------------------
 // Debug and fretest features
 //----------------------------------------------------------------------------------------------------
 

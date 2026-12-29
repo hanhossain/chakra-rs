@@ -57,9 +57,11 @@ fn main() {
         cxx_bridge.define("ENABLE_NATIVE_CODEGEN", Some("1"));
         cxx_bridge.define("ENABLE_PROFILE_INFO", Some("1"));
         cxx_bridge.define("ENABLE_BACKGROUND_JOB_PROCESSOR", Some("1"));
+        cxx_bridge.define("DYNAMIC_INTERPRETER_THUNK", Some("1"));
         cxx_bridge.define("STACK_BACK_TRACE", None);
         cxx_bridge.define("ENABLE_DEBUG_STACK_BACK_TRACE", Some("1"));
         cxx_bridge.define("ENABLE_FIXED_FIELDS", Some("1"));
+        cxx_bridge.define("ENABLE_COPYONACCESS_ARRAY", Some("1"));
         cxx_bridge.define("SUPPORT_FIXED_FIELDS_ON_PATH_TYPES", None);
         cxx_bridge.define("_M_X64", None);
         cxx_bridge.define("_M_AMD64", None);
@@ -77,12 +79,15 @@ fn main() {
         cxx_bridge.define("ENABLE_PROFILE_INFO", Some("0"));
         cxx_bridge.define("ENABLE_BACKGROUND_PARSING", Some("0"));
         cxx_bridge.define("ENABLE_BACKGROUND_JOB_PROCESSOR", Some("0"));
+        cxx_bridge.define("DYNAMIC_INTERPRETER_THUNK", Some("0"));
+        cxx_bridge.define("ENABLE_COPYONACCESS_ARRAY", Some("0"));
         cxx_bridge.define("DISABLE_JIT", Some("1"));
         cxx_bridge.define("_ARM64_", Some("1"));
         cxx_bridge.define("__arm64__", Some("1"));
         cxx_bridge.define("__aarch64__", None);
         cxx_bridge.define("_M_ARM32_OR_ARM64", None);
         cxx_bridge.define("_M_ARM64", None);
+        cxx_bridge.define("DISABLE_DYNAMIC_PROFILE_DEFER_PARSE", None);
     }
 
     if build_type == "Debug" {
