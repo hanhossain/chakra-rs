@@ -4129,6 +4129,8 @@ void Recycler::SetCollectionWrapper(RecyclerCollectionWrapper *wrapper) {
     this->Cookie = wrapper->GetRandomNumber();
 }
 
+size_t Recycler::GetAlignedSize(size_t size) { return HeapInfo::GetAlignedSize(size); }
+
 HeapInfo *Recycler::GetDefaultHeapInfo() { return impl_->auto_heap_.GetDefaultHeap(); }
 
 // TODO: (leish) remove following function? seems not make sense to re-allocate in recycler

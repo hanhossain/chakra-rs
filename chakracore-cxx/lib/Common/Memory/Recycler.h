@@ -688,7 +688,7 @@ public:
 
     void SetCollectionWrapper(RecyclerCollectionWrapper *wrapper);
 
-    static size_t GetAlignedSize(size_t size) { return HeapInfo::GetAlignedSize(size); }
+    static size_t GetAlignedSize(size_t size);
 
     HeapInfo *GetDefaultHeapInfo();
 
