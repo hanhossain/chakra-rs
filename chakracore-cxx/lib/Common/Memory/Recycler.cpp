@@ -49,11 +49,13 @@ class Recycler::RecyclerImpl {
     ArenaAllocator client_tracked_object_allocator_;
     ArenaAllocator object_before_collect_callback_arena_;
     HeapBlockMap heap_block_map_;
+    SimpleHashTable<void *, PinRecord, HeapAllocator, DefaultComparer, true, PrimePolicy> pinned_object_map_;
 
     explicit RecyclerImpl(ArenaAllocator client_tracked_object_allocator,
                           ArenaAllocator object_before_collect_callback_arena)
         : client_tracked_object_allocator_(std::move(client_tracked_object_allocator)),
-          object_before_collect_callback_arena_(std::move(object_before_collect_callback_arena)) {}
+          object_before_collect_callback_arena_(std::move(object_before_collect_callback_arena)),
+          pinned_object_map_(1024, HeapAllocator::GetNoMemProtectInstance()) {}
 };
 
 class Recycler::AutoSwitchCollectionStates {
@@ -110,7 +112,6 @@ Recycler::Recycler(AllocationPolicyManager *policyManager, IdleDecommitPageAlloc
 #endif
       allowDispose(false), inDisposeWrapper(false), hasDisposableObject(false), hasNativeGCHost(false),
       needExternalWrapperTracing(false), tickCountNextDispose(0), transientPinnedObject(nullptr),
-      pinnedObjectMap(1024, HeapAllocator::GetNoMemProtectInstance()),
       weakReferenceMap(1024, HeapAllocator::GetNoMemProtectInstance()), weakReferenceCleanupId(0),
       weakReferenceRegionList(HeapAllocator::GetNoMemProtectInstance()),
       collectionWrapper(&DefaultRecyclerCollectionWrapper::Instance), isScriptActive(false), isInScript(false),
@@ -302,7 +303,7 @@ void Recycler::RootAddRef(void *obj, uint *count) {
     Assert(this->IsValidObject(obj));
 
     if (transientPinnedObject) {
-        PinRecord &refCount = pinnedObjectMap.GetReference(transientPinnedObject);
+        PinRecord &refCount = impl_->pinned_object_map_.GetReference(transientPinnedObject);
         ++refCount;
         if (refCount == 1) {
             this->scanPinnedObjectMap = true;
@@ -310,7 +311,7 @@ void Recycler::RootAddRef(void *obj, uint *count) {
     }
 
     if (count != nullptr) {
-        PinRecord *refCount = pinnedObjectMap.TryGetReference(obj);
+        PinRecord *refCount = impl_->pinned_object_map_.TryGetReference(obj);
         *count = (refCount != nullptr) ? (*refCount + 1) : 1;
     }
 
@@ -324,11 +325,11 @@ void Recycler::RootRelease(void *obj, uint *count) {
         transientPinnedObject = nullptr;
 
         if (count != nullptr) {
-            PinRecord *refCount = pinnedObjectMap.TryGetReference(obj);
+            PinRecord *refCount = impl_->pinned_object_map_.TryGetReference(obj);
             *count = (refCount != nullptr) ? *refCount : 0;
         }
     } else {
-        PinRecord *refCount = pinnedObjectMap.TryGetReference(obj);
+        PinRecord *refCount = impl_->pinned_object_map_.TryGetReference(obj);
         if (refCount == nullptr) {
             if (count != nullptr) {
                 *count = static_cast<uint>(-1);
@@ -352,7 +353,7 @@ void Recycler::RootRelease(void *obj, uint *count) {
         if (this->hasPendingConcurrentFindRoot) {
             this->hasPendingUnpinnedObject = true;
         } else {
-            pinnedObjectMap.Remove(obj);
+            impl_->pinned_object_map_.Remove(obj);
         }
     }
 
@@ -1185,7 +1186,7 @@ size_t Recycler::ScanPinnedObjects() {
             // We are scanning the pinned object map now, we don't need to rescan unless
             // we reset mark or we add stuff to the map in Recycler::AddRef
             this->scanPinnedObjectMap = false;
-            pinnedObjectMap.MapAndRemoveIf([this, &scanRootBytes](void *obj, PinRecord const &refCount) {
+            impl_->pinned_object_map_.MapAndRemoveIf([this, &scanRootBytes](void *obj, PinRecord const &refCount) {
                 if (refCount == 0) {
                     // Only remove if we are not doing this in the background.
                     return !background;
@@ -1206,7 +1207,7 @@ size_t Recycler::ScanPinnedObjects() {
 
     if (background) {
         // Re-enable resize now that we are done
-        pinnedObjectMap.EnableResize();
+        impl_->pinned_object_map_.EnableResize();
     }
     return scanRootBytes;
 }
@@ -3199,7 +3200,7 @@ bool Recycler::AbortConcurrent(bool restoreState) {
 void Recycler::CleanupPendingUnroot() {
     Assert(!this->hasPendingConcurrentFindRoot);
     if (hasPendingUnpinnedObject) {
-        pinnedObjectMap.MapAndRemoveIf([](void *obj, PinRecord const &refCount) { return refCount == 0; });
+        impl_->pinned_object_map_.MapAndRemoveIf([](void *obj, PinRecord const &refCount) { return refCount == 0; });
         hasPendingUnpinnedObject = false;
     }
 
@@ -3614,7 +3615,7 @@ void Recycler::PrepareBackgroundFindRoots() {
 
     // Temporarily disable resize so the background can scan without
     // the memory being freed from under it
-    pinnedObjectMap.DisableResize();
+    impl_->pinned_object_map_.DisableResize();
 
     // Update the cached info for big blocks in the guest arena
 
@@ -3638,7 +3639,7 @@ void Recycler::PrepareBackgroundFindRoots() {
 void Recycler::RevertPrepareBackgroundFindRoots() {
     Assert(this->hasPendingConcurrentFindRoot);
     this->hasPendingConcurrentFindRoot = false;
-    pinnedObjectMap.EnableResize();
+    impl_->pinned_object_map_.EnableResize();
 }
 
 size_t Recycler::BackgroundFindRoots() {
@@ -4117,6 +4118,8 @@ char *Recycler::Realloc(void *buffer, size_t existingBytes, size_t requestedByte
 
     return replacementBuf;
 }
+
+uint Recycler::GetPinnedObjectCount() const { return impl_->pinned_object_map_.Count(); }
 
 bool Recycler::ForceSweepObject() {
 #if DBG
@@ -5184,7 +5187,7 @@ void Recycler::VerifyMark() {
 void Recycler::VerifyMarkRoots() {
     {
         this->VerifyMark(transientPinnedObject);
-        pinnedObjectMap.Map([this](void *obj, PinRecord const &refCount) {
+        impl_->pinned_object_map_.Map([this](void *obj, PinRecord const &refCount) {
             if (refCount == 0) {
                 Assert(this->hasPendingUnpinnedObject);
             } else {

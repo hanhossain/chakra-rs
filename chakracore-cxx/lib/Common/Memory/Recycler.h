@@ -390,9 +390,6 @@ private:
 
     typedef uint PinRecord;
 
-    typedef SimpleHashTable<void *, PinRecord, HeapAllocator, DefaultComparer, true, PrimePolicy> PinnedObjectHashTable;
-    PinnedObjectHashTable pinnedObjectMap;
-
     WeakReferenceHashTable<PrimePolicy> weakReferenceMap;
     uint weakReferenceCleanupId;
     SList<RecyclerWeakReferenceRegion, HeapAllocator> weakReferenceRegionList;
@@ -688,7 +685,7 @@ public:
     void LogMemProtectHeapSize(bool fromGC);
     char *Realloc(void *buffer, size_t existingBytes, size_t requestedBytes, bool truncate = true);
 
-    uint GetPinnedObjectCount() const { return this->pinnedObjectMap.Count(); }
+    uint GetPinnedObjectCount() const;
 
     void Prime();
 
