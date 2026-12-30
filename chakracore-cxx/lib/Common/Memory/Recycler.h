@@ -5,16 +5,21 @@
 #pragma once
 
 #include "Common/ObservableValue.h"
-#include "Memory/AutoBooleanToggle.h"
+#include "DataStructures/SList.h"
 #include "Memory/CollectionFlags.h"
 #include "Memory/CollectionState.h"
 #include "Memory/HeapBlock.h"
 #include "Memory/ObjectInfoBits.h"
 #include "Memory/RecyclerHeuristic.h"
+
+#include <cstddef>
+#include <memory>
+
+// old includes - start
+#include "Memory/AutoBooleanToggle.h"
 #include "Memory/RecyclerWeakReferenceRegionItem.h"
 #include "Memory/RecyclerWeakReferenceRegion.h"
 
-// old includes - start
 #include <string_view>
 
 #include "RecyclerWaitReason.h"
@@ -24,10 +29,18 @@
 #include "DataStructures/BaseDictionary.h"
 
 #include <functional>
-#include <memory>
 // old includes - end
 
 // new forward declares - start
+struct PrimePolicy;
+
+namespace Memory {
+struct HeapAllocator;
+class RecyclerWeakReferenceRegion;
+using HeapBlockMap = class HeapBlockMap64;
+template <typename T> class WeakReferenceHashTable;
+class RecyclerCollectionWrapper;
+}
 // new forward declares - end
 
 // old forward declares - start
@@ -50,7 +63,6 @@ class RecyclerScanMemoryCallback;
 struct BigBlock;
 struct ArenaMemoryBlock;
 class ArenaData;
-class RecyclerCollectionWrapper;
 
 template <typename T>
 class RecyclerRootPtr;
