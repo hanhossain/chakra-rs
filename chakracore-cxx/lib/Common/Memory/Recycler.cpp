@@ -80,8 +80,7 @@ Recycler::Recycler(AllocationPolicyManager *policyManager, IdleDecommitPageAlloc
                    void (*outOfMemoryFunc)(), Js::ConfigFlagsTable &configFlagsTable)
     : impl_(new RecyclerImpl(ArenaAllocator{u"CTO-List", pageAllocator, Js::Throw::OutOfMemory},
                              ArenaAllocator{u"BeforeCollect-List", pageAllocator, Js::Throw::OutOfMemory})),
-      collectionStateChangedObserver(this),
-      collectionState(CollectionStateNotCollecting, &collectionStateChangedObserver),
+      collectionState(CollectionStateNotCollecting, nullptr),
       recyclerFlagsTable(configFlagsTable), autoHeap(policyManager, configFlagsTable, pageAllocator),
       threadService(nullptr), markPagePool(configFlagsTable), parallelMarkPagePool1(configFlagsTable),
       parallelMarkPagePool2(configFlagsTable), parallelMarkPagePool3(configFlagsTable),

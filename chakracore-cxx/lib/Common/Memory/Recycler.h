@@ -380,17 +380,6 @@ private:
 
     class AutoSwitchCollectionStates;
 
-    class CollectionStateChangedObserver : public ObservableValueObserver<CollectionState> {
-    private:
-        Recycler *recycler;
-
-    public:
-        CollectionStateChangedObserver(Recycler *recycler) { this->recycler = recycler; }
-
-        virtual void ValueChanged(const CollectionState &newVal, const CollectionState &oldVal) {}
-    };
-
-    CollectionStateChangedObserver collectionStateChangedObserver;
     ObservableValue<CollectionState> collectionState;
 
     inline void SetCollectionState(CollectionState newState) { this->collectionState = newState; }
