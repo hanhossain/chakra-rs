@@ -783,13 +783,7 @@ public:
     uint32_t GetEndAddressOffset(size_t sizeCat);
 
     template <ObjectInfoBits attributes>
-    uint32_t GetFreeObjectListOffset(size_t sizeCat) {
-        Assert(HeapInfo::IsAlignedSmallObjectSize(sizeCat));
-        return this->GetHeapInfo()
-            ->template GetBucket<static_cast<ObjectInfoBits>(attributes & GetBlockTypeBitMask)>(sizeCat)
-            .GetAllocator()
-            ->GetFreeObjectListOffset();
-    }
+    uint32_t GetFreeObjectListOffset(size_t sizeCat);
 
     void GetNormalHeapBlockAllocatorInfoForNativeAllocation(size_t sizeCat, void *&allocatorAddress,
                                                             uint32_t &endAddressOffset, uint32_t &freeListOffset,

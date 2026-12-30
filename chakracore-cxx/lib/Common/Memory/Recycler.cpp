@@ -749,6 +749,15 @@ uint32_t Recycler::GetEndAddressOffset(size_t sizeCat) {
         ->GetEndAddressOffset();
 }
 
+template <ObjectInfoBits attributes>
+uint32_t Recycler::GetFreeObjectListOffset(size_t sizeCat) {
+    Assert(HeapInfo::IsAlignedSmallObjectSize(sizeCat));
+    return this->GetHeapInfo()
+        ->template GetBucket<static_cast<ObjectInfoBits>(attributes & GetBlockTypeBitMask)>(sizeCat)
+        .GetAllocator()
+        ->GetFreeObjectListOffset();
+}
+
 /*------------------------------------------------------------------------------------------------
  * Idle Decommit
  *------------------------------------------------------------------------------------------------*/
