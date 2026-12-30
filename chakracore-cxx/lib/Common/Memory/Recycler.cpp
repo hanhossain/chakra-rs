@@ -52,6 +52,7 @@ class Recycler::RecyclerImpl {
     SimpleHashTable<void *, PinRecord, HeapAllocator, DefaultComparer, true, PrimePolicy> pinned_object_map_;
     WeakReferenceHashTable<PrimePolicy> weak_reference_map_;
     SList<RecyclerWeakReferenceRegion, HeapAllocator> weak_reference_region_list_;
+    DListBase<GuestArenaAllocator> guest_arena_list_;
 
     explicit RecyclerImpl(ArenaAllocator client_tracked_object_allocator,
                           ArenaAllocator object_before_collect_callback_arena)
@@ -1250,7 +1251,7 @@ size_t Recycler::FindRoots() {
 #endif
 
     Assert(!this->hasPendingConcurrentFindRoot);
-    DListBase<GuestArenaAllocator>::EditingIterator guestArenaIter(&guestArenaList);
+    DListBase<GuestArenaAllocator>::EditingIterator guestArenaIter(&impl_->guest_arena_list_);
     while (guestArenaIter.Next()) {
         GuestArenaAllocator &allocator = guestArenaIter.Data();
         if (allocator.pendingDelete) {
@@ -1508,7 +1509,7 @@ void Recycler::ResetMarkCollectionState() {
     DebugOnly(this->isProcessingRescan = false);
 
     // If we're reseting the mark collection state, we need to unlock the block list
-    DListBase<GuestArenaAllocator>::EditingIterator guestArenaIter(&guestArenaList);
+    DListBase<GuestArenaAllocator>::EditingIterator guestArenaIter(&impl_->guest_arena_list_);
     while (guestArenaIter.Next()) {
         GuestArenaAllocator &allocator = guestArenaIter.Data();
         allocator.SetLockBlockList(false);
@@ -3195,7 +3196,7 @@ void Recycler::CleanupPendingUnroot() {
 
     if (hasPendingDeleteGuestArena) {
         DebugOnly(bool foundPendingDelete = false);
-        DListBase<GuestArenaAllocator>::EditingIterator guestArenaIter(&guestArenaList);
+        DListBase<GuestArenaAllocator>::EditingIterator guestArenaIter(&impl_->guest_arena_list_);
         while (guestArenaIter.Next()) {
             GuestArenaAllocator &allocator = guestArenaIter.Data();
             if (allocator.pendingDelete) {
@@ -3209,7 +3210,7 @@ void Recycler::CleanupPendingUnroot() {
     }
 #if DBG
     else {
-        DListBase<GuestArenaAllocator>::Iterator guestArenaIter(&guestArenaList);
+        DListBase<GuestArenaAllocator>::Iterator guestArenaIter(&impl_->guest_arena_list_);
         while (guestArenaIter.Next()) {
             GuestArenaAllocator &allocator = guestArenaIter.Data();
             Assert(!allocator.pendingDelete);
@@ -3607,7 +3608,7 @@ void Recycler::PrepareBackgroundFindRoots() {
 
     // Update the cached info for big blocks in the guest arena
 
-    DListBase<GuestArenaAllocator>::EditingIterator guestArenaIter(&guestArenaList);
+    DListBase<GuestArenaAllocator>::EditingIterator guestArenaIter(&impl_->guest_arena_list_);
     while (guestArenaIter.Next()) {
         GuestArenaAllocator &allocator = guestArenaIter.Data();
         allocator.SetLockBlockList(true);
@@ -3653,7 +3654,7 @@ size_t Recycler::BackgroundFindRoots() {
 
     // background mark the guest arenas. Since we are in concurrent find root state
     // the main thread won't delete any arena, so concurrent reads to them are ok.
-    DListBase<GuestArenaAllocator>::EditingIterator guestArenaIter(&guestArenaList);
+    DListBase<GuestArenaAllocator>::EditingIterator guestArenaIter(&impl_->guest_arena_list_);
     while (guestArenaIter.Next()) {
         GuestArenaAllocator &allocator = guestArenaIter.Data();
         if (allocator.pendingDelete) {
@@ -5187,7 +5188,7 @@ void Recycler::VerifyMarkRoots() {
         });
     }
 
-    DList<GuestArenaAllocator, HeapAllocator>::Iterator guestArenaIter(&guestArenaList);
+    DList<GuestArenaAllocator, HeapAllocator>::Iterator guestArenaIter(&impl_->guest_arena_list_);
     while (guestArenaIter.Next()) {
         if (guestArenaIter.Data().pendingDelete) {
             Assert(this->hasPendingDeleteGuestArena);
@@ -5262,7 +5263,7 @@ bool Recycler::VerifyMark(void *objectAddress, void *target) {
 
 ArenaAllocator *Recycler::CreateGuestArena(char16_t const *name, void (*outOfMemoryFunc)()) {
     // Note, guest arenas use the large block allocator.
-    return guestArenaList.PrependNode(&HeapAllocator::Instance, name,
+    return impl_->guest_arena_list_.PrependNode(&HeapAllocator::Instance, name,
                                       this->GetDefaultHeapInfo()->GetRecyclerLargeBlockPageAllocator(),
                                       outOfMemoryFunc);
 }
@@ -5272,11 +5273,11 @@ void Recycler::DeleteGuestArena(ArenaAllocator *arenaAllocator) {
     if (this->hasPendingConcurrentFindRoot) {
         // We are doing concurrent find root, don't modify the list and mark the arena to be delete
         // later when we do find root in thread.
-        Assert(guestArenaList.HasElement(guestArenaAllocator));
+        Assert(impl_->guest_arena_list_.HasElement(guestArenaAllocator));
         this->hasPendingDeleteGuestArena = true;
         guestArenaAllocator->pendingDelete = true;
     } else {
-        guestArenaList.RemoveElement(&HeapAllocator::Instance, guestArenaAllocator);
+        impl_->guest_arena_list_.RemoveElement(&HeapAllocator::Instance, guestArenaAllocator);
     }
 
     // Any time a root is removed during a GC, it indicates that an exhaustive

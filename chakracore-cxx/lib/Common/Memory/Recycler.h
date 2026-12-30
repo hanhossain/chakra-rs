@@ -396,7 +396,6 @@ private:
 
     void *transientPinnedObject;
     struct GuestArenaAllocator;
-    DListBase<GuestArenaAllocator> guestArenaList;
     DListBase<ArenaData *> externalGuestArenaList; // guest arenas are scanned for roots
 
     bool isPageHeapEnabled;
