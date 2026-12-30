@@ -6,6 +6,7 @@
 
 #include "Common/ObservableValue.h"
 #include "DataStructures/SList.h"
+#include "Memory/AutoBooleanToggle.h"
 #include "Memory/CollectionFlags.h"
 #include "Memory/CollectionState.h"
 #include "Memory/HeapBlock.h"
@@ -18,7 +19,6 @@
 #include <string_view>
 
 // old includes - start
-#include "Memory/AutoBooleanToggle.h"
 #include "Memory/RecyclerWeakReferenceRegionItem.h"
 #include "Memory/RecyclerWeakReferenceRegion.h"
 #include "DataStructures/SimpleHashTable.h"
