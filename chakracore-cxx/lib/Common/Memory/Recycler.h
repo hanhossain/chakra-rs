@@ -416,32 +416,6 @@ private:
 
     RecyclerCollectionWrapper *collectionWrapper;
 
-    class SavedRegisterState {
-    public:
-#if _M_ARM
-        static const int NumRegistersToSave = 13;
-#elif _M_ARM64
-        static const int NumRegistersToSave = 27;
-#elif _M_AMD64
-        static const int NumRegistersToSave = 16;
-#endif
-
-        SavedRegisterState() { memset(registers, 0, sizeof(void *) * NumRegistersToSave); }
-
-        void **GetRegisters() { return registers; }
-
-        void *GetStackTop() {
-            // By convention, our register-saving routine will always
-            // save the stack pointer as the first item in the array
-            return registers[0];
-        }
-
-    private:
-        void *registers[NumRegistersToSave];
-    };
-
-    SavedRegisterState savedThreadContext;
-
 #if __has_feature(address_sanitizer)
     void *savedAsanFakeStack;
 #define SAVE_THREAD_ASAN_FAKE_STACK() this->savedAsanFakeStack = __asan_get_current_fake_stack()

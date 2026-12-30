@@ -68,6 +68,28 @@ struct GuestArenaAllocator : public ArenaAllocator {
 
     bool pendingDelete;
 };
+
+class SavedRegisterState {
+public:
+#if _M_ARM64
+    static constexpr int NumRegistersToSave = 27;
+#elif _M_AMD64
+    static constexpr int NumRegistersToSave = 16;
+#endif
+
+    SavedRegisterState() { memset(registers, 0, sizeof(void *) * NumRegistersToSave); }
+
+    void **GetRegisters() { return registers; }
+
+    void *GetStackTop() {
+        // By convention, our register-saving routine will always
+        // save the stack pointer as the first item in the array
+        return registers[0];
+    }
+
+private:
+    void *registers[NumRegistersToSave]{};
+};
 } // namespace
 
 class Recycler::RecyclerImpl {
@@ -95,6 +117,8 @@ class Recycler::RecyclerImpl {
     MarkContext parallel_mark_context1_;
     MarkContext parallel_mark_context2_;
     MarkContext parallel_mark_context3_;
+
+    SavedRegisterState saved_thread_context_;
 
     explicit RecyclerImpl(Recycler *recycler, ArenaAllocator client_tracked_object_allocator,
                           ArenaAllocator object_before_collect_callback_arena, Js::ConfigFlagsTable &config_flags_table)
@@ -1044,17 +1068,13 @@ static void *GetStackBase() {
     return reinterpret_cast<void *>(highLimit);
 }
 
-#if _M_ARM
+#if _M_ARM64
 #define SAVE_THREAD_CONTEXT()                                                                                          \
-    arm_SAVE_REGISTERS(this->savedThreadContext.GetRegisters());                                                       \
-    SAVE_THREAD_ASAN_FAKE_STACK()
-#elif _M_ARM64
-#define SAVE_THREAD_CONTEXT()                                                                                          \
-    arm64_SAVE_REGISTERS(this->savedThreadContext.GetRegisters());                                                     \
+    arm64_SAVE_REGISTERS(impl_->saved_thread_context_.GetRegisters());                                                 \
     SAVE_THREAD_ASAN_FAKE_STACK()
 #elif _M_AMD64
 #define SAVE_THREAD_CONTEXT()                                                                                          \
-    amd64_SAVE_REGISTERS(this->savedThreadContext.GetRegisters());                                                     \
+    amd64_SAVE_REGISTERS(impl_->saved_thread_context_.GetRegisters());                                                 \
     SAVE_THREAD_ASAN_FAKE_STACK()
 #else
 #error Unexpected architecture
@@ -1133,7 +1153,7 @@ size_t Recycler::ScanStack() {
 #endif
 
     SAVE_THREAD_CONTEXT();
-    void *stackTop = this->savedThreadContext.GetStackTop();
+    void *stackTop = impl_->saved_thread_context_.GetStackTop();
 
     void *stackStart = GetStackBase();
     Assert(stackStart > stackTop);
@@ -1149,7 +1169,7 @@ size_t Recycler::ScanStack() {
 #endif
 
     collectionWrapper->OnScanStackCallback(static_cast<void **>(stackTop), stackScanned,
-                                           this->savedThreadContext.GetRegisters(),
+                                           impl_->saved_thread_context_.GetRegisters(),
                                            sizeof(void *) * SavedRegisterState::NumRegistersToSave);
 
     bool doSpecialMark = collectionWrapper->DoSpecialMarkOnScanStack();
@@ -1158,10 +1178,10 @@ size_t Recycler::ScanStack() {
     // We will not scan interior pointers on stack if we are not in script or we are in mem-protect mode.
     if (!this->HasNativeGCHost() && (!this->isInScript || this->IsMemProtectMode())) {
         if (doSpecialMark) {
-            ScanMemoryInline<true>(this->savedThreadContext.GetRegisters(),
+            ScanMemoryInline<true>(impl_->saved_thread_context_.GetRegisters(),
                                    sizeof(void *) * SavedRegisterState::NumRegistersToSave);
         } else {
-            ScanMemoryInline<false>(this->savedThreadContext.GetRegisters(),
+            ScanMemoryInline<false>(impl_->saved_thread_context_.GetRegisters(),
                                     sizeof(void *) * SavedRegisterState::NumRegistersToSave);
         }
     } else {
@@ -1170,10 +1190,10 @@ size_t Recycler::ScanStack() {
         // MarkInterior for the pointers on stack. This is necessary only when we are doing a GC while running a script
         // or when we have a host who allocates objects on the Chakra heap.
         if (doSpecialMark) {
-            ScanMemoryInline<true, true /* forceInterior */>(this->savedThreadContext.GetRegisters(),
+            ScanMemoryInline<true, true /* forceInterior */>(impl_->saved_thread_context_.GetRegisters(),
                                                              sizeof(void *) * SavedRegisterState::NumRegistersToSave);
         } else {
-            ScanMemoryInline<false, true /* forceInterior */>(this->savedThreadContext.GetRegisters(),
+            ScanMemoryInline<false, true /* forceInterior */>(impl_->saved_thread_context_.GetRegisters(),
                                                               sizeof(void *) * SavedRegisterState::NumRegistersToSave);
         }
     }
