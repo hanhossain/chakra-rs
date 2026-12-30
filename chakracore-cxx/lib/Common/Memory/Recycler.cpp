@@ -731,6 +731,15 @@ char *Recycler::NoThrowAllocImplicitRootInlined(size_t size) {
     return AllocZeroWithAttributesInlined<ImplicitRootBit, true>(size);
 }
 
+template <ObjectInfoBits attributes>
+char *Recycler::GetAddressOfAllocator(size_t sizeCat) {
+    Assert(HeapInfo::IsAlignedSmallObjectSize(sizeCat));
+    return reinterpret_cast<char *>(
+        this->GetHeapInfo()
+            ->template GetBucket<static_cast<ObjectInfoBits>(attributes & GetBlockTypeBitMask)>(sizeCat)
+            .GetAllocator());
+}
+
 /*------------------------------------------------------------------------------------------------
  * Idle Decommit
  *------------------------------------------------------------------------------------------------*/

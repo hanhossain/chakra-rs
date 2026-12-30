@@ -777,13 +777,7 @@ public:
     bool TryGetWeakReferenceHandle(T *pStrongReference, RecyclerWeakReference<T> **weakReference);
 
     template <ObjectInfoBits attributes>
-    char *GetAddressOfAllocator(size_t sizeCat) {
-        Assert(HeapInfo::IsAlignedSmallObjectSize(sizeCat));
-        return reinterpret_cast<char *>(
-            this->GetHeapInfo()
-                ->template GetBucket<static_cast<ObjectInfoBits>(attributes & GetBlockTypeBitMask)>(sizeCat)
-                .GetAllocator());
-    }
+    char *GetAddressOfAllocator(size_t sizeCat);
 
     template <ObjectInfoBits attributes>
     uint32_t GetEndAddressOffset(size_t sizeCat) {
