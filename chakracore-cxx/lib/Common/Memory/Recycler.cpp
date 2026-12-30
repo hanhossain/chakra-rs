@@ -50,12 +50,14 @@ class Recycler::RecyclerImpl {
     ArenaAllocator object_before_collect_callback_arena_;
     HeapBlockMap heap_block_map_;
     SimpleHashTable<void *, PinRecord, HeapAllocator, DefaultComparer, true, PrimePolicy> pinned_object_map_;
+    WeakReferenceHashTable<PrimePolicy> weak_reference_map_;
 
     explicit RecyclerImpl(ArenaAllocator client_tracked_object_allocator,
                           ArenaAllocator object_before_collect_callback_arena)
         : client_tracked_object_allocator_(std::move(client_tracked_object_allocator)),
           object_before_collect_callback_arena_(std::move(object_before_collect_callback_arena)),
-          pinned_object_map_(1024, HeapAllocator::GetNoMemProtectInstance()) {}
+          pinned_object_map_(1024, HeapAllocator::GetNoMemProtectInstance()),
+          weak_reference_map_(1024, HeapAllocator::GetNoMemProtectInstance()) {}
 };
 
 class Recycler::AutoSwitchCollectionStates {
@@ -112,7 +114,7 @@ Recycler::Recycler(AllocationPolicyManager *policyManager, IdleDecommitPageAlloc
 #endif
       allowDispose(false), inDisposeWrapper(false), hasDisposableObject(false), hasNativeGCHost(false),
       needExternalWrapperTracing(false), tickCountNextDispose(0), transientPinnedObject(nullptr),
-      weakReferenceMap(1024, HeapAllocator::GetNoMemProtectInstance()), weakReferenceCleanupId(0),
+      weakReferenceCleanupId(0),
       weakReferenceRegionList(HeapAllocator::GetNoMemProtectInstance()),
       collectionWrapper(&DefaultRecyclerCollectionWrapper::Instance), isScriptActive(false), isInScript(false),
       isShuttingDown(false), inExhaustiveCollection(false), hasExhaustiveCandidate(false),
@@ -279,7 +281,7 @@ Recycler::~Recycler() {
     // When the recycler is shutting down, all objects are going to be reclaimed
     // so null out the weak references so that anyone relying on weak
     // references simply thinks the object has been reclaimed
-    weakReferenceMap.Map([](RecyclerWeakReferenceBase *weakRef) -> bool {
+    impl_->weak_reference_map_.Map([](RecyclerWeakReferenceBase *weakRef) -> bool {
         weakRef->strongRef = nullptr;
 
         // Put in a dummy heap block so that we can still do the isPendingConcurrentSweep check first.
@@ -2022,7 +2024,7 @@ void Recycler::SweepWeakReference() {
 
     // REVIEW: Clean up the weak reference map concurrently?
     bool hasCleanup = false;
-    weakReferenceMap.Map([&hasCleanup](RecyclerWeakReferenceBase *weakRef) -> bool {
+    impl_->weak_reference_map_.Map([&hasCleanup](RecyclerWeakReferenceBase *weakRef) -> bool {
         if (!weakRef->weakRefHeapBlock->TestObjectMarkedBit(weakRef)) {
             hasCleanup = true;
 
@@ -4916,6 +4918,7 @@ void Recycler::PrintCollectStats() {
 #endif
 
 HeapBlockMap &Recycler::GetHeapBlockMap() { return impl_->heap_block_map_; }
+WeakReferenceHashTable<PrimePolicy> &Recycler::GetWeakReferenceMap() { return impl_->weak_reference_map_; }
 
 void Recycler::VerifyPageHeapFillAfterAlloc(char *memBlock, size_t size, ObjectInfoBits attributes) {
     Assert(memBlock != nullptr);

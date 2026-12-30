@@ -284,7 +284,7 @@ inline RecyclerWeakReference<T>* Recycler::CreateWeakReferenceHandle(T* pStrongR
 {
     // Return the weak reference that calling Add on the WR map returns
     // The entry returned is recycler-allocated memory
-    RecyclerWeakReference<T>* weakRef = (RecyclerWeakReference<T>*) this->weakReferenceMap.Add((char*) pStrongReference, this);
+    RecyclerWeakReference<T>* weakRef = (RecyclerWeakReference<T>*) GetWeakReferenceMap().Add((char*) pStrongReference, this);
 #if DBG
     if (weakRef->typeInfo == nullptr)
     {
@@ -299,7 +299,7 @@ inline bool Recycler::FindOrCreateWeakReferenceHandle(T* pStrongReference, Recyc
 {
     // Ensure that the given strong ref has a weak ref in the map.
     // Return a result to indicate whether a new weak ref was created.
-    bool ret = this->weakReferenceMap.FindOrAdd((char*) pStrongReference, this, (RecyclerWeakReferenceBase**)ppWeakRef);
+    bool ret = GetWeakReferenceMap().FindOrAdd((char*) pStrongReference, this, (RecyclerWeakReferenceBase**)ppWeakRef);
 #if DBG
     if (!ret)
     {
@@ -312,7 +312,7 @@ inline bool Recycler::FindOrCreateWeakReferenceHandle(T* pStrongReference, Recyc
 template<typename T>
 inline bool Recycler::TryGetWeakReferenceHandle(T* pStrongReference, RecyclerWeakReference<T> **weakReference)
 {
-    return this->weakReferenceMap.TryGetValue((char*) pStrongReference, (RecyclerWeakReferenceBase**)weakReference);
+    return GetWeakReferenceMap().TryGetValue((char*) pStrongReference, (RecyclerWeakReferenceBase**)weakReference);
 }
 
 template<typename T>

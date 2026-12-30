@@ -390,7 +390,7 @@ private:
 
     typedef uint PinRecord;
 
-    WeakReferenceHashTable<PrimePolicy> weakReferenceMap;
+    WeakReferenceHashTable<PrimePolicy> &GetWeakReferenceMap();
     uint weakReferenceCleanupId;
     SList<RecyclerWeakReferenceRegion, HeapAllocator> weakReferenceRegionList;
 
