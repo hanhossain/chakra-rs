@@ -55,6 +55,20 @@ class Recycler::RecyclerImpl {
           object_before_collect_callback_arena_(std::move(object_before_collect_callback_arena)) {}
 };
 
+class Recycler::AutoSwitchCollectionStates {
+public:
+    AutoSwitchCollectionStates(Recycler *recycler, CollectionState entryState, CollectionState exitState)
+        : _recycler(recycler), _exitState(exitState) {
+        _recycler->SetCollectionState(entryState);
+    }
+
+    ~AutoSwitchCollectionStates() { _recycler->SetCollectionState(_exitState); }
+
+private:
+    Recycler *_recycler;
+    CollectionState _exitState;
+};
+
 struct Recycler::GuestArenaAllocator : public ArenaAllocator {
     GuestArenaAllocator(__in_z char16_t const *name, PageAllocatorBase<VirtualAllocWrapper> *pageAllocator, void (*outOfMemoryFunc)())
         : ArenaAllocator(name, pageAllocator, outOfMemoryFunc), pendingDelete(false) {}

@@ -374,50 +374,11 @@ public:
 
     uint Cookie;
 
-    class AutoEnterExternalStackSkippingGCMode {
-    public:
-        AutoEnterExternalStackSkippingGCMode(Recycler *recycler)
-#if DBG
-            : _recycler(recycler)
-#endif
-        {
-            // Setting this in a re-entrant mode is not allowed
-            Assert(!recycler->isExternalStackSkippingGC);
-
-#if DBG
-            _recycler->isExternalStackSkippingGC = true;
-#endif
-        }
-
-        ~AutoEnterExternalStackSkippingGCMode() {
-#if DBG
-            _recycler->isExternalStackSkippingGC = false;
-#endif
-        }
-
-    private:
-#if DBG
-        Recycler *_recycler;
-#endif
-    };
-
 private:
     class RecyclerImpl;
     std::shared_ptr<RecyclerImpl> impl_;
 
-    class AutoSwitchCollectionStates {
-    public:
-        AutoSwitchCollectionStates(Recycler *recycler, CollectionState entryState, CollectionState exitState)
-            : _recycler(recycler), _exitState(exitState) {
-            _recycler->SetCollectionState(entryState);
-        }
-
-        ~AutoSwitchCollectionStates() { _recycler->SetCollectionState(_exitState); }
-
-    private:
-        Recycler *_recycler;
-        CollectionState _exitState;
-    };
+    class AutoSwitchCollectionStates;
 
     class CollectionStateChangedObserver : public ObservableValueObserver<CollectionState> {
     private:
