@@ -118,6 +118,7 @@ class Recycler::RecyclerImpl {
     MarkContext parallel_mark_context3_;
 
     SavedRegisterState saved_thread_context_;
+    RecyclerSweepManager recycler_sweep_manager_instance_;
 
     explicit RecyclerImpl(Recycler *recycler, ArenaAllocator client_tracked_object_allocator,
                           ArenaAllocator object_before_collect_callback_arena, Js::ConfigFlagsTable &config_flags_table)
@@ -2047,7 +2048,7 @@ bool Recycler::Sweep(size_t rescanRootBytes, bool concurrent, bool adjustPartial
         concurrent = false;
     }
 
-    recyclerSweepManagerInstance.BeginSweep(this, rescanRootBytes, adjustPartialHeuristics);
+    impl_->recycler_sweep_manager_instance_.BeginSweep(this, rescanRootBytes, adjustPartialHeuristics);
 
     this->SweepHeap(concurrent, *recyclerSweepManager);
     if (concurrent) {

@@ -528,7 +528,6 @@ private:
 #endif
 
     Js::ConfigFlagsTable &recyclerFlagsTable;
-    RecyclerSweepManager recyclerSweepManagerInstance;
     RecyclerSweepManager *recyclerSweepManager;
 
     static const uint tickDiffToNextCollect = 300;
