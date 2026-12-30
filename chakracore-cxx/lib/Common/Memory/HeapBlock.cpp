@@ -284,7 +284,7 @@ SmallHeapBlockT<TBlockAttributes>::ReassignPages(Recycler * recycler)
         return FALSE;
     }
 
-    recycler->autoHeap.uncollectedNewPageCount += this->GetPageCount();
+    recycler->GetAutoHeap().uncollectedNewPageCount += this->GetPageCount();
 #ifdef RECYCLER_ZERO_MEM_CHECK
     if (!this->IsLeafBlock()
 #ifdef RECYCLER_WRITE_BARRIER_ALLOC_THREAD_PAGE

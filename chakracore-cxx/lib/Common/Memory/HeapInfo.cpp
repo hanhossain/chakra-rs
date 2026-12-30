@@ -898,7 +898,7 @@ HeapInfo::SweepPartialReusePages(RecyclerSweep& recyclerSweep)
     // This will increase the GC pressure and make partial less and less likely.
     if (recyclerSweep.GetManager()->InPartialCollect())
     {
-        recyclerSweep.GetRecycler()->autoHeap.unusedPartialCollectFreeBytes += recyclerSweep.GetManager()->GetPartialUnusedFreeByteCount();
+        recyclerSweep.GetRecycler()->GetAutoHeap().unusedPartialCollectFreeBytes += recyclerSweep.GetManager()->GetPartialUnusedFreeByteCount();
     }
 }
 

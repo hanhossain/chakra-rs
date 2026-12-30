@@ -241,7 +241,7 @@ LargeHeapBucket::PageHeapAlloc(Recycler * recycler, size_t sizeCat, size_t size,
     heapBlock->SetNextBlock(this->largePageHeapBlockList);
     this->largePageHeapBlockList = heapBlock;
 
-    recycler->autoHeap.uncollectedNewPageCount += pageCount;
+    recycler->GetAutoHeap().uncollectedNewPageCount += pageCount;
 
     RECYCLER_SLOW_CHECK(this->heapInfo->heapBlockCount[HeapBlock::HeapBlockType::LargeBlockType]++);
     ;
@@ -297,7 +297,7 @@ LargeHeapBucket::AddLargeHeapBlock(size_t size, bool nothrow)
         heapInfo->GetRecyclerLargeBlockPageAllocator()->ResumeIdleDecommit();
         return nullptr;
     }
-    recycler->autoHeap.uncollectedNewPageCount += pageCount;
+    recycler->GetAutoHeap().uncollectedNewPageCount += pageCount;
 
     RECYCLER_SLOW_CHECK(this->heapInfo->heapBlockCount[HeapBlock::HeapBlockType::LargeBlockType]++);
 

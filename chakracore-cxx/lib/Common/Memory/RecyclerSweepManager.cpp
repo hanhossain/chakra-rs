@@ -60,13 +60,13 @@ RecyclerSweepManager::BeginSweep(Recycler * recycler, size_t rescanRootBytes, bo
     this->recycler = recycler;
     recycler->recyclerSweepManager = this;
 
-    this->defaultHeapRecyclerSweep.BeginSweep(recycler, this, recycler->autoHeap.GetDefaultHeap());
+    this->defaultHeapRecyclerSweep.BeginSweep(recycler, this, recycler->GetAutoHeap().GetDefaultHeap());
 
     Assert(recycler->clientTrackedObjectList.Empty());
 
     // We should not have partialUncollectedAllocBytes unless we are in partial collect at this point
     Assert(recycler->partialUncollectedAllocBytes == 0 || recycler->inPartialCollectMode);
-    Assert(recycler->autoHeap.uncollectedAllocBytes >= recycler->partialUncollectedAllocBytes);
+    Assert(recycler->GetAutoHeap().uncollectedAllocBytes >= recycler->partialUncollectedAllocBytes);
 
     // if the cost of rescan is too high, we want to disable partial GC starting from the
     // upcoming Sweep. We basically move the check up from AdjustPartialHeuristics to here
@@ -140,7 +140,7 @@ RecyclerSweepManager::FinishSweep()
             }
 #endif
 
-            recycler->autoHeap.SweepPartialReusePages(*this);
+            recycler->GetAutoHeap().SweepPartialReusePages(*this);
         }
         else
         {
@@ -179,13 +179,13 @@ RecyclerSweepManager::EndSweep()
     // We clear it again after we are done collecting and if we are not in partial collect
     if (this->inPartialCollect)
     {
-        recycler->autoHeap.uncollectedAllocBytes += this->nextPartialUncollectedAllocBytes;
+        recycler->GetAutoHeap().uncollectedAllocBytes += this->nextPartialUncollectedAllocBytes;
 
 #ifdef RECYCLER_TRACE
         if (recycler->GetRecyclerFlagsTable().Trace.IsEnabled(Js::PartialCollectPhase))
         {
             Output::Print(u"EndSweep for partial sweep\n");
-            Output::Print(u"  uncollectedAllocBytes = %d\n", recycler->autoHeap.uncollectedAllocBytes);
+            Output::Print(u"  uncollectedAllocBytes = %d\n", recycler->GetAutoHeap().uncollectedAllocBytes);
             Output::Print(u"  nextPartialUncollectedAllocBytes = %d\n", this->nextPartialUncollectedAllocBytes);
         }
 #endif
@@ -210,7 +210,7 @@ RecyclerSweepManager::BackgroundSweep()
     this->BeginBackground(forceForeground);
 
     // Finish the concurrent part of the first pass
-    this->recycler->autoHeap.SweepSmallNonFinalizable(*this);
+    this->recycler->GetAutoHeap().SweepSmallNonFinalizable(*this);
     {
         // Finish the rest of the sweep
         this->FinishSweep();
@@ -281,7 +281,7 @@ RecyclerSweepManager::StartPartialCollectMode()
     Assert(recycler->partialUncollectedAllocBytes == 0 || this->inPartialCollect);
     this->lastPartialUncollectedAllocBytes = recycler->partialUncollectedAllocBytes;
 
-    size_t currentUncollectedAllocBytes = recycler->autoHeap.uncollectedAllocBytes;
+    size_t currentUncollectedAllocBytes = recycler->GetAutoHeap().uncollectedAllocBytes;
     Assert(currentUncollectedAllocBytes >= this->lastPartialUncollectedAllocBytes);
 
     if (!this->inPartialCollect)
@@ -290,7 +290,7 @@ RecyclerSweepManager::StartPartialCollectMode()
         // in the partialUncollectedAllocBytes calculation, because all objects allocated
         // since the previous GC are considered new, but we cleared uncollectedAllocBytes
         // when we kicked off the GC.
-        currentUncollectedAllocBytes += recycler->autoHeap.lastUncollectedAllocBytes;
+        currentUncollectedAllocBytes += recycler->GetAutoHeap().lastUncollectedAllocBytes;
     }
 
     // Initially, the partial uncollected alloc bytes is the current uncollectedAllocBytes
@@ -303,7 +303,7 @@ RecyclerSweepManager::StartPartialCollectMode()
         Output::Print(u"StartPartialCollectMode\n");
         Output::Print(u"  was inPartialCollectMode = %d\n", this->inPartialCollect);
         Output::Print(u"  lastPartialUncollectedAllocBytes = %d\n", this->lastPartialUncollectedAllocBytes);
-        Output::Print(u"  uncollectedAllocBytes = %d\n", recycler->autoHeap.uncollectedAllocBytes);
+        Output::Print(u"  uncollectedAllocBytes = %d\n", recycler->GetAutoHeap().uncollectedAllocBytes);
         Output::Print(u"  nextPartialUncollectedAllocBytes = %d\n", this->nextPartialUncollectedAllocBytes);
     }
 #endif
@@ -334,7 +334,7 @@ RecyclerSweepManager::DoPartialCollectMode()
 
     // If we exceed 16MB of unused memory in partial blocks, get out of partial collect to avoid
     // memory fragmentation.
-    if (recycler->autoHeap.unusedPartialCollectFreeBytes > MaxUnusedPartialCollectFreeBytes)
+    if (recycler->GetAutoHeap().unusedPartialCollectFreeBytes > MaxUnusedPartialCollectFreeBytes)
     {
         return false;
     }
@@ -350,11 +350,11 @@ RecyclerSweepManager::AdjustPartialHeuristics()
 {
     Assert(recycler->inPartialCollectMode);
     Assert(this->adjustPartialHeuristics);
-    Assert(this->InPartialCollect() || recycler->autoHeap.unusedPartialCollectFreeBytes == 0);
+    Assert(this->InPartialCollect() || recycler->GetAutoHeap().unusedPartialCollectFreeBytes == 0);
 
     // DoPartialCollectMode should have rejected these already
     Assert(this->rescanRootBytes <= static_cast<size_t>(MaxPartialCollectRescanRootBytes));
-    Assert(recycler->autoHeap.unusedPartialCollectFreeBytes <= MaxUnusedPartialCollectFreeBytes);
+    Assert(recycler->GetAutoHeap().unusedPartialCollectFreeBytes <= MaxUnusedPartialCollectFreeBytes);
 
     // Page reuse Heuristics
     double collectEfficacy;
@@ -431,7 +431,7 @@ RecyclerSweepManager::AdjustPartialHeuristics()
 
         double uncollectedBytesPressure = static_cast<double>(this->nextPartialUncollectedAllocBytes) / static_cast<double>(RecyclerHeuristic::Instance.MaxUncollectedAllocBytesPartialCollect);
         double collectFullCollectPressure =
-            static_cast<double>(recycler->autoHeap.unusedPartialCollectFreeBytes) / static_cast<double>(MaxUnusedPartialCollectFreeBytes)
+            static_cast<double>(recycler->GetAutoHeap().unusedPartialCollectFreeBytes) / static_cast<double>(MaxUnusedPartialCollectFreeBytes)
             * (1.0 - uncollectedBytesPressure) + uncollectedBytesPressure;
 
         ratio = ratio * (1.0 - collectFullCollectPressure) + collectFullCollectPressure;

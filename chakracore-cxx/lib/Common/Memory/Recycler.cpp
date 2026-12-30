@@ -122,8 +122,12 @@ class Recycler::RecyclerImpl {
     PageAllocatorBase<VirtualAllocWrapper> background_profiler_page_allocator_;
     DListBase<ArenaAllocator> background_profiler_arena_;
 
+    // destruct auto_heap_ after background_profiler_page_allocator_;
+    HeapInfoManager auto_heap_;
+
     explicit RecyclerImpl(Recycler *recycler, ArenaAllocator client_tracked_object_allocator,
-                          ArenaAllocator object_before_collect_callback_arena, Js::ConfigFlagsTable &config_flags_table)
+                          ArenaAllocator object_before_collect_callback_arena, Js::ConfigFlagsTable &config_flags_table,
+                          AllocationPolicyManager *policy_manager, IdleDecommitPageAllocator *page_allocator)
         : client_tracked_object_allocator_(std::move(client_tracked_object_allocator)),
           object_before_collect_callback_arena_(std::move(object_before_collect_callback_arena)),
           pinned_object_map_(1024, HeapAllocator::GetNoMemProtectInstance()),
@@ -134,7 +138,8 @@ class Recycler::RecyclerImpl {
           parallel_mark_context1_(recycler, &parallel_mark_page_pool1_),
           parallel_mark_context2_(recycler, &parallel_mark_page_pool2_),
           parallel_mark_context3_(recycler, &parallel_mark_page_pool3_), recycler_sweep_manager_instance_(),
-          background_profiler_page_allocator_(nullptr, config_flags_table, PageAllocatorType_GCThread) {}
+          background_profiler_page_allocator_(nullptr, config_flags_table, PageAllocatorType_GCThread),
+          auto_heap_(policy_manager, config_flags_table, page_allocator) {}
 };
 
 class Recycler::AutoSwitchCollectionStates {
@@ -155,9 +160,8 @@ Recycler::Recycler(AllocationPolicyManager *policyManager, IdleDecommitPageAlloc
                    void (*outOfMemoryFunc)(), Js::ConfigFlagsTable &configFlagsTable)
     : impl_(new RecyclerImpl(this, ArenaAllocator{u"CTO-List", pageAllocator, Js::Throw::OutOfMemory},
                              ArenaAllocator{u"BeforeCollect-List", pageAllocator, Js::Throw::OutOfMemory},
-                             configFlagsTable)),
+                             configFlagsTable, policyManager, pageAllocator)),
       collectionState(CollectionStateNotCollecting, nullptr), recyclerFlagsTable(configFlagsTable),
-      autoHeap(policyManager, configFlagsTable, pageAllocator),
       outOfMemoryFunc(outOfMemoryFunc), recyclerSweepManager(nullptr), inEndMarkOnLowMemory(false),
       enableScanInteriorPointers(false), enableScanImplicitRoots(false), disableCollectOnAllocationHeuristics(false),
       skipStack(false), backgroundFinishMarkCount(0), hasPendingUnpinnedObject(false),
@@ -201,13 +205,13 @@ Recycler::Recycler(AllocationPolicyManager *policyManager, IdleDecommitPageAlloc
 #ifdef RECYCLER_MEMORY_VERIFY
     verifyEnabled = GetRecyclerFlagsTable().IsEnabled(Js::RecyclerVerifyFlag);
     if (verifyEnabled) {
-        autoHeap.EnableVerify();
+        impl_->auto_heap_.EnableVerify();
     }
 #endif
 
 #ifdef RECYCLER_NO_PAGE_REUSE
     if (GetRecyclerFlagsTable().RecyclerNoPageReuse) {
-        autoHeap.DisablePageReuse();
+        impl_->auto_heap_.DisablePageReuse();
     }
 #endif
 
@@ -250,7 +254,7 @@ Recycler::Recycler(AllocationPolicyManager *policyManager, IdleDecommitPageAlloc
 
 #if DBG
 void Recycler::SetDisableThreadAccessCheck() {
-    autoHeap.SetDisableThreadAccessCheck();
+    impl_->auto_heap_.SetDisableThreadAccessCheck();
     disableThreadAccessCheck = true;
 }
 #endif
@@ -277,7 +281,7 @@ void Recycler::SetDisableConcurrentThreadExitedCheck() {
 
 #if DBG
 void Recycler::ResetThreadId() {
-    autoHeap.ResetThreadId();
+    impl_->auto_heap_.ResetThreadId();
     if (this->IsConcurrentEnabled()) {
         impl_->mark_context_.GetPageAllocator()->ClearConcurrentThreadId();
     }
@@ -330,7 +334,7 @@ Recycler::~Recycler() {
         recyclerSweepManager = nullptr;
     }
 
-    autoHeap.Close();
+    impl_->auto_heap_.Close();
 
     impl_->mark_context_.Release();
     impl_->parallel_mark_context1_.Release();
@@ -359,7 +363,7 @@ Recycler::~Recycler() {
 
 #if DBG
     // Disable idle decommit asserts
-    autoHeap.ShutdownIdleDecommit();
+    impl_->auto_heap_.ShutdownIdleDecommit();
 #endif
     Assert(this->collectionState == CollectionStateExit || this->collectionState == CollectionStateNotCollecting);
     Assert(this->disableConcurrentThreadExitedCheck || this->concurrentThreadExited == true);
@@ -458,13 +462,13 @@ void Recycler::Initialize(const bool forceInThread, const bool deferThreadStartu
     // If we need detailed tracking we force allocation fast path in the JIT to fail and go to the helper, so there is
     // no need for the TrackNativeAllocatedMemoryBlock callback.
     if (dontNeedDetailedTracking) {
-        autoHeap.Initialize(this, TrackNativeAllocatedMemoryBlock, pageheapmode, captureAllocCallStack,
+        impl_->auto_heap_.Initialize(this, TrackNativeAllocatedMemoryBlock, pageheapmode, captureAllocCallStack,
                             captureFreeCallStack);
     } else {
-        autoHeap.Initialize(this, pageheapmode, captureAllocCallStack, captureFreeCallStack);
+        impl_->auto_heap_.Initialize(this, pageheapmode, captureAllocCallStack, captureFreeCallStack);
     }
 #else
-    autoHeap.Initialize(this, pageheapmode, captureAllocCallStack, captureFreeCallStack);
+    impl_->auto_heap_.Initialize(this, pageheapmode, captureAllocCallStack, captureFreeCallStack);
 #endif
 
     impl_->mark_context_.Init(PrimaryMarkStackReservedPageCount);
@@ -473,10 +477,10 @@ void Recycler::Initialize(const bool forceInThread, const bool deferThreadStartu
     isPrimaryMarkContextInitialized = true;
 #endif
 
-    isPageHeapEnabled = autoHeap.IsPageHeapEnabled();
+    isPageHeapEnabled = impl_->auto_heap_.IsPageHeapEnabled();
     if (IsPageHeapEnabled()) {
-        capturePageHeapAllocStack = autoHeap.DoCaptureAllocCallStack();
-        capturePageHeapFreeStack = autoHeap.DoCaptureFreeCallStack();
+        capturePageHeapAllocStack = impl_->auto_heap_.DoCaptureAllocCallStack();
+        capturePageHeapFreeStack = impl_->auto_heap_.DoCaptureFreeCallStack();
     }
 
 #ifdef RECYCLER_STRESS
@@ -556,7 +560,7 @@ void Recycler::ClearNeedOOMRescan() {
 
 bool Recycler::IsMemProtectMode() { return this->enableScanImplicitRoots; }
 
-size_t Recycler::GetUsedBytes() { return autoHeap.GetUsedBytes(); }
+size_t Recycler::GetUsedBytes() { return impl_->auto_heap_.GetUsedBytes(); }
 
 #if DBG
 BOOL Recycler::IsFreeObject(void *candidate) {
@@ -583,12 +587,12 @@ void Recycler::Prime() {
         // Never prime the recycler if we are forced to fragment address space
         return;
     }
-    autoHeap.Prime();
+    impl_->auto_heap_.Prime();
 }
 
 void Recycler::AddExternalMemoryUsage(size_t size) {
-    this->autoHeap.uncollectedAllocBytes += size;
-    this->autoHeap.uncollectedExternalBytes += size;
+    this->impl_->auto_heap_.uncollectedAllocBytes += size;
+    this->impl_->auto_heap_.uncollectedExternalBytes += size;
     // Generally normal GC can cleanup the uncollectedAllocBytes. But if external components
     // do fast large allocations in a row, normal GC might not kick in. Let's force the GC
     // here if we need to collect anyhow.
@@ -596,19 +600,19 @@ void Recycler::AddExternalMemoryUsage(size_t size) {
 }
 
 bool Recycler::RequestExternalMemoryAllocation(size_t size) {
-    AllocationPolicyManager *allocationPolicyManager = autoHeap.GetAllocationPolicyManager();
+    AllocationPolicyManager *allocationPolicyManager = impl_->auto_heap_.GetAllocationPolicyManager();
     return !allocationPolicyManager || allocationPolicyManager->RequestAlloc(size);
 }
 
 void Recycler::ReportExternalMemoryFailure(size_t size) {
-    AllocationPolicyManager *allocationPolicyManager = autoHeap.GetAllocationPolicyManager();
+    AllocationPolicyManager *allocationPolicyManager = impl_->auto_heap_.GetAllocationPolicyManager();
     if (allocationPolicyManager) {
         allocationPolicyManager->ReportFailure(size);
     }
 }
 
 void Recycler::ReportExternalMemoryFree(size_t size) {
-    AllocationPolicyManager *allocationPolicyManager = autoHeap.GetAllocationPolicyManager();
+    AllocationPolicyManager *allocationPolicyManager = impl_->auto_heap_.GetAllocationPolicyManager();
     if (allocationPolicyManager) {
         allocationPolicyManager->ReportFree(size);
     }
@@ -728,13 +732,13 @@ char *Recycler::NoThrowAllocImplicitRootInlined(size_t size) {
  *------------------------------------------------------------------------------------------------*/
 
 void Recycler::EnterIdleDecommit() {
-    autoHeap.EnterIdleDecommit();
+    impl_->auto_heap_.EnterIdleDecommit();
     ::InterlockedCompareExchange(&needIdleDecommitSignal, IdleDecommitSignal_None, IdleDecommitSignal_NeedTimer);
 }
 
 void Recycler::LeaveIdleDecommit() {
     bool allowTimer = (this->concurrentIdleDecommitEvent != nullptr);
-    IdleDecommitSignal idleDecommitSignal = autoHeap.LeaveIdleDecommit(allowTimer);
+    IdleDecommitSignal idleDecommitSignal = impl_->auto_heap_.LeaveIdleDecommit(allowTimer);
 
     if (idleDecommitSignal != IdleDecommitSignal_None) {
         Assert(allowTimer);
@@ -839,7 +843,7 @@ bool Recycler::ExplicitFreeInternal(void *buffer, size_t size, size_t sizeCat) {
     Assert(this->FindHeapObject(buffer, FindHeapObjectFlags_NoFreeBitVerify, info));
     Assert((info.GetAttributes() & ~ObjectInfoBits::LeafBit) == 0); // Only NoBit or LeafBit
 
-    HeapInfo *heapInfo = this->GetHeapInfo<attributes>();
+    HeapInfo *heapInfo = this->GetHeapInfo();
 
     HeapBlock *heapBlock = this->FindHeapBlock(buffer);
 
@@ -988,7 +992,7 @@ char *Recycler::LargeAlloc(HeapInfo *heap, size_t size, ObjectInfoBits attribute
             }
         }
     }
-    autoHeap.uncollectedAllocBytes += size;
+    impl_->auto_heap_.uncollectedAllocBytes += size;
     return addr;
 }
 
@@ -1013,8 +1017,7 @@ void Recycler::GetNormalHeapBlockAllocatorInfoForNativeAllocation(size_t allocSi
     Assert(HeapInfo::IsAlignedSize(allocSize));
     Assert(HeapInfo::IsSmallObject(allocSize));
 
-    allocatorAddress = reinterpret_cast<char *>(this) + offsetof(Recycler, autoHeap) +
-        offsetof(HeapInfoManager, defaultHeap) + offsetof(HeapInfo, heapBuckets) +
+    allocatorAddress = reinterpret_cast<std::byte *>(&impl_->auto_heap_.defaultHeap.heapBuckets) +
         sizeof(HeapBucketGroup<SmallAllocationBlockAttributes>) *
             (static_cast<uint>(allocSize >> HeapConstants::ObjectAllocationShift) - 1) +
         HeapBucketGroup<SmallAllocationBlockAttributes>::GetHeapBucketOffset() +
@@ -1406,9 +1409,9 @@ size_t Recycler::TryMarkBigBlockList(BigBlock *memoryBlocks) {
     return scanRootBytes;
 }
 
-void Recycler::ScanInitialImplicitRoots() { autoHeap.ScanInitialImplicitRoots(); }
+void Recycler::ScanInitialImplicitRoots() { impl_->auto_heap_.ScanInitialImplicitRoots(); }
 
-void Recycler::ScanNewImplicitRoots() { autoHeap.ScanNewImplicitRoots(); }
+void Recycler::ScanNewImplicitRoots() { impl_->auto_heap_.ScanNewImplicitRoots(); }
 
 /*------------------------------------------------------------------------------------------------
  * Mark
@@ -1423,7 +1426,7 @@ void Recycler::ResetMarks(ResetMarkFlags flags) {
 
     impl_->heap_block_map_.ResetMarks();
 
-    autoHeap.ResetMarks(flags);
+    impl_->auto_heap_.ResetMarks(flags);
 }
 
 #if DBG
@@ -1550,7 +1553,7 @@ void Recycler::ResetCollectionState() {
     Assert(!this->DoQueueTrackedObject());
 #ifdef RECYCLER_FINALIZE_CHECK
     // Reset the collection stats.
-    this->collectionStats.finalizeCount = this->autoHeap.GetFinalizeCount();
+    this->collectionStats.finalizeCount = this->impl_->auto_heap_.GetFinalizeCount();
 #endif
 }
 
@@ -1580,20 +1583,20 @@ void Recycler::ResetMarkCollectionState() {
 }
 
 void Recycler::ResetHeuristicCounters() {
-    autoHeap.lastUncollectedAllocBytes = autoHeap.uncollectedAllocBytes;
-    autoHeap.uncollectedAllocBytes = 0;
-    autoHeap.uncollectedExternalBytes = 0;
+    impl_->auto_heap_.lastUncollectedAllocBytes = impl_->auto_heap_.uncollectedAllocBytes;
+    impl_->auto_heap_.uncollectedAllocBytes = 0;
+    impl_->auto_heap_.uncollectedExternalBytes = 0;
     ResetPartialHeuristicCounters();
 }
 
-void Recycler::ResetPartialHeuristicCounters() { autoHeap.uncollectedNewPageCount = 0; }
+void Recycler::ResetPartialHeuristicCounters() { impl_->auto_heap_.uncollectedNewPageCount = 0; }
 
 void Recycler::ScheduleNextCollection() {
     this->tickCountNextCollection = ::GetTickCount() + RecyclerHeuristic::TickCountCollection;
     this->tickCountNextFinishCollection = ::GetTickCount() + RecyclerHeuristic::TickCountFinishCollection;
 }
 
-void Recycler::PrepareSweep() { autoHeap.PrepareSweep(); }
+void Recycler::PrepareSweep() { impl_->auto_heap_.PrepareSweep(); }
 
 size_t Recycler::RescanMark(uint32_t waitTime) {
     bool const onLowMemory = this->NeedOOMRescan();
@@ -1914,7 +1917,7 @@ void Recycler::EndMarkOnLowMemory() {
     // Treat this as a concurrent mark reset so that we don't invalidate the allocators
 
     // Try to release as much memory as possible
-    autoHeap.DecommitNow();
+    impl_->auto_heap_.DecommitNow();
 
     uint iterations = 0;
 
@@ -1946,7 +1949,7 @@ void Recycler::EndMarkOnLowMemory() {
             MarkStack_OOM_unrecoverable_error();
         }
 
-        autoHeap.Rescan(RescanFlags_None);
+        impl_->auto_heap_.Rescan(RescanFlags_None);
 
         DebugOnly(this->isProcessingRescan = false);
 
@@ -2027,7 +2030,7 @@ bool Recycler::FindHeapObject(void *candidate, FindHeapObjectFlags flags, Recycl
 
 bool Recycler::FindHeapObjectWithClearedAllocators(void *candidate, RecyclerHeapObjectInfo &heapObject) {
     // Heap enum has some case where it allocates, so we can't assert
-    Assert(autoHeap.AllocatorsAreEmpty() || this->isHeapEnumInProgress);
+    Assert(impl_->auto_heap_.AllocatorsAreEmpty() || this->isHeapEnumInProgress);
     return FindHeapObject(candidate, FindHeapObjectFlags_ClearedAllocators, heapObject);
 }
 
@@ -2164,7 +2167,7 @@ void Recycler::SweepHeap(bool concurrent, RecyclerSweepManager &recyclerSweepMan
     if (concurrent) {
         SetCollectionState(CollectionStateSetupConcurrentSweep);
 
-        autoHeap.StartQueueZeroPage();
+        impl_->auto_heap_.StartQueueZeroPage();
     } else {
         Assert(!concurrent);
         SetCollectionState(CollectionStateSweep);
@@ -2172,12 +2175,12 @@ void Recycler::SweepHeap(bool concurrent, RecyclerSweepManager &recyclerSweepMan
 
     this->SweepWeakReference();
 
-    autoHeap.FinalizeAndSweep(recyclerSweepManager, concurrent);
+    impl_->auto_heap_.FinalizeAndSweep(recyclerSweepManager, concurrent);
 
     if (concurrent) {
-        autoHeap.StopQueueZeroPage();
+        impl_->auto_heap_.StopQueueZeroPage();
     } else {
-        Assert(!autoHeap.HasZeroQueuedPages());
+        Assert(!impl_->auto_heap_.HasZeroQueuedPages());
     }
 }
 
@@ -2185,7 +2188,7 @@ void Recycler::BackgroundFinishPartialCollect(RecyclerSweepManager *recyclerSwee
     Assert(this->inPartialCollectMode);
     Assert(recyclerSweepManager != nullptr && recyclerSweepManager->IsBackground());
     this->hasBackgroundFinishPartial = true;
-    this->autoHeap.FinishPartialCollect(recyclerSweepManager);
+    this->impl_->auto_heap_.FinishPartialCollect(recyclerSweepManager);
     this->inPartialCollectMode = false;
 }
 
@@ -2208,7 +2211,7 @@ void Recycler::DisposeObjects() {
     // Scope timestamp to just dispose
     {
         AUTO_TIMESTAMP(dispose);
-        autoHeap.DisposeObjects();
+        impl_->auto_heap_.DisposeObjects();
     }
 
     Assert(this->inDispose);
@@ -2465,18 +2468,18 @@ BOOL Recycler::CollectWithHeuristic() {
 
             // PARTIAL-GC-REVIEW: For now, we have only alloc size heuristic
             // Maybe improve this heuristic by looking at how many free pages are in the page allocator.
-            if (autoHeap.uncollectedNewPageCount > this->uncollectedNewPageCountPartialCollect) {
+            if (impl_->auto_heap_.uncollectedNewPageCount > this->uncollectedNewPageCountPartialCollect) {
                 return Collect<flags>();
             }
         }
 
         // allocation byte count heuristic, collect every 1 MB allocated
-        if (allocSize && (autoHeap.uncollectedAllocBytes < RecyclerHeuristic::UncollectedAllocBytesCollection())) {
+        if (allocSize && (impl_->auto_heap_.uncollectedAllocBytes < RecyclerHeuristic::UncollectedAllocBytesCollection())) {
             return FinishDisposeObjectsWrapped<flags>();
         }
 
         // time heuristic, allocate every 1000 clock tick, or 64 MB is allocated in a short time
-        if (timed && (autoHeap.uncollectedAllocBytes < RecyclerHeuristic::Instance.MaxUncollectedAllocBytes)) {
+        if (timed && (impl_->auto_heap_.uncollectedAllocBytes < RecyclerHeuristic::Instance.MaxUncollectedAllocBytes)) {
             uint currentTickCount = GetTickCount();
 #ifdef RECYCLER_TRACE
             collectionParam.timeDiff = currentTickCount - tickCountNextCollection;
@@ -2634,8 +2637,8 @@ BOOL Recycler::DoCollect(CollectionFlags flags) {
 #ifdef RECYCLER_STATS
         RecyclerCollectionStats oldCollectionStats = collectionStats;
         memset(&collectionStats, 0, sizeof(RecyclerCollectionStats));
-        this->collectionStats.startCollectAllocBytes = autoHeap.uncollectedAllocBytes;
-        this->collectionStats.startCollectNewPageCount = autoHeap.uncollectedNewPageCount;
+        this->collectionStats.startCollectAllocBytes = impl_->auto_heap_.uncollectedAllocBytes;
+        this->collectionStats.startCollectNewPageCount = impl_->auto_heap_.uncollectedNewPageCount;
         this->collectionStats.uncollectedNewPageCountPartialCollect = this->uncollectedNewPageCountPartialCollect;
 #endif
 
@@ -2758,7 +2761,7 @@ void Recycler::EndCollection() {
             Output::Print(u"%04X> RC(%p): %s\n", this->mainThreadId, this, u"Decommit now");
         }
 #endif
-        autoHeap.DecommitNow();
+        impl_->auto_heap_.DecommitNow();
         this->inDecommitNowCollection = false;
     }
 
@@ -2795,7 +2798,7 @@ bool Recycler::PartialCollect(bool concurrent) {
     needConcurrentSweep = this->Sweep(rescanRootBytes, concurrent, true);
 
     // Only reset the new page counter
-    autoHeap.uncollectedNewPageCount = 0;
+    impl_->auto_heap_.uncollectedNewPageCount = 0;
 
     // Finish collection
     FinishCollection(needConcurrentSweep);
@@ -2820,7 +2823,7 @@ void Recycler::ProcessClientTrackedObjects() {
 
 void Recycler::ClearPartialCollect() {
     Assert(!this->DoQueueTrackedObject());
-    this->autoHeap.unusedPartialCollectFreeBytes = 0;
+    this->impl_->auto_heap_.unusedPartialCollectFreeBytes = 0;
     this->partialUncollectedAllocBytes = 0;
     this->clientTrackedObjectList.Clear(&this->impl_->client_tracked_object_allocator_);
     this->uncollectedNewPageCountPartialCollect = static_cast<size_t>(-1);
@@ -2831,7 +2834,7 @@ void Recycler::FinishPartialCollect(RecyclerSweepManager *recyclerSweepManager) 
     Assert(inPartialCollectMode);
     Assert(!this->DoQueueTrackedObject());
 
-    autoHeap.FinishPartialCollect(recyclerSweepManager);
+    impl_->auto_heap_.FinishPartialCollect(recyclerSweepManager);
     this->inPartialCollectMode = false;
     ClearPartialCollect();
 }
@@ -2852,7 +2855,7 @@ void Recycler::EnumerateObjects(ObjectInfoBits infoBits, void (*CallBackFunction
         FinishPartialCollect();
     }
 
-    autoHeap.EnumerateObjects(infoBits, CallBackFunction);
+    impl_->auto_heap_.EnumerateObjects(infoBits, CallBackFunction);
     // GC-TODO: Explicit heap?
 }
 
@@ -2876,7 +2879,7 @@ size_t Recycler::BackgroundRescan(RescanFlags rescanFlags) {
 
     size_t rescannedPageCount = impl_->heap_block_map_.Rescan(this, ((rescanFlags & RescanFlags_ResetWriteWatch) != 0));
 
-    rescannedPageCount += autoHeap.Rescan(rescanFlags);
+    rescannedPageCount += impl_->auto_heap_.Rescan(rescanFlags);
 
     this->backgroundRescanCount++;
 
@@ -2906,7 +2909,7 @@ size_t Recycler::FinishMarkRescan(bool background) {
 
     size_t scannedPageCount = impl_->heap_block_map_.Rescan(this, ((flags & RescanFlags_ResetWriteWatch) != 0));
 
-    scannedPageCount += autoHeap.Rescan(flags);
+    scannedPageCount += impl_->auto_heap_.Rescan(flags);
 
     DebugOnly(this->isProcessingRescan = false);
 
@@ -3028,8 +3031,8 @@ BOOL Recycler::FinishConcurrent() {
             if (this->IsConcurrentSweepState()) {
                 // Help with the background thread to zero and flush zero pages
                 // if we are going to wait anyways.
-                autoHeap.ZeroQueuedPages();
-                autoHeap.FlushBackgroundPages();
+                impl_->auto_heap_.ZeroQueuedPages();
+                impl_->auto_heap_.FlushBackgroundPages();
             }
 #ifdef RECYCLER_TRACE
             collectionParam.finishOnly = true;
@@ -3067,7 +3070,7 @@ BOOL Recycler::TryFinishConcurrentCollect() {
         if (IsConcurrentExecutingState()) {
             if (!this->priorityBoost) {
                 uint tickCount = GetTickCount();
-                if ((autoHeap.uncollectedAllocBytes >
+                if ((impl_->auto_heap_.uncollectedAllocBytes >
                      RecyclerHeuristic::Instance.UncollectedAllocBytesConcurrentPriorityBoost) ||
                     (tickCount - this->tickCountStartConcurrent >
                      RecyclerHeuristic::PriorityBoostTimeout(this->GetRecyclerFlagsTable()))) {
@@ -3075,13 +3078,13 @@ BOOL Recycler::TryFinishConcurrentCollect() {
 #ifdef RECYCLER_TRACE
                     if (GetRecyclerFlagsTable().Trace.IsEnabled(Js::RecyclerPhase)) {
                         Output::Print(u"%04X> RC(%p): %s: ", this->mainThreadId, this, u"Set priority normal");
-                        if (autoHeap.uncollectedAllocBytes >
+                        if (impl_->auto_heap_.uncollectedAllocBytes >
                             RecyclerHeuristic::Instance.UncollectedAllocBytesConcurrentPriorityBoost) {
-                            Output::Print(u"AllocBytes=%d (Time=%d)\n", autoHeap.uncollectedAllocBytes,
+                            Output::Print(u"AllocBytes=%d (Time=%d)\n", impl_->auto_heap_.uncollectedAllocBytes,
                                           tickCount - this->tickCountStartConcurrent);
                         } else {
                             Output::Print(u"Time=%d (AllocBytes=%d\n", tickCount - this->tickCountStartConcurrent,
-                                          autoHeap.uncollectedAllocBytes);
+                                          impl_->auto_heap_.uncollectedAllocBytes);
                         }
                     }
 #endif
@@ -3646,7 +3649,7 @@ void Recycler::BackgroundResetMarks() {
 
     impl_->heap_block_map_.ResetMarks();
 
-    autoHeap.ResetMarks(this->enableScanImplicitRoots ? ResetMarkFlags_InBackgroundThreadImplicitRoots
+    impl_->auto_heap_.ResetMarks(this->enableScanImplicitRoots ? ResetMarkFlags_InBackgroundThreadImplicitRoots
                                                       : ResetMarkFlags_InBackgroundThread);
 }
 
@@ -3744,7 +3747,7 @@ size_t Recycler::BackgroundFinishMark() {
 }
 
 void Recycler::SweepPendingObjects(RecyclerSweepManager &recyclerSweepManager) {
-    autoHeap.SweepPendingObjects(recyclerSweepManager);
+    impl_->auto_heap_.SweepPendingObjects(recyclerSweepManager);
 }
 
 void Recycler::ConcurrentTransferSweptObjects(RecyclerSweepManager &recyclerSweepManager) {
@@ -3754,13 +3757,13 @@ void Recycler::ConcurrentTransferSweptObjects(RecyclerSweepManager &recyclerSwee
         this->hasBackgroundFinishPartial = false;
         this->ClearPartialCollect();
     }
-    autoHeap.ConcurrentTransferSweptObjects(recyclerSweepManager);
+    impl_->auto_heap_.ConcurrentTransferSweptObjects(recyclerSweepManager);
 }
 
 void Recycler::ConcurrentPartialTransferSweptObjects(RecyclerSweepManager &recyclerSweepManager) {
     Assert(!recyclerSweepManager.IsBackground());
     Assert(!this->hasBackgroundFinishPartial);
-    autoHeap.ConcurrentPartialTransferSweptObjects(recyclerSweepManager);
+    impl_->auto_heap_.ConcurrentPartialTransferSweptObjects(recyclerSweepManager);
 }
 
 BOOL Recycler::FinishConcurrentCollectWrapped(CollectionFlags flags) {
@@ -3853,7 +3856,7 @@ BOOL Recycler::FinishConcurrentCollect(CollectionFlags flags) {
         }
 
 #ifdef RECYCLER_STATS
-        collectionStats.continueCollectAllocBytes = autoHeap.uncollectedAllocBytes;
+        collectionStats.continueCollectAllocBytes = impl_->auto_heap_.uncollectedAllocBytes;
 #endif
 
         needConcurrentSweep = this->Sweep(rescanRootBytes, concurrent, true);
@@ -3883,8 +3886,8 @@ void Recycler::FinishTransferSwept(CollectionFlags flags) {
     SetCollectionState(CollectionStateTransferSwept);
 
     // We should have zeroed all the pages in the background thread
-    Assert(!autoHeap.HasZeroQueuedPages());
-    autoHeap.FlushBackgroundPages();
+    Assert(!impl_->auto_heap_.HasZeroQueuedPages());
+    impl_->auto_heap_.FlushBackgroundPages();
 
     Assert(this->recyclerSweepManager != nullptr);
     Assert(!this->recyclerSweepManager->IsBackground());
@@ -3962,7 +3965,7 @@ void Recycler::DoBackgroundWork(bool forceForeground) {
 
         {
             // Zero the queued pages first so they are available to be allocated
-            autoHeap.BackgroundZeroQueuedPages();
+            impl_->auto_heap_.BackgroundZeroQueuedPages();
             Assert(this->recyclerSweepManager != nullptr);
             this->recyclerSweepManager->BackgroundSweep();
 
@@ -3973,7 +3976,7 @@ void Recycler::DoBackgroundWork(bool forceForeground) {
 
             // Drain the zero queue again as we might have free more during sweep
             // in the background
-            autoHeap.BackgroundZeroQueuedPages();
+            impl_->auto_heap_.BackgroundZeroQueuedPages();
 
             Assert(this->collectionState == CollectionStateConcurrentSweep);
             this->SetCollectionState(CollectionStateTransferSweptWait);
@@ -4012,7 +4015,7 @@ uint32_t Recycler::ThreadProc() {
     do {
         needIdleDecommitSignal = IdleDecommitSignal_None;
 
-        uint32_t waitTime = autoHeap.IdleDecommit();
+        uint32_t waitTime = impl_->auto_heap_.IdleDecommit();
         if (waitTime == INFINITE) {
             uint32_t ret = ::InterlockedCompareExchange(&needIdleDecommitSignal, IdleDecommitSignal_NeedSignal,
                                                         IdleDecommitSignal_None);
@@ -4094,11 +4097,11 @@ void Recycler::FinishCollection() {
 
     // Do a partial page decommit now
     if (decommitOnFinish) {
-        autoHeap.DecommitNow(false);
+        impl_->auto_heap_.DecommitNow(false);
         this->decommitOnFinish = false;
     }
 
-    RECYCLER_SLOW_CHECK(autoHeap.Check());
+    RECYCLER_SLOW_CHECK(impl_->auto_heap_.Check());
 
 #ifdef RECYCLER_MEMORY_VERIFY
     this->Verify(Js::RecyclerPhase);
@@ -4122,6 +4125,8 @@ void Recycler::SetCollectionWrapper(RecyclerCollectionWrapper *wrapper) {
     this->collectionWrapper = wrapper;
     this->Cookie = wrapper->GetRandomNumber();
 }
+
+HeapInfo *Recycler::GetDefaultHeapInfo() { return impl_->auto_heap_.GetDefaultHeap(); }
 
 // TODO: (leish) remove following function? seems not make sense to re-allocate in recycler
 char *Recycler::Realloc(void *buffer, size_t existingBytes, size_t requestedBytes, bool truncate) {
@@ -4195,13 +4200,13 @@ bool Recycler::ShouldIdleCollectOnExit() {
     // the size of allocation is larger than 32M. This is similar to CollectionAllocation logic, just
     // earlier in both time heuristic and size heuristic, so we can do some concurrent GC while we are
     // not in script.
-    if (autoHeap.uncollectedAllocBytes >= RecyclerHeuristic::Instance.MaxUncollectedAllocBytesOnExit &&
+    if (impl_->auto_heap_.uncollectedAllocBytes >= RecyclerHeuristic::Instance.MaxUncollectedAllocBytesOnExit &&
         GetTickCount() > nextTime) {
 #ifdef RECYCLER_TRACE
         if (CUSTOM_PHASE_TRACE1(GetRecyclerFlagsTable(), Js::IdleCollectPhase)) {
-            if (autoHeap.uncollectedAllocBytes >= RecyclerHeuristic::Instance.MaxUncollectedAllocBytesOnExit) {
+            if (impl_->auto_heap_.uncollectedAllocBytes >= RecyclerHeuristic::Instance.MaxUncollectedAllocBytesOnExit) {
                 Output::Print(u"%04X> Idle collect on exit: alloc %d\n", ::GetCurrentThreadId(),
-                              autoHeap.uncollectedAllocBytes);
+                              impl_->auto_heap_.uncollectedAllocBytes);
             } else {
                 Output::Print(u"%04X> Idle collect on exit: time %d\n", ::GetCurrentThreadId(),
                               tickCountNextCollection - GetTickCount());
@@ -4216,7 +4221,7 @@ bool Recycler::ShouldIdleCollectOnExit() {
 
     Assert(!this->CollectionInProgress());
     // Idle GC use the size heuristic. Only need to schedule on if we passed it.
-    return (autoHeap.uncollectedAllocBytes >= RecyclerHeuristic::IdleUncollectedAllocBytesCollection);
+    return (impl_->auto_heap_.uncollectedAllocBytes >= RecyclerHeuristic::IdleUncollectedAllocBytesCollection);
 }
 
 bool RecyclerParallelThread::StartConcurrent() {
@@ -4402,11 +4407,11 @@ void Recycler::CaptureCollectionParam(CollectionFlags flags, bool repeat) {
     collectionParam.repeat = repeat;
     collectionParam.finishOnly = false;
     collectionParam.flags = flags;
-    collectionParam.uncollectedAllocBytes = autoHeap.uncollectedAllocBytes;
+    collectionParam.uncollectedAllocBytes = impl_->auto_heap_.uncollectedAllocBytes;
     collectionParam.uncollectedNewPageCountPartialCollect = this->uncollectedNewPageCountPartialCollect;
     collectionParam.inPartialCollectMode = inPartialCollectMode;
-    collectionParam.uncollectedNewPageCount = autoHeap.uncollectedNewPageCount;
-    collectionParam.unusedPartialCollectFreeBytes = autoHeap.unusedPartialCollectFreeBytes;
+    collectionParam.uncollectedNewPageCount = impl_->auto_heap_.uncollectedNewPageCount;
+    collectionParam.unusedPartialCollectFreeBytes = impl_->auto_heap_.unusedPartialCollectFreeBytes;
 }
 
 void Recycler::PrintCollectTrace(Js::Phase phase, bool finish, bool noConcurrentWork) {
@@ -4504,6 +4509,10 @@ void Recycler::PrintCollectTrace(Js::Phase phase, bool finish, bool noConcurrent
 
 ArenaAllocator *Recycler::GetClientTrackedMemoryAllocator() const { return &impl_->client_tracked_object_allocator_; }
 
+HeapInfo *Recycler::GetHeapInfo() { return this->impl_->auto_heap_.GetDefaultHeap(); }
+
+HeapInfoManager &Recycler::GetAutoHeap() { return impl_->auto_heap_; }
+
 #ifdef RECYCLER_STATS
 void Recycler::PrintHeapBlockStats(char16_t const *name, HeapBlock::HeapBlockType type) {
     size_t liveCount = collectionStats.heapBlockCount[type] - collectionStats.heapBlockFreeCount[type];
@@ -4580,7 +4589,7 @@ void Recycler::PrintHeuristicCollectionStats() {
     Output::Print(u"---------------------------------------------------------------------------------------------------"
                   u"------------\n");
     Output::Print(u" Alloc bytes : %10d %10d %10d", collectionStats.startCollectAllocBytes,
-                  collectionStats.continueCollectAllocBytes, this->autoHeap.uncollectedAllocBytes);
+                  collectionStats.continueCollectAllocBytes, this->impl_->auto_heap_.uncollectedAllocBytes);
     if (this->enablePartialCollect) {
         Output::Print(u" | Cost                         : %10d %10d %5.1f", collectionStats.rescanRootBytes,
                       collectionStats.estimatedPartialReuseBytes, collectionStats.collectCost * 100);
@@ -4595,7 +4604,7 @@ void Recycler::PrintHeuristicCollectionStats() {
 
     if (this->enablePartialCollect) {
         Output::Print(u" New page    : %10d %10s %10d", collectionStats.startCollectNewPageCount, u"",
-                      autoHeap.uncollectedNewPageCount);
+                      impl_->auto_heap_.uncollectedNewPageCount);
         Output::Print(u" | Partial Uncollect New Page   : %10d %10d",
                       collectionStats.uncollectedNewPageCountPartialCollect * AutoSystemInfo::PageSize,
                       this->uncollectedNewPageCountPartialCollect * AutoSystemInfo::PageSize);
@@ -5038,7 +5047,7 @@ void Recycler::FillPadNoCheck(void *address, size_t size, size_t alignedAllocSiz
 void Recycler::Verify(Js::Phase phase) {
     if (verifyEnabled && (!this->CollectionInProgress())) {
         if (GetRecyclerFlagsTable().RecyclerVerify.IsEnabled(phase)) {
-            autoHeap.Verify();
+            impl_->auto_heap_.Verify();
         }
     }
 }
@@ -5210,7 +5219,7 @@ void Recycler::VerifyMark() {
     VerifyMarkRoots();
     // Can't really verify stack since the recycler code between ScanStack to now may have introduce false references.
     // VerifyMarkStack();
-    autoHeap.VerifyMark();
+    impl_->auto_heap_.VerifyMark();
 }
 
 void Recycler::VerifyMarkRoots() {
@@ -5498,7 +5507,7 @@ void Recycler::VerifyFinalize() {
     // We can't check this if we are marking
     Assert(!this->IsMarkState());
 
-    size_t currentFinalizableObjectCount = this->autoHeap.GetFinalizeCount();
+    size_t currentFinalizableObjectCount = this->impl_->auto_heap_.GetFinalizeCount();
 #if DBG
     Assert(currentFinalizableObjectCount == this->collectionStats.finalizeCount);
 #else

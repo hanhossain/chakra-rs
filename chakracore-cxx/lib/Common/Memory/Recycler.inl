@@ -22,7 +22,7 @@ Recycler::IntegrateBlock(char * blockAddress, PageSegmentBase<VirtualAllocWrappe
     // This should only happen during a pre-collection callback.
     Assert(this->collectionState == Collection_PreCollection);
 
-    bool success = this->GetHeapInfoForAllocation<attributes>()->IntegrateBlock<attributes>(blockAddress, segment, this, allocSize);
+    bool success = this->GetHeapInfo()->IntegrateBlock<attributes>(blockAddress, segment, this, allocSize);
     return success;
 }
 
@@ -78,7 +78,7 @@ Recycler::AllocWithAttributesInlined(size_t size)
 #endif
 
     char* memBlock = nullptr;
-    HeapInfo * heapInfo = this->GetHeapInfoForAllocation<attributes>();
+    HeapInfo * heapInfo = this->GetHeapInfo();
     if ((attributes & InternalObjectInfoBitMask) != LeafBit)
     {
         // none leaf allocation or Finalizable Leaf allocation,  adding WithBarrierBit

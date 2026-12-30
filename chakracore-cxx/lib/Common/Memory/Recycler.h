@@ -556,21 +556,8 @@ private:
     Js::Profiler *profiler;
     Js::Profiler *backgroundProfiler;
 #endif
-
-    // destruct autoHeap after backgroundProfilerPageAllocator;
-    HeapInfoManager autoHeap;
-
-    template <ObjectInfoBits attributes>
-    HeapInfo *GetHeapInfoForAllocation() {
-        return this->GetHeapInfo<attributes>();
-    }
-
-    template <ObjectInfoBits attributes>
-    HeapInfo *GetHeapInfo() {
-        return this->autoHeap.GetDefaultHeap();
-    }
-
-    HeapInfo *GetHeapInfo() { return this->autoHeap.GetDefaultHeap(); }
+    HeapInfoManager &GetAutoHeap();
+    HeapInfo *GetHeapInfo();
 
     ThreadContextId mainThreadId;
 
@@ -702,7 +689,7 @@ public:
 
     static size_t GetAlignedSize(size_t size) { return HeapInfo::GetAlignedSize(size); }
 
-    HeapInfo *GetDefaultHeapInfo() { return autoHeap.GetDefaultHeap(); }
+    HeapInfo *GetDefaultHeapInfo();
 
     template <CollectionFlags flags>
     BOOL CollectNow();
@@ -792,7 +779,7 @@ public:
     char *GetAddressOfAllocator(size_t sizeCat) {
         Assert(HeapInfo::IsAlignedSmallObjectSize(sizeCat));
         return reinterpret_cast<char *>(
-            this->GetHeapInfo<attributes>()
+            this->GetHeapInfo()
                 ->template GetBucket<static_cast<ObjectInfoBits>(attributes & GetBlockTypeBitMask)>(sizeCat)
                 .GetAllocator());
     }
@@ -800,7 +787,7 @@ public:
     template <ObjectInfoBits attributes>
     uint32_t GetEndAddressOffset(size_t sizeCat) {
         Assert(HeapInfo::IsAlignedSmallObjectSize(sizeCat));
-        return this->GetHeapInfo<attributes>()
+        return this->GetHeapInfo()
             ->template GetBucket<static_cast<ObjectInfoBits>(attributes & GetBlockTypeBitMask)>(sizeCat)
             .GetAllocator()
             ->GetEndAddressOffset();
@@ -809,7 +796,7 @@ public:
     template <ObjectInfoBits attributes>
     uint32_t GetFreeObjectListOffset(size_t sizeCat) {
         Assert(HeapInfo::IsAlignedSmallObjectSize(sizeCat));
-        return this->GetHeapInfo<attributes>()
+        return this->GetHeapInfo()
             ->template GetBucket<static_cast<ObjectInfoBits>(attributes & GetBlockTypeBitMask)>(sizeCat)
             .GetAllocator()
             ->GetFreeObjectListOffset();

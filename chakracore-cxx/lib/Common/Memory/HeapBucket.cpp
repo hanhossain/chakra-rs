@@ -245,18 +245,7 @@ HeapBucketT<TBlockType>::IntegrateBlock(char * blockAddress, PageSegmentBase<Vir
     this->heapBlockCount++;
 #endif
 
-    recycler->autoHeap.uncollectedAllocBytes += heapBlock->GetAndClearLastFreeCount() * heapBlock->GetObjectSize();
-
-    if (heapBlock->IsLargeHeapBlock())
-    {
-        ;
-        ;
-    }
-    else
-    {
-        ;
-        ;
-    }
+    recycler->GetAutoHeap().uncollectedAllocBytes += heapBlock->GetAndClearLastFreeCount() * heapBlock->GetObjectSize();
 
 #if DBG
     heapBlock->SetIsIntegratedBlock();
@@ -421,7 +410,7 @@ HeapBucketT<TBlockType>::PageHeapAlloc(Recycler * recycler, size_t sizeCat, size
 
     if (addr)
     {
-        this->GetRecycler()->autoHeap.uncollectedAllocBytes += sizeCat;
+        this->GetRecycler()->GetAutoHeap().uncollectedAllocBytes += sizeCat;
     }
 
     return addr;
@@ -451,7 +440,7 @@ HeapBucketT<TBlockType>::SnailAlloc(Recycler * recycler, TBlockAllocatorType * a
     if (!collected)
     {
         // wait for background sweeping finish if there are too many pages allocated during background sweeping
-        if (recycler->IsConcurrentSweepExecutingState() && recycler->autoHeap.uncollectedNewPageCount > NewPagesCapDuringBGSweeping)
+        if (recycler->IsConcurrentSweepExecutingState() && recycler->GetAutoHeap().uncollectedNewPageCount > NewPagesCapDuringBGSweeping)
         {
             recycler->FinishConcurrent<ForceFinishCollection>();
             memBlock = this->TryAlloc(recycler, allocator, sizeCat, attributes);
