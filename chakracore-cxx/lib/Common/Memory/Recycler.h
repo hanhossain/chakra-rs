@@ -395,7 +395,6 @@ private:
     SList<RecyclerWeakReferenceRegion, HeapAllocator> &GetWeakReferenceRegionList();
 
     void *transientPinnedObject;
-    struct GuestArenaAllocator;
 
     bool isPageHeapEnabled;
     bool capturePageHeapAllocStack;

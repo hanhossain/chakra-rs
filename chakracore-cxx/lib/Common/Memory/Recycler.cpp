@@ -44,6 +44,16 @@ static void *GetStackBase();
 template char *Recycler::AllocWithAttributesInlined<NoBit, false>(size_t size);
 template char *Recycler::RealAlloc<NoBit, false>(HeapInfo *heap, size_t size);
 
+namespace {
+struct GuestArenaAllocator : public ArenaAllocator {
+    GuestArenaAllocator(__in_z char16_t const *name, PageAllocatorBase<VirtualAllocWrapper> *pageAllocator,
+                        void (*outOfMemoryFunc)())
+        : ArenaAllocator(name, pageAllocator, outOfMemoryFunc), pendingDelete(false) {}
+
+    bool pendingDelete;
+};
+} // namespace
+
 class Recycler::RecyclerImpl {
     friend Recycler;
     ArenaAllocator client_tracked_object_allocator_;
@@ -77,14 +87,6 @@ public:
 private:
     Recycler *_recycler;
     CollectionState _exitState;
-};
-
-struct Recycler::GuestArenaAllocator : public ArenaAllocator {
-    GuestArenaAllocator(__in_z char16_t const *name, PageAllocatorBase<VirtualAllocWrapper> *pageAllocator,
-                        void (*outOfMemoryFunc)())
-        : ArenaAllocator(name, pageAllocator, outOfMemoryFunc), pendingDelete(false) {}
-
-    bool pendingDelete;
 };
 
 Recycler::Recycler(AllocationPolicyManager *policyManager, IdleDecommitPageAllocator *pageAllocator,
