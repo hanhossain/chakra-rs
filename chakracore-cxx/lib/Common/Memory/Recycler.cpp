@@ -3461,7 +3461,6 @@ bool Recycler::StartConcurrent(CollectionState const state) {
     // Reset the tick count to detect if the concurrent thread is taking too long
     tickCountStartConcurrent = GetTickCount();
 
-    CollectionState oldState = this->collectionState;
     this->SetCollectionState(state);
 
     {
