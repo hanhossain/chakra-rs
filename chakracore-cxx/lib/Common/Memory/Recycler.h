@@ -32,6 +32,7 @@
 // old includes - end
 
 // new forward declares - start
+class FinalizableObject;
 struct PrimePolicy;
 
 namespace Js {
@@ -39,12 +40,17 @@ class Profiler;
 }
 
 namespace Memory {
+class AllocationPolicyManager;
+class ArenaData;
+class HeapInfoManager;
 struct HeapAllocator;
 class RecyclerWeakReferenceRegion;
 using HeapBlockMap = class HeapBlockMap64;
 template <typename T> class WeakReferenceHashTable;
 class RecyclerCollectionWrapper;
 class RecyclerSweepManager;
+template<typename T> class RecyclerWeakReference;
+template<typename T> class RecyclerWeakReferenceRegionItem;
 }
 // new forward declares - end
 
@@ -66,7 +72,6 @@ namespace Memory {
 class RecyclerScanMemoryCallback;
 struct BigBlock;
 struct ArenaMemoryBlock;
-class ArenaData;
 
 template <typename T>
 class RecyclerRootPtr;
