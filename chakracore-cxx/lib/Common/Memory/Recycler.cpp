@@ -119,6 +119,8 @@ class Recycler::RecyclerImpl {
 
     SavedRegisterState saved_thread_context_;
     RecyclerSweepManager recycler_sweep_manager_instance_;
+    PageAllocatorBase<VirtualAllocWrapper> background_profiler_page_allocator_;
+    DListBase<ArenaAllocator> background_profiler_arena_;
 
     explicit RecyclerImpl(Recycler *recycler, ArenaAllocator client_tracked_object_allocator,
                           ArenaAllocator object_before_collect_callback_arena, Js::ConfigFlagsTable &config_flags_table)
@@ -131,7 +133,8 @@ class Recycler::RecyclerImpl {
           parallel_mark_page_pool3_(config_flags_table), mark_context_(recycler, &mark_page_pool_),
           parallel_mark_context1_(recycler, &parallel_mark_page_pool1_),
           parallel_mark_context2_(recycler, &parallel_mark_page_pool2_),
-          parallel_mark_context3_(recycler, &parallel_mark_page_pool3_) {}
+          parallel_mark_context3_(recycler, &parallel_mark_page_pool3_), recycler_sweep_manager_instance_(),
+          background_profiler_page_allocator_(nullptr, config_flags_table, PageAllocatorType_GCThread) {}
 };
 
 class Recycler::AutoSwitchCollectionStates {
@@ -184,8 +187,7 @@ Recycler::Recycler(AllocationPolicyManager *policyManager, IdleDecommitPageAlloc
       needOOMRescan(false), hasBackgroundFinishPartial(false), decommitOnFinish(false)
 #ifdef PROFILE_EXEC
       ,
-      profiler(nullptr), backgroundProfiler(nullptr),
-      backgroundProfilerPageAllocator(nullptr, configFlagsTable, PageAllocatorType_GCThread), backgroundProfilerArena()
+      profiler(nullptr), backgroundProfiler(nullptr)
 #endif
 #ifdef RECYCLER_DUMP_OBJECT_GRAPH
       ,
@@ -280,7 +282,7 @@ void Recycler::ResetThreadId() {
         impl_->mark_context_.GetPageAllocator()->ClearConcurrentThreadId();
     }
 #if defined(DBG) && defined(PROFILE_EXEC)
-    this->backgroundProfilerPageAllocator.ClearConcurrentThreadId();
+    impl_->background_profiler_page_allocator_.ClearConcurrentThreadId();
 #endif
 }
 #endif
@@ -4003,7 +4005,7 @@ uint32_t Recycler::ThreadProc() {
     SetThreadPriority(::PAL_GetCurrentThread(), THREAD_PRIORITY_BELOW_NORMAL);
 
 #if defined(DBG) && defined(PROFILE_EXEC)
-    this->backgroundProfilerPageAllocator.SetConcurrentThreadId(::GetCurrentThreadId());
+    impl_->background_profiler_page_allocator_.SetConcurrentThreadId(::GetCurrentThreadId());
 #endif
     uint32_t handleCount = this->concurrentIdleDecommitEvent ? 2 : 1;
     HANDLE handles[2] = {this->concurrentWorkReadyEvent, this->concurrentIdleDecommitEvent};
@@ -5346,12 +5348,12 @@ void Recycler::UnregisterExternalGuestArena(ArenaData **guestArena) {
 
 #ifdef PROFILE_EXEC
 ArenaAllocator *Recycler::AddBackgroundProfilerArena() {
-    return this->backgroundProfilerArena.PrependNode(&HeapAllocator::Instance, u"BgGCProfiler",
-                                                     &this->backgroundProfilerPageAllocator, Js::Throw::OutOfMemory);
+    return impl_->background_profiler_arena_.PrependNode(&HeapAllocator::Instance, u"BgGCProfiler",
+                                                     &impl_->background_profiler_page_allocator_, Js::Throw::OutOfMemory);
 }
 
 void Recycler::ReleaseBackgroundProfilerArena(ArenaAllocator *arena) {
-    this->backgroundProfilerArena.RemoveElement(&HeapAllocator::Instance, arena);
+    impl_->background_profiler_arena_.RemoveElement(&HeapAllocator::Instance, arena);
 }
 
 void Recycler::SetProfiler(Js::Profiler *profiler, Js::Profiler *backgroundProfiler) {

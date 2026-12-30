@@ -555,8 +555,6 @@ private:
 #ifdef PROFILE_EXEC
     Js::Profiler *profiler;
     Js::Profiler *backgroundProfiler;
-    PageAllocatorBase<VirtualAllocWrapper> backgroundProfilerPageAllocator;
-    DListBase<ArenaAllocator> backgroundProfilerArena;
 #endif
 
     // destruct autoHeap after backgroundProfilerPageAllocator;
