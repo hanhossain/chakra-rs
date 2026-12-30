@@ -221,7 +221,7 @@ HeapBlockMap32::MarkInteriorInternal(MarkContext * markContext, L2MapChunk *& ch
         {
             // We crossed a node boundary (very rare) so we should just re-start from the real candidate.
             // In this case we are no longer marking an interior reference.
-            markContext->GetRecycler()->heapBlockMap.Mark<interlocked, false>(realCandidate, markContext);
+            markContext->GetRecycler()->GetHeapBlockMap().Mark<interlocked, false>(realCandidate, markContext);
 
             // This mark code therefore has nothing to do (it has already happened).
             return true;

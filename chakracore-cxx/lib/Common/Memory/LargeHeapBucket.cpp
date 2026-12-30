@@ -229,7 +229,7 @@ LargeHeapBucket::PageHeapAlloc(Recycler * recycler, size_t sizeCat, size_t size,
     memset(pageHeapData->objectPageAddr, PageHeapMemFill, pageHeapData->paddingBytes);
     memset(pageHeapData->objectAddress + size, PageHeapMemFill, pageHeapData->unusedBytes);
 
-    if (!recycler->heapBlockMap.SetHeapBlock(headerAddress, pageCount, heapBlock, HeapBlock::HeapBlockType::LargeBlockType, 0))
+    if (!recycler->GetHeapBlockMap().SetHeapBlock(headerAddress, pageCount, heapBlock, HeapBlock::HeapBlockType::LargeBlockType, 0))
     {
         pageAllocator->SuspendIdleDecommit();
         heapBlock->ReleasePages(recycler);
@@ -307,7 +307,7 @@ LargeHeapBucket::AddLargeHeapBlock(size_t size, bool nothrow)
 
     Assert(recycler->collectionState != CollectionStateMark);
 
-    if (!recycler->heapBlockMap.SetHeapBlock(address, pageCount, heapBlock, HeapBlock::HeapBlockType::LargeBlockType, 0))
+    if (!recycler->GetHeapBlockMap().SetHeapBlock(address, pageCount, heapBlock, HeapBlock::HeapBlockType::LargeBlockType, 0))
     {
         heapInfo->GetRecyclerLargeBlockPageAllocator()->SuspendIdleDecommit();
         heapBlock->ReleasePages(recycler);

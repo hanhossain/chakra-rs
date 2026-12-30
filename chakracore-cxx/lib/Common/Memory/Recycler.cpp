@@ -48,6 +48,7 @@ class Recycler::RecyclerImpl {
     friend Recycler;
     ArenaAllocator client_tracked_object_allocator_;
     ArenaAllocator object_before_collect_callback_arena_;
+    HeapBlockMap heap_block_map_;
 
     explicit RecyclerImpl(ArenaAllocator client_tracked_object_allocator,
                           ArenaAllocator object_before_collect_callback_arena)
@@ -1362,7 +1363,7 @@ void Recycler::ResetMarks(ResetMarkFlags flags) {
     this->scanPinnedObjectMap = true;
     this->hasScannedInitialImplicitRoots = false;
 
-    heapBlockMap.ResetMarks();
+    impl_->heap_block_map_.ResetMarks();
 
     autoHeap.ResetMarks(flags);
 
@@ -1879,7 +1880,7 @@ void Recycler::EndMarkOnLowMemory() {
         this->isProcessingRescan = true;
 #endif
 
-        if (!heapBlockMap.OOMRescan(this)) {
+        if (!impl_->heap_block_map_.OOMRescan(this)) {
             // Kill the process- we couldn't even rescan a single block
             // We are in pretty low memory state at this point
             // The fail-fast is present for two reasons:
@@ -1962,7 +1963,7 @@ bool Recycler::FindHeapObjectWithClearedAllocators(void *candidate, RecyclerHeap
 }
 
 void *Recycler::GetRealAddressFromInterior(void *candidate) {
-    HeapBlock *heapBlock = heapBlockMap.GetHeapBlock(candidate);
+    HeapBlock *heapBlock = impl_->heap_block_map_.GetHeapBlock(candidate);
     if (heapBlock == NULL) {
         return NULL;
     }
@@ -2808,7 +2809,7 @@ size_t Recycler::BackgroundRescan(RescanFlags rescanFlags) {
         [](void *address, size_t size) { RecyclerWriteBarrierManager::WriteBarrier(address, size); });
     pendingWriteBarrierBlockMap.UnlockResize();
 
-    size_t rescannedPageCount = heapBlockMap.Rescan(this, ((rescanFlags & RescanFlags_ResetWriteWatch) != 0));
+    size_t rescannedPageCount = impl_->heap_block_map_.Rescan(this, ((rescanFlags & RescanFlags_ResetWriteWatch) != 0));
 
     rescannedPageCount += autoHeap.Rescan(rescanFlags);
 
@@ -2827,7 +2828,7 @@ size_t Recycler::BackgroundRescan(RescanFlags rescanFlags) {
     return Recycler::InvalidScanRootBytes;
 }
 
-void Recycler::BackgroundResetWriteWatchAll() { heapBlockMap.ResetDirtyPages(this); }
+void Recycler::BackgroundResetWriteWatchAll() { impl_->heap_block_map_.ResetDirtyPages(this); }
 
 size_t Recycler::FinishMarkRescan(bool background) {
 
@@ -2838,7 +2839,7 @@ size_t Recycler::FinishMarkRescan(bool background) {
     this->isProcessingRescan = true;
 #endif
 
-    size_t scannedPageCount = heapBlockMap.Rescan(this, ((flags & RescanFlags_ResetWriteWatch) != 0));
+    size_t scannedPageCount = impl_->heap_block_map_.Rescan(this, ((flags & RescanFlags_ResetWriteWatch) != 0));
 
     scannedPageCount += autoHeap.Rescan(flags);
 
@@ -3596,7 +3597,7 @@ void Recycler::BackgroundResetMarks() {
     this->scanPinnedObjectMap = true;
     this->hasScannedInitialImplicitRoots = false;
 
-    heapBlockMap.ResetMarks();
+    impl_->heap_block_map_.ResetMarks();
 
     autoHeap.ResetMarks(this->enableScanImplicitRoots ? ResetMarkFlags_InBackgroundThreadImplicitRoots
                                                       : ResetMarkFlags_InBackgroundThread);
@@ -4911,6 +4912,8 @@ void Recycler::PrintCollectStats() {
 }
 #endif
 
+HeapBlockMap &Recycler::GetHeapBlockMap() { return impl_->heap_block_map_; }
+
 void Recycler::VerifyPageHeapFillAfterAlloc(char *memBlock, size_t size, ObjectInfoBits attributes) {
     Assert(memBlock != nullptr);
     if (IsPageHeapEnabled()) {
@@ -5146,6 +5149,8 @@ bool Recycler::DumpObjectGraph(RecyclerObjectGraphDumper::Param *param) {
 void Recycler::DumpObjectDescription(void *objectAddress) { Output::Print(u"Address %p", objectAddress); }
 #endif
 
+bool Recycler::IsObjectMarked(void *candidate) const { return impl_->heap_block_map_.IsMarked(candidate); }
+
 #ifdef RECYCLER_STRESS
 // All stress mode collect art implicitly instantiate here
 bool Recycler::StressCollectNow() {
@@ -5156,6 +5161,17 @@ bool Recycler::StressCollectNow() {
     return false;
 }
 #endif // RECYCLER_STRESS
+
+HeapBlock *Recycler::FindHeapBlock(void *candidate) {
+    if ((size_t)candidate < 0x10000) {
+        return nullptr;
+    }
+
+    if (!HeapInfo::IsAlignedAddress(candidate)) {
+        return nullptr;
+    }
+    return impl_->heap_block_map_.GetHeapBlock(candidate);
+}
 
 #ifdef RECYCLER_VERIFY_MARK
 void Recycler::VerifyMark() {
@@ -5232,7 +5248,7 @@ bool Recycler::VerifyMark(void *objectAddress, void *target) {
     void *realAddress;
     HeapBlock *heapBlock;
     if (this->enableScanInteriorPointers) {
-        heapBlock = heapBlockMap.GetHeapBlock(target);
+        heapBlock = impl_->heap_block_map_.GetHeapBlock(target);
         if (heapBlock == nullptr) {
             return false;
         }

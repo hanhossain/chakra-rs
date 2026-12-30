@@ -327,23 +327,6 @@ inline RecyclerWeakReferenceRegionItem<T>* Recycler::CreateWeakReferenceRegion(s
     return regionArray;
 }
 
-
-
-inline HeapBlock*
-Recycler::FindHeapBlock(void* candidate)
-{
-    if ((size_t)candidate < 0x10000)
-    {
-        return nullptr;
-    }
-
-    if (!HeapInfo::IsAlignedAddress(candidate))
-    {
-        return nullptr;
-    }
-    return heapBlockMap.GetHeapBlock(candidate);
-}
-
 inline void
 Recycler::ScanObjectInline(void ** obj, size_t byteCount)
 {

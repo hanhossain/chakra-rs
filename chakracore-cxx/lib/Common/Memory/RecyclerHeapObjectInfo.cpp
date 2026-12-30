@@ -36,12 +36,12 @@ bool RecyclerHeapObjectInfo::IsImplicitRoot() const {
 
 bool RecyclerHeapObjectInfo::IsObjectMarked() const {
     Assert(m_recycler);
-    return m_recycler->heapBlockMap.IsMarked(m_address);
+    return m_recycler->GetHeapBlockMap().IsMarked(m_address);
 }
 
 void RecyclerHeapObjectInfo::SetObjectMarked() {
     Assert(m_recycler);
-    m_recycler->heapBlockMap.SetMark(m_address);
+    m_recycler->GetHeapBlockMap().SetMark(m_address);
 }
 
 ObjectInfoBits RecyclerHeapObjectInfo::GetAttributes() const {

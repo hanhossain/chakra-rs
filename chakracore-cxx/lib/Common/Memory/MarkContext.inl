@@ -123,7 +123,7 @@ void MarkContext::Mark(void * candidate, void * parentReference)
 
     if (interior)
     {
-        recycler->heapBlockMap.MarkInterior<parallel, doSpecialMark>(candidate, this);
+        recycler->GetHeapBlockMap().MarkInterior<parallel, doSpecialMark>(candidate, this);
         return;
     }
 
@@ -135,7 +135,7 @@ void MarkContext::Mark(void * candidate, void * parentReference)
     }
 #endif
 
-    recycler->heapBlockMap.Mark<parallel, doSpecialMark>(candidate, this);
+    recycler->GetHeapBlockMap().Mark<parallel, doSpecialMark>(candidate, this);
 }
 
 inline

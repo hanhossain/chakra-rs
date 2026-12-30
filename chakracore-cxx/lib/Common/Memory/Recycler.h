@@ -386,7 +386,7 @@ private:
 
     JsUtil::ThreadService *threadService;
 
-    HeapBlockMap heapBlockMap;
+    HeapBlockMap &GetHeapBlockMap();
 
     typedef uint PinRecord;
 
@@ -1095,7 +1095,7 @@ private:
     void ProcessMarkContext(MarkContext *markContext);
 
 public:
-    bool IsObjectMarked(void *candidate) { return this->heapBlockMap.IsMarked(candidate); }
+    bool IsObjectMarked(void *candidate) const;
 #ifdef RECYCLER_STRESS
     bool StressCollectNow();
 #endif

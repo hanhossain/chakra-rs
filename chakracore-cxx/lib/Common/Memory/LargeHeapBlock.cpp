@@ -256,7 +256,7 @@ void
 LargeHeapBlock::ReleasePagesShutdown(Recycler * recycler)
 {
 #if DBG
-    recycler->heapBlockMap.ClearHeapBlock(this->address, this->pageCount);
+    recycler->GetHeapBlockMap().ClearHeapBlock(this->address, this->pageCount);
 
     // Don't release the page in shut down, the page allocator will release them faster
     Assert(this->heapInfo->recyclerLargeBlockPageAllocator.IsClosed());
@@ -266,7 +266,7 @@ LargeHeapBlock::ReleasePagesShutdown(Recycler * recycler)
 void
 LargeHeapBlock::ReleasePagesSweep(Recycler * recycler)
 {
-    recycler->heapBlockMap.ClearHeapBlock(this->address, this->pageCount);
+    recycler->GetHeapBlockMap().ClearHeapBlock(this->address, this->pageCount);
 
     ReleasePages(recycler);
 }
@@ -658,7 +658,7 @@ LargeHeapBlock::TestObjectMarkedBit(void* objectAddress)
     {
         Recycler* recycler = this->heapInfo->recycler;
 
-        return recycler->heapBlockMap.IsMarked(objectAddress);
+        return recycler->GetHeapBlockMap().IsMarked(objectAddress);
     }
 
     return FALSE;
@@ -675,7 +675,7 @@ LargeHeapBlock::SetObjectMarkedBit(void* objectAddress)
     {
         Recycler* recycler = this->heapInfo->recycler;
 
-        recycler->heapBlockMap.SetMark(objectAddress);
+        recycler->GetHeapBlockMap().SetMark(objectAddress);
     }
 }
 
@@ -757,7 +757,7 @@ LargeHeapBlock::ResetMarks(ResetMarkFlags flags, Recycler* recycler)
             // check whether the object is a leaf and doesn't need to be scanned
             if ((header->GetAttributes(this->heapInfo->recycler->Cookie) & ImplicitRootBit) != 0)
             {
-                recycler->heapBlockMap.SetMark(header->GetAddress());
+                recycler->GetHeapBlockMap().SetMark(header->GetAddress());
             }
         }
     }
@@ -827,7 +827,7 @@ LargeHeapBlock::VerifyMark()
         }
 
         char * objectAddress = static_cast<char*>(header->GetAddress());
-        if (!recycler->heapBlockMap.IsMarked(objectAddress))
+        if (!recycler->GetHeapBlockMap().IsMarked(objectAddress))
         {
             continue;
         }
@@ -879,7 +879,7 @@ LargeHeapBlock::VerifyMark(void * objectAddress, void* target)
         return false;
     }
 
-    bool isMarked = this->heapInfo->recycler->heapBlockMap.IsMarked(target);
+    bool isMarked = this->heapInfo->recycler->GetHeapBlockMap().IsMarked(target);
 
 #if DBG
     if (!isMarked)
@@ -901,7 +901,7 @@ void
 LargeHeapBlock::ScanInitialImplicitRoots(Recycler * recycler)
 {
     Assert(recycler->enableScanImplicitRoots);
-    const HeapBlockMap& heapBlockMap = recycler->heapBlockMap;
+    const HeapBlockMap& heapBlockMap = recycler->GetHeapBlockMap();
     for (uint objectIndex = 0; objectIndex < allocCount; objectIndex++)
     {
         // object is allocated during the concurrent mark or it is marked, do rescan
@@ -952,7 +952,7 @@ LargeHeapBlock::ScanNewImplicitRoots(Recycler * recycler)
     Assert(recycler->enableScanImplicitRoots);
 
     uint objectIndex = 0;
-    HeapBlockMap& heapBlockMap = recycler->heapBlockMap;
+    HeapBlockMap& heapBlockMap = recycler->GetHeapBlockMap();
     while (objectIndex < allocCount)
     {
         // object is allocated during the concurrent mark or it is marked, do rescan
@@ -1065,7 +1065,7 @@ LargeHeapBlock::RescanOnePage(Recycler * recycler, RescanFlags flags)
         char * objectAddress = static_cast<char*>(header->GetAddress());
 
         // it is not marked, don't rescan
-        if (!recycler->heapBlockMap.IsMarked(objectAddress))
+        if (!recycler->GetHeapBlockMap().IsMarked(objectAddress))
         {
             continue;
         }
@@ -1151,7 +1151,7 @@ LargeHeapBlock::RescanMultiPage(Recycler * recycler, RescanFlags flags)
     char * lastPageCheckedForWriteWatch = nullptr;
     bool isLastPageCheckedForWriteWatchDirty = false;
 
-    const HeapBlockMap& heapBlockMap = recycler->heapBlockMap;
+    const HeapBlockMap& heapBlockMap = recycler->GetHeapBlockMap();
 
     while (objectIndex < allocCount)
     {
@@ -1495,7 +1495,7 @@ LargeHeapBlock::TrimObject(Recycler* recycler, LargeObjectHeader* header, size_t
         // Remove the freed pages from the heap block map
         // and move the heap block to start from after the pages that were freed
         // and update the page count
-        recycler->heapBlockMap.ClearHeapBlock(this->address, freePageCount);
+        recycler->GetHeapBlockMap().ClearHeapBlock(this->address, freePageCount);
 
         this->address = reinterpret_cast<char*>(objectFreeEndAddress);
         this->pageCount -= freePageCount;
@@ -1606,7 +1606,7 @@ template void LargeHeapBlock::SweepObjects<SweepMode_ConcurrentPartial>(Recycler
 //
 void LargeHeapBlock::FinalizeObjects(Recycler* recycler)
 {
-    const HeapBlockMap& heapBlockMap = recycler->heapBlockMap;
+    const HeapBlockMap& heapBlockMap = recycler->GetHeapBlockMap();
 
     for (uint i = 0; i < this->lastCollectAllocCount; i++)
     {
@@ -1638,7 +1638,7 @@ LargeHeapBlock::SweepObjects(Recycler * recycler)
 {
     Assert(mode == SweepMode_InThread || this->isPendingConcurrentSweep);
 
-    const HeapBlockMap& heapBlockMap = recycler->heapBlockMap;
+    const HeapBlockMap& heapBlockMap = recycler->GetHeapBlockMap();
 #if DBG
     uint markCount = GetMarkCount();
 
@@ -1931,7 +1931,7 @@ uint
 LargeHeapBlock::GetMarkCount()
 {
     uint markCount = 0;
-    const HeapBlockMap& heapBlockMap = this->heapInfo->recycler->heapBlockMap;
+    const HeapBlockMap& heapBlockMap = this->heapInfo->recycler->GetHeapBlockMap();
 
     for (uint i = 0; i < allocCount; i++)
     {
