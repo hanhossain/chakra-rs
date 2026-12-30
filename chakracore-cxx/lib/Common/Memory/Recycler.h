@@ -1303,13 +1303,6 @@ private:
 
     bool ProcessObjectBeforeCollectCallbacks(bool atShutdown = false);
 
-private:
-    typedef JsUtil::BaseDictionary<void *, size_t, HeapAllocator, PrimeSizePolicy, RecyclerPointerComparer,
-                                   JsUtil::SimpleDictionaryEntry, JsUtil::AsymetricResizeLock>
-        PendingWriteBarrierBlockMap;
-
-    PendingWriteBarrierBlockMap pendingWriteBarrierBlockMap;
-
 public:
     void RegisterPendingWriteBarrierBlock(void *address, size_t bytes);
     void UnRegisterPendingWriteBarrierBlock(void *address);

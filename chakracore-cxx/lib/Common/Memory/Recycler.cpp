@@ -125,6 +125,10 @@ class Recycler::RecyclerImpl {
     // destruct auto_heap_ after background_profiler_page_allocator_;
     HeapInfoManager auto_heap_;
 
+    JsUtil::BaseDictionary<void *, size_t, HeapAllocator, PrimeSizePolicy, RecyclerPointerComparer,
+                           JsUtil::SimpleDictionaryEntry, JsUtil::AsymetricResizeLock>
+        pending_write_barrier_block_map_;
+
     explicit RecyclerImpl(Recycler *recycler, ArenaAllocator client_tracked_object_allocator,
                           ArenaAllocator object_before_collect_callback_arena, Js::ConfigFlagsTable &config_flags_table,
                           AllocationPolicyManager *policy_manager, IdleDecommitPageAllocator *page_allocator)
@@ -139,7 +143,8 @@ class Recycler::RecyclerImpl {
           parallel_mark_context2_(recycler, &parallel_mark_page_pool2_),
           parallel_mark_context3_(recycler, &parallel_mark_page_pool3_), recycler_sweep_manager_instance_(),
           background_profiler_page_allocator_(nullptr, config_flags_table, PageAllocatorType_GCThread),
-          auto_heap_(policy_manager, config_flags_table, page_allocator) {}
+          auto_heap_(policy_manager, config_flags_table, page_allocator),
+          pending_write_barrier_block_map_(&HeapAllocator::Instance) {}
 };
 
 class Recycler::AutoSwitchCollectionStates {
@@ -199,8 +204,7 @@ Recycler::Recycler(AllocationPolicyManager *policyManager, IdleDecommitPageAlloc
 #endif
       ,
       isPageHeapEnabled(false), capturePageHeapAllocStack(false), capturePageHeapFreeStack(false),
-      objectBeforeCollectCallbackList(nullptr), objectBeforeCollectCallbackState(ObjectBeforeCollectCallback_None),
-      pendingWriteBarrierBlockMap(&HeapAllocator::Instance) {
+      objectBeforeCollectCallbackList(nullptr), objectBeforeCollectCallbackState(ObjectBeforeCollectCallback_None) {
 
 #ifdef RECYCLER_MEMORY_VERIFY
     verifyEnabled = GetRecyclerFlagsTable().IsEnabled(Js::RecyclerVerifyFlag);
@@ -2872,10 +2876,10 @@ size_t Recycler::BackgroundRescan(RescanFlags rescanFlags) {
 
     DebugOnly(this->isProcessingRescan = true);
 
-    pendingWriteBarrierBlockMap.LockResize();
-    pendingWriteBarrierBlockMap.Map(
+    impl_->pending_write_barrier_block_map_.LockResize();
+    impl_->pending_write_barrier_block_map_.Map(
         [](void *address, size_t size) { RecyclerWriteBarrierManager::WriteBarrier(address, size); });
-    pendingWriteBarrierBlockMap.UnlockResize();
+    impl_->pending_write_barrier_block_map_.UnlockResize();
 
     size_t rescannedPageCount = impl_->heap_block_map_.Rescan(this, ((rescanFlags & RescanFlags_ResetWriteWatch) != 0));
 
@@ -5466,11 +5470,11 @@ void Recycler::NotifyFree(char *address, size_t size) {
 }
 
 void Recycler::RegisterPendingWriteBarrierBlock(void *address, size_t bytes) {
-    pendingWriteBarrierBlockMap.Item(address, bytes);
+    impl_->pending_write_barrier_block_map_.Item(address, bytes);
     RecyclerWriteBarrierManager::WriteBarrier(address, bytes);
 }
 
-void Recycler::UnRegisterPendingWriteBarrierBlock(void *address) { pendingWriteBarrierBlockMap.Remove(address); }
+void Recycler::UnRegisterPendingWriteBarrierBlock(void *address) { impl_->pending_write_barrier_block_map_.Remove(address); }
 
 #if DBG
 void Recycler::WBVerifyBitIsSet(char *addr, char *target) {
