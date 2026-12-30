@@ -34,18 +34,22 @@
 // new forward declares - start
 struct PrimePolicy;
 
+namespace Js {
+class Profiler;
+}
+
 namespace Memory {
 struct HeapAllocator;
 class RecyclerWeakReferenceRegion;
 using HeapBlockMap = class HeapBlockMap64;
 template <typename T> class WeakReferenceHashTable;
 class RecyclerCollectionWrapper;
+class RecyclerSweepManager;
 }
 // new forward declares - end
 
 // old forward declares - start
 namespace Js {
-class Profiler;
 enum Phase : unsigned short;
 }; // namespace Js
 
