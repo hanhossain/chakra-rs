@@ -53,6 +53,8 @@ class Recycler::RecyclerImpl {
     WeakReferenceHashTable<PrimePolicy> weak_reference_map_;
     SList<RecyclerWeakReferenceRegion, HeapAllocator> weak_reference_region_list_;
     DListBase<GuestArenaAllocator> guest_arena_list_;
+    // guest arenas are scanned for roots
+    DListBase<ArenaData *> external_guest_arena_list_;
 
     explicit RecyclerImpl(ArenaAllocator client_tracked_object_allocator,
                           ArenaAllocator object_before_collect_callback_arena)
@@ -1267,7 +1269,7 @@ size_t Recycler::FindRoots() {
     }
     this->hasPendingDeleteGuestArena = false;
 
-    DList<ArenaData *, HeapAllocator>::Iterator externalGuestArenaIter(&externalGuestArenaList);
+    DList<ArenaData *, HeapAllocator>::Iterator externalGuestArenaIter(&impl_->external_guest_arena_list_);
     while (externalGuestArenaIter.Next()) {
         scanRootBytes += ScanArena(externalGuestArenaIter.Data(), false);
     }
@@ -5197,7 +5199,7 @@ void Recycler::VerifyMarkRoots() {
         }
     }
 
-    DList<ArenaData *, HeapAllocator>::Iterator externalGuestArenaIter(&externalGuestArenaList);
+    DList<ArenaData *, HeapAllocator>::Iterator externalGuestArenaIter(&impl_->external_guest_arena_list_);
     while (externalGuestArenaIter.Next()) {
         VerifyMarkArena(externalGuestArenaIter.Data());
     }
@@ -5279,6 +5281,28 @@ void Recycler::DeleteGuestArena(ArenaAllocator *arenaAllocator) {
     } else {
         impl_->guest_arena_list_.RemoveElement(&HeapAllocator::Instance, guestArenaAllocator);
     }
+
+    // Any time a root is removed during a GC, it indicates that an exhaustive
+    // collection is likely going to have work to do so trigger an exhaustive
+    // candidate GC to indicate this fact
+    this->CollectNow<CollectExhaustiveCandidate>();
+}
+
+ArenaData **Recycler::RegisterExternalGuestArena(ArenaData *guestArena) {
+    return impl_->external_guest_arena_list_.PrependNode(&NoThrowHeapAllocator::Instance, guestArena);
+}
+
+void Recycler::UnregisterExternalGuestArena(ArenaData *guestArena) {
+    impl_->external_guest_arena_list_.Remove(&NoThrowHeapAllocator::Instance, guestArena);
+
+    // Any time a root is removed during a GC, it indicates that an exhaustive
+    // collection is likely going to have work to do so trigger an exhaustive
+    // candidate GC to indicate this fact
+    this->CollectNow<CollectExhaustiveCandidate>();
+}
+
+void Recycler::UnregisterExternalGuestArena(ArenaData **guestArena) {
+    impl_->external_guest_arena_list_.RemoveElement(&NoThrowHeapAllocator::Instance, guestArena);
 
     // Any time a root is removed during a GC, it indicates that an exhaustive
     // collection is likely going to have work to do so trigger an exhaustive

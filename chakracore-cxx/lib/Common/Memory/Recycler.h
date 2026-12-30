@@ -396,7 +396,6 @@ private:
 
     void *transientPinnedObject;
     struct GuestArenaAllocator;
-    DListBase<ArenaData *> externalGuestArenaList; // guest arenas are scanned for roots
 
     bool isPageHeapEnabled;
     bool capturePageHeapAllocStack;
@@ -746,28 +745,9 @@ public:
 
     ArenaAllocator *CreateGuestArena(char16_t const *name, void (*outOfMemoryFunc)());
     void DeleteGuestArena(ArenaAllocator *arenaAllocator);
-
-    ArenaData **RegisterExternalGuestArena(ArenaData *guestArena) {
-        return externalGuestArenaList.PrependNode(&NoThrowHeapAllocator::Instance, guestArena);
-    }
-
-    void UnregisterExternalGuestArena(ArenaData *guestArena) {
-        externalGuestArenaList.Remove(&NoThrowHeapAllocator::Instance, guestArena);
-
-        // Any time a root is removed during a GC, it indicates that an exhaustive
-        // collection is likely going to have work to do so trigger an exhaustive
-        // candidate GC to indicate this fact
-        this->CollectNow<CollectExhaustiveCandidate>();
-    }
-
-    void UnregisterExternalGuestArena(ArenaData **guestArena) {
-        externalGuestArenaList.RemoveElement(&NoThrowHeapAllocator::Instance, guestArena);
-
-        // Any time a root is removed during a GC, it indicates that an exhaustive
-        // collection is likely going to have work to do so trigger an exhaustive
-        // candidate GC to indicate this fact
-        this->CollectNow<CollectExhaustiveCandidate>();
-    }
+    ArenaData **RegisterExternalGuestArena(ArenaData *guestArena);
+    void UnregisterExternalGuestArena(ArenaData *guestArena);
+    void UnregisterExternalGuestArena(ArenaData **guestArena);
 
     void SetCollectionWrapper(RecyclerCollectionWrapper *wrapper);
 
