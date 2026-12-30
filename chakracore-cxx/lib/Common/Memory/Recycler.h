@@ -11,18 +11,16 @@
 #include "Memory/HeapBlock.h"
 #include "Memory/ObjectInfoBits.h"
 #include "Memory/RecyclerHeuristic.h"
+#include "Memory/RecyclerWaitReason.h"
 
 #include <cstddef>
 #include <memory>
+#include <string_view>
 
 // old includes - start
 #include "Memory/AutoBooleanToggle.h"
 #include "Memory/RecyclerWeakReferenceRegionItem.h"
 #include "Memory/RecyclerWeakReferenceRegion.h"
-
-#include <string_view>
-
-#include "RecyclerWaitReason.h"
 #include "DataStructures/SimpleHashTable.h"
 #include "Memory/RecyclerWriteBarrierManager.h"
 #include "Memory/MarkContextWrapper.h"
@@ -32,6 +30,7 @@
 // old includes - end
 
 // new forward declares - start
+class AllocationPolicyManager;
 class FinalizableObject;
 struct PrimePolicy;
 
@@ -40,8 +39,9 @@ class Profiler;
 }
 
 namespace Memory {
-class AllocationPolicyManager;
 class ArenaData;
+struct ArenaMemoryBlock;
+struct BigBlock;
 class HeapInfoManager;
 struct HeapAllocator;
 class RecyclerWeakReferenceRegion;
@@ -49,8 +49,9 @@ using HeapBlockMap = class HeapBlockMap64;
 template <typename T> class WeakReferenceHashTable;
 class RecyclerCollectionWrapper;
 class RecyclerSweepManager;
-template<typename T> class RecyclerWeakReference;
-template<typename T> class RecyclerWeakReferenceRegionItem;
+template <typename T> class RecyclerWeakReference;
+template <typename T> class RecyclerWeakReferenceRegionItem;
+template <typename T> class RecyclerRootPtr;
 }
 // new forward declares - end
 
@@ -70,11 +71,6 @@ class ThreadContext;
 
 namespace Memory {
 class RecyclerScanMemoryCallback;
-struct BigBlock;
-struct ArenaMemoryBlock;
-
-template <typename T>
-class RecyclerRootPtr;
 
 class Recycler;
 }

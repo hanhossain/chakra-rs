@@ -7,6 +7,8 @@
 
 #include "PlatformAgnostic/CommonTypedefs.h"
 
+#include <cstdint>
+
 enum RecyclerWaitReason : uint8_t
 {
 #define P(n) n,
