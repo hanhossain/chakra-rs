@@ -4,13 +4,13 @@
 //-------------------------------------------------------------------------------------------------------
 #include "Recycler.h"
 
+#include "Memory/AllocationPolicyManager.h"
 #include "Memory/Arena/ArenaAllocator.h"
 #include "Memory/Arena/ArenaMemoryBlock.h"
-#include "Memory/Verifier.h"
 #include "Memory/AutoRestoreValue.h"
 #include "Memory/DefaultRecyclerCollectionWrapper.h"
 #include "Memory/RecyclerCollectionWrapper.h"
-#include "Memory/AllocationPolicyManager.h"
+#include "Memory/Verifier.h"
 
 #include <print>
 
@@ -77,7 +77,8 @@ private:
 };
 
 struct Recycler::GuestArenaAllocator : public ArenaAllocator {
-    GuestArenaAllocator(__in_z char16_t const *name, PageAllocatorBase<VirtualAllocWrapper> *pageAllocator, void (*outOfMemoryFunc)())
+    GuestArenaAllocator(__in_z char16_t const *name, PageAllocatorBase<VirtualAllocWrapper> *pageAllocator,
+                        void (*outOfMemoryFunc)())
         : ArenaAllocator(name, pageAllocator, outOfMemoryFunc), pendingDelete(false) {}
 
     bool pendingDelete;
@@ -87,11 +88,11 @@ Recycler::Recycler(AllocationPolicyManager *policyManager, IdleDecommitPageAlloc
                    void (*outOfMemoryFunc)(), Js::ConfigFlagsTable &configFlagsTable)
     : impl_(new RecyclerImpl(ArenaAllocator{u"CTO-List", pageAllocator, Js::Throw::OutOfMemory},
                              ArenaAllocator{u"BeforeCollect-List", pageAllocator, Js::Throw::OutOfMemory})),
-      collectionState(CollectionStateNotCollecting, nullptr),
-      recyclerFlagsTable(configFlagsTable), autoHeap(policyManager, configFlagsTable, pageAllocator),
-      threadService(nullptr), markPagePool(configFlagsTable), parallelMarkPagePool1(configFlagsTable),
-      parallelMarkPagePool2(configFlagsTable), parallelMarkPagePool3(configFlagsTable),
-      markContext(this, &this->markPagePool), parallelMarkContext1(this, &this->parallelMarkPagePool1),
+      collectionState(CollectionStateNotCollecting, nullptr), recyclerFlagsTable(configFlagsTable),
+      autoHeap(policyManager, configFlagsTable, pageAllocator), threadService(nullptr), markPagePool(configFlagsTable),
+      parallelMarkPagePool1(configFlagsTable), parallelMarkPagePool2(configFlagsTable),
+      parallelMarkPagePool3(configFlagsTable), markContext(this, &this->markPagePool),
+      parallelMarkContext1(this, &this->parallelMarkPagePool1),
       parallelMarkContext2(this, &this->parallelMarkPagePool2),
       parallelMarkContext3(this, &this->parallelMarkPagePool3), outOfMemoryFunc(outOfMemoryFunc),
       recyclerSweepManager(nullptr), inEndMarkOnLowMemory(false), enableScanInteriorPointers(false),
@@ -116,9 +117,8 @@ Recycler::Recycler(AllocationPolicyManager *policyManager, IdleDecommitPageAlloc
 #endif
       allowDispose(false), inDisposeWrapper(false), hasDisposableObject(false), hasNativeGCHost(false),
       needExternalWrapperTracing(false), tickCountNextDispose(0), transientPinnedObject(nullptr),
-      weakReferenceCleanupId(0),
-      collectionWrapper(&DefaultRecyclerCollectionWrapper::Instance), isScriptActive(false), isInScript(false),
-      isShuttingDown(false), inExhaustiveCollection(false), hasExhaustiveCandidate(false),
+      weakReferenceCleanupId(0), collectionWrapper(&DefaultRecyclerCollectionWrapper::Instance), isScriptActive(false),
+      isInScript(false), isShuttingDown(false), inExhaustiveCollection(false), hasExhaustiveCandidate(false),
       inDecommitNowCollection(false), inCacheCleanupCollection(false), hasPendingDeleteGuestArena(false),
       needOOMRescan(false), hasBackgroundFinishPartial(false), decommitOnFinish(false)
 #ifdef PROFILE_EXEC
@@ -1095,7 +1095,6 @@ size_t Recycler::ScanStack() {
     size_t lastMarkCount = this->collectionStats.markData.markCount;
 #endif
 
-
     SAVE_THREAD_CONTEXT();
     void *stackTop = this->savedThreadContext.GetStackTop();
 
@@ -1219,9 +1218,7 @@ class RecyclerScanMemoryCallback {
 public:
     RecyclerScanMemoryCallback(Recycler *recycler) : recycler(recycler) {}
 
-    void operator()(void **obj, size_t byteCount) {
-        this->recycler->ScanMemoryInline<false>(obj, byteCount);
-    }
+    void operator()(void **obj, size_t byteCount) { this->recycler->ScanMemoryInline<false>(obj, byteCount); }
 
 private:
     Recycler *recycler;
@@ -1232,7 +1229,6 @@ size_t Recycler::FindRoots() {
 #ifdef RECYCLER_STATS
     size_t lastMarkCount = this->collectionStats.markData.markCount;
 #endif
-
 
 #if DBG_DUMP
     if (GetRecyclerFlagsTable().Trace.IsEnabled(Js::MarkPhase) ||
@@ -1362,7 +1358,6 @@ void Recycler::ResetMarks(ResetMarkFlags flags) {
     Assert(!this->CollectionInProgress());
     this->SetCollectionState(CollectionStateResetMarks);
 
-
     Assert(IsMarkStackEmpty());
     this->scanPinnedObjectMap = true;
     this->hasScannedInitialImplicitRoots = false;
@@ -1370,7 +1365,6 @@ void Recycler::ResetMarks(ResetMarkFlags flags) {
     impl_->heap_block_map_.ResetMarks();
 
     autoHeap.ResetMarks(flags);
-
 }
 
 #if DBG
@@ -1437,13 +1431,11 @@ void Recycler::ProcessMarkContext(MarkContext *markContext) {
 
 void Recycler::ProcessMark(bool background) {
 
-
     if (this->enableScanInteriorPointers) {
         this->ProcessMarkContext</* parallel */ false, /* interior */ true>(&markContext);
     } else {
         this->ProcessMarkContext</* parallel */ false, /* interior */ false>(&markContext);
     }
-
 
     DebugOnly(this->markContext.VerifyPostMarkState());
 }
@@ -1455,7 +1447,6 @@ void Recycler::ProcessParallelMark(bool background, MarkContext *markContext) {
     } else {
         this->ProcessMarkContext</* parallel */ true, /* interior */ false>(markContext);
     }
-
 }
 
 void Recycler::Mark() {
@@ -1985,7 +1976,6 @@ bool Recycler::Sweep(size_t rescanRootBytes, bool concurrent, bool adjustPartial
         concurrent = false;
     }
 
-
     recyclerSweepManagerInstance.BeginSweep(this, rescanRootBytes, adjustPartialHeuristics);
 
     this->SweepHeap(concurrent, *recyclerSweepManager);
@@ -1994,7 +1984,6 @@ bool Recycler::Sweep(size_t rescanRootBytes, bool concurrent, bool adjustPartial
         recyclerSweepManager->FinishSweep();
         recyclerSweepManager->EndSweep();
     }
-
 
     this->SetCollectionState(CollectionStatePostSweepRedeferralCallback);
     // Note that PostSweepRedeferralCallback can't have exception escape.
@@ -2091,7 +2080,6 @@ void Recycler::SweepWeakReference() {
     }
 
     this->weakReferenceCleanupId += hasCleanup;
-
 }
 
 void Recycler::SweepHeap(bool concurrent, RecyclerSweepManager &recyclerSweepManager) {
@@ -2807,7 +2795,6 @@ size_t Recycler::BackgroundRescan(RescanFlags rescanFlags) {
 
     DebugOnly(this->isProcessingRescan = true);
 
-
     pendingWriteBarrierBlockMap.LockResize();
     pendingWriteBarrierBlockMap.Map(
         [](void *address, size_t size) { RecyclerWriteBarrierManager::WriteBarrier(address, size); });
@@ -2848,7 +2835,6 @@ size_t Recycler::FinishMarkRescan(bool background) {
     scannedPageCount += autoHeap.Rescan(flags);
 
     DebugOnly(this->isProcessingRescan = false);
-
 
     return scannedPageCount;
 }
@@ -3520,7 +3506,6 @@ size_t Recycler::BackgroundRepeatMark() {
     this->collectionStats.backgroundMarkData[this->backgroundRescanCount - 1] = this->collectionStats.markData;
 #endif
 
-
     return rescannedPageCount;
 }
 
@@ -3664,7 +3649,6 @@ size_t Recycler::BackgroundFindRoots() {
     // the main thread won't delete any entries from the map, so concurrent read
     // to the map safe.
 
-
     scanRootBytes += this->ScanPinnedObjects</*background = */ true>();
 
     // background mark the guest arenas. Since we are in concurrent find root state
@@ -3733,7 +3717,6 @@ BOOL Recycler::FinishConcurrentCollectWrapped(CollectionFlags flags) {
 BOOL Recycler::WaitForConcurrentThread(uint32_t waitTime, RecyclerWaitReason caller) {
     Assert(this->IsConcurrentState() || this->collectionState == CollectionStateParallelMark);
 
-
     if (concurrentThread != NULL) {
         // Set the priority back to normal before we wait to ensure it doesn't starve
         SetThreadPriority(this->concurrentThread, THREAD_PRIORITY_NORMAL);
@@ -3753,7 +3736,6 @@ BOOL Recycler::WaitForConcurrentThread(uint32_t waitTime, RecyclerWaitReason cal
             priorityBoost = false;
         }
     }
-
 
     return (ret == WAIT_OBJECT_0);
 }
@@ -3938,7 +3920,6 @@ void Recycler::DoBackgroundWork(bool forceForeground) {
             Assert(this->collectionState == CollectionStateConcurrentSweep);
             this->SetCollectionState(CollectionStateTransferSweptWait);
         }
-
     }
 
     SetEvent(this->concurrentWorkDoneEvent);
@@ -4919,8 +4900,12 @@ void Recycler::PrintCollectStats() {
 #endif
 
 HeapBlockMap &Recycler::GetHeapBlockMap() { return impl_->heap_block_map_; }
+
 WeakReferenceHashTable<PrimePolicy> &Recycler::GetWeakReferenceMap() { return impl_->weak_reference_map_; }
-SList<RecyclerWeakReferenceRegion, HeapAllocator> &Recycler::GetWeakReferenceRegionList() { return impl_->weak_reference_region_list_; }
+
+SList<RecyclerWeakReferenceRegion, HeapAllocator> &Recycler::GetWeakReferenceRegionList() {
+    return impl_->weak_reference_region_list_;
+}
 
 void Recycler::VerifyPageHeapFillAfterAlloc(char *memBlock, size_t size, ObjectInfoBits attributes) {
     Assert(memBlock != nullptr);
