@@ -780,13 +780,7 @@ public:
     char *GetAddressOfAllocator(size_t sizeCat);
 
     template <ObjectInfoBits attributes>
-    uint32_t GetEndAddressOffset(size_t sizeCat) {
-        Assert(HeapInfo::IsAlignedSmallObjectSize(sizeCat));
-        return this->GetHeapInfo()
-            ->template GetBucket<static_cast<ObjectInfoBits>(attributes & GetBlockTypeBitMask)>(sizeCat)
-            .GetAllocator()
-            ->GetEndAddressOffset();
-    }
+    uint32_t GetEndAddressOffset(size_t sizeCat);
 
     template <ObjectInfoBits attributes>
     uint32_t GetFreeObjectListOffset(size_t sizeCat) {

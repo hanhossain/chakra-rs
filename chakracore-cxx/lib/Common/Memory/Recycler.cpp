@@ -740,6 +740,15 @@ char *Recycler::GetAddressOfAllocator(size_t sizeCat) {
             .GetAllocator());
 }
 
+template <ObjectInfoBits attributes>
+uint32_t Recycler::GetEndAddressOffset(size_t sizeCat) {
+    Assert(HeapInfo::IsAlignedSmallObjectSize(sizeCat));
+    return this->GetHeapInfo()
+        ->template GetBucket<static_cast<ObjectInfoBits>(attributes & GetBlockTypeBitMask)>(sizeCat)
+        .GetAllocator()
+        ->GetEndAddressOffset();
+}
+
 /*------------------------------------------------------------------------------------------------
  * Idle Decommit
  *------------------------------------------------------------------------------------------------*/
