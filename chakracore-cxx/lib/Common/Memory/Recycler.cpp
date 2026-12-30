@@ -51,13 +51,15 @@ class Recycler::RecyclerImpl {
     HeapBlockMap heap_block_map_;
     SimpleHashTable<void *, PinRecord, HeapAllocator, DefaultComparer, true, PrimePolicy> pinned_object_map_;
     WeakReferenceHashTable<PrimePolicy> weak_reference_map_;
+    SList<RecyclerWeakReferenceRegion, HeapAllocator> weak_reference_region_list_;
 
     explicit RecyclerImpl(ArenaAllocator client_tracked_object_allocator,
                           ArenaAllocator object_before_collect_callback_arena)
         : client_tracked_object_allocator_(std::move(client_tracked_object_allocator)),
           object_before_collect_callback_arena_(std::move(object_before_collect_callback_arena)),
           pinned_object_map_(1024, HeapAllocator::GetNoMemProtectInstance()),
-          weak_reference_map_(1024, HeapAllocator::GetNoMemProtectInstance()) {}
+          weak_reference_map_(1024, HeapAllocator::GetNoMemProtectInstance()),
+          weak_reference_region_list_(HeapAllocator::GetNoMemProtectInstance()) {}
 };
 
 class Recycler::AutoSwitchCollectionStates {
@@ -115,7 +117,6 @@ Recycler::Recycler(AllocationPolicyManager *policyManager, IdleDecommitPageAlloc
       allowDispose(false), inDisposeWrapper(false), hasDisposableObject(false), hasNativeGCHost(false),
       needExternalWrapperTracing(false), tickCountNextDispose(0), transientPinnedObject(nullptr),
       weakReferenceCleanupId(0),
-      weakReferenceRegionList(HeapAllocator::GetNoMemProtectInstance()),
       collectionWrapper(&DefaultRecyclerCollectionWrapper::Instance), isScriptActive(false), isInScript(false),
       isShuttingDown(false), inExhaustiveCollection(false), hasExhaustiveCandidate(false),
       inDecommitNowCollection(false), inCacheCleanupCollection(false), hasPendingDeleteGuestArena(false),
@@ -2046,7 +2047,7 @@ void Recycler::SweepWeakReference() {
         return true;
     });
 
-    auto edIt = this->weakReferenceRegionList.GetEditingIterator();
+    auto edIt = impl_->weak_reference_region_list_.GetEditingIterator();
     while (edIt.Next()) {
         RecyclerWeakReferenceRegion region = edIt.Data();
         // We want to see if user code has any reference to the region, if not, we can free the whole thing
@@ -3564,7 +3565,7 @@ void Recycler::BackgroundMark() {
 }
 
 void Recycler::BackgroundMarkWeakRefs() {
-    auto iterator = this->weakReferenceRegionList.GetIterator();
+    auto iterator = impl_->weak_reference_region_list_.GetIterator();
     while (iterator.Next()) {
         RecyclerWeakReferenceRegion region = iterator.Data();
         RecyclerWeakReferenceRegionItem<void *> *items = region.GetPtr();
@@ -4919,6 +4920,7 @@ void Recycler::PrintCollectStats() {
 
 HeapBlockMap &Recycler::GetHeapBlockMap() { return impl_->heap_block_map_; }
 WeakReferenceHashTable<PrimePolicy> &Recycler::GetWeakReferenceMap() { return impl_->weak_reference_map_; }
+SList<RecyclerWeakReferenceRegion, HeapAllocator> &Recycler::GetWeakReferenceRegionList() { return impl_->weak_reference_region_list_; }
 
 void Recycler::VerifyPageHeapFillAfterAlloc(char *memBlock, size_t size, ObjectInfoBits attributes) {
     Assert(memBlock != nullptr);

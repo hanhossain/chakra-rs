@@ -392,7 +392,7 @@ private:
 
     WeakReferenceHashTable<PrimePolicy> &GetWeakReferenceMap();
     uint weakReferenceCleanupId;
-    SList<RecyclerWeakReferenceRegion, HeapAllocator> weakReferenceRegionList;
+    SList<RecyclerWeakReferenceRegion, HeapAllocator> &GetWeakReferenceRegionList();
 
     void *transientPinnedObject;
     struct GuestArenaAllocator;

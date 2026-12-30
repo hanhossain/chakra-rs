@@ -323,7 +323,7 @@ inline RecyclerWeakReferenceRegionItem<T>* Recycler::CreateWeakReferenceRegion(s
     region.ptr = reinterpret_cast<RecyclerWeakReferenceRegionItem<void*>*>(regionArray);
     region.count = count;
     region.arrayHeapBlock = this->FindHeapBlock(regionArray);
-    this->weakReferenceRegionList.Push(region);
+    GetWeakReferenceRegionList().Push(region);
     return regionArray;
 }
 
