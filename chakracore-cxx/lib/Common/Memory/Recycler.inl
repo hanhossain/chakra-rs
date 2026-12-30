@@ -338,7 +338,7 @@ Recycler::ScanObjectInline(void ** obj, size_t byteCount)
     }
     else
     {
-        markContext.ScanObject<false, false>(obj, byteCount);
+        GetMarkContext().ScanObject<false, false>(obj, byteCount);
     }
 }
 
@@ -348,7 +348,7 @@ Recycler::ScanObjectInlineInterior(void ** obj, size_t byteCount)
     // This is never called during parallel marking
     Assert(this->collectionState != CollectionStateParallelMark);
     Assert(this->enableScanInteriorPointers);
-    markContext.ScanObject<false, true>(obj, byteCount);
+    GetMarkContext().ScanObject<false, true>(obj, byteCount);
 }
 
 template <bool doSpecialMark, bool forceInterior>
@@ -365,12 +365,12 @@ Recycler::ScanMemoryInline(void ** obj, size_t byteCount)
 
     if (this->enableScanInteriorPointers || forceInterior)
     {
-        markContext.ScanMemory<false, true, doSpecialMark>(
+        GetMarkContext().ScanMemory<false, true, doSpecialMark>(
                 obj, byteCount);
     }
     else
     {
-        markContext.ScanMemory<false, false, doSpecialMark>(
+        GetMarkContext().ScanMemory<false, false, doSpecialMark>(
                 obj, byteCount);
     }
 }
@@ -380,7 +380,7 @@ Recycler::AddMark(void * candidate, size_t byteCount) throw()
 {
     // This is never called during parallel marking
     Assert(this->collectionState != CollectionStateParallelMark);
-    return markContext.AddMarkedObject(candidate, byteCount);
+    return GetMarkContext().AddMarkedObject(candidate, byteCount);
 }
 
 template <typename T>

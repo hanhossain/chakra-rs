@@ -38,6 +38,22 @@
 /// Max size (in MB) in single allocation
 constexpr size_t MaxSingleAllocSizeInMB = 2048;
 
+/// Number of pages to reserve for the primary mark stack
+/// This is the minimum number of pages to guarantee that a single heap block
+/// can be rescanned in the worst possible case where every object in a heap block
+/// in the smallest bucket needs to be rescanned
+/// These many pages being reserved guarantees that in OOM Rescan, we can make progress
+/// on every rescan iteration
+/// We add one because there is a small amount of the page reserved for page pool metadata
+/// so we need to allocate an additional page to be sure
+/// Currently, this works out to 2 pages on 32-bit and 5 pages on 64-bit
+/// NOTE: We have reduced the PageCount for small blocks to 1. This brought down the number of pages reserved for x64
+/// from 5 to 2. This has not shown any adverse impact.
+static constexpr int PrimaryMarkStackReservedPageCount =
+    ((SmallAllocationBlockAttributes::PageCount * MarkContext::MarkCandidateSize) /
+     SmallAllocationBlockAttributes::MinObjectSize) +
+    1;
+
 namespace Memory {
 static void *GetStackBase();
 
@@ -66,13 +82,32 @@ class Recycler::RecyclerImpl {
     // guest arenas are scanned for roots
     DListBase<ArenaData *> external_guest_arena_list_;
 
-    explicit RecyclerImpl(ArenaAllocator client_tracked_object_allocator,
-                          ArenaAllocator object_before_collect_callback_arena)
+    // Page pools for markContexts
+    PagePool mark_page_pool_;
+    PagePool parallel_mark_page_pool1_;
+    PagePool parallel_mark_page_pool2_;
+    PagePool parallel_mark_page_pool3_;
+
+    MarkContext mark_context_;
+
+    // Contexts for parallel marking.
+    // We support up to 4 way parallelism, main context + 3 additional parallel contexts.
+    MarkContext parallel_mark_context1_;
+    MarkContext parallel_mark_context2_;
+    MarkContext parallel_mark_context3_;
+
+    explicit RecyclerImpl(Recycler *recycler, ArenaAllocator client_tracked_object_allocator,
+                          ArenaAllocator object_before_collect_callback_arena, Js::ConfigFlagsTable &config_flags_table)
         : client_tracked_object_allocator_(std::move(client_tracked_object_allocator)),
           object_before_collect_callback_arena_(std::move(object_before_collect_callback_arena)),
           pinned_object_map_(1024, HeapAllocator::GetNoMemProtectInstance()),
           weak_reference_map_(1024, HeapAllocator::GetNoMemProtectInstance()),
-          weak_reference_region_list_(HeapAllocator::GetNoMemProtectInstance()) {}
+          weak_reference_region_list_(HeapAllocator::GetNoMemProtectInstance()), mark_page_pool_(config_flags_table),
+          parallel_mark_page_pool1_(config_flags_table), parallel_mark_page_pool2_(config_flags_table),
+          parallel_mark_page_pool3_(config_flags_table), mark_context_(recycler, &mark_page_pool_),
+          parallel_mark_context1_(recycler, &parallel_mark_page_pool1_),
+          parallel_mark_context2_(recycler, &parallel_mark_page_pool2_),
+          parallel_mark_context3_(recycler, &parallel_mark_page_pool3_) {}
 };
 
 class Recycler::AutoSwitchCollectionStates {
@@ -91,19 +126,16 @@ private:
 
 Recycler::Recycler(AllocationPolicyManager *policyManager, IdleDecommitPageAllocator *pageAllocator,
                    void (*outOfMemoryFunc)(), Js::ConfigFlagsTable &configFlagsTable)
-    : impl_(new RecyclerImpl(ArenaAllocator{u"CTO-List", pageAllocator, Js::Throw::OutOfMemory},
-                             ArenaAllocator{u"BeforeCollect-List", pageAllocator, Js::Throw::OutOfMemory})),
+    : impl_(new RecyclerImpl(this, ArenaAllocator{u"CTO-List", pageAllocator, Js::Throw::OutOfMemory},
+                             ArenaAllocator{u"BeforeCollect-List", pageAllocator, Js::Throw::OutOfMemory},
+                             configFlagsTable)),
       collectionState(CollectionStateNotCollecting, nullptr), recyclerFlagsTable(configFlagsTable),
-      autoHeap(policyManager, configFlagsTable, pageAllocator), threadService(nullptr), markPagePool(configFlagsTable),
-      parallelMarkPagePool1(configFlagsTable), parallelMarkPagePool2(configFlagsTable),
-      parallelMarkPagePool3(configFlagsTable), markContext(this, &this->markPagePool),
-      parallelMarkContext1(this, &this->parallelMarkPagePool1),
-      parallelMarkContext2(this, &this->parallelMarkPagePool2),
-      parallelMarkContext3(this, &this->parallelMarkPagePool3), outOfMemoryFunc(outOfMemoryFunc),
-      recyclerSweepManager(nullptr), inEndMarkOnLowMemory(false), enableScanInteriorPointers(false),
-      enableScanImplicitRoots(false), disableCollectOnAllocationHeuristics(false), skipStack(false),
-      backgroundFinishMarkCount(0), hasPendingUnpinnedObject(false), hasPendingConcurrentFindRoot(false),
-      queueTrackedObject(false), enableConcurrentMark(false), // Default to non-concurrent
+      autoHeap(policyManager, configFlagsTable, pageAllocator), threadService(nullptr),
+      outOfMemoryFunc(outOfMemoryFunc), recyclerSweepManager(nullptr), inEndMarkOnLowMemory(false),
+      enableScanInteriorPointers(false), enableScanImplicitRoots(false), disableCollectOnAllocationHeuristics(false),
+      skipStack(false), backgroundFinishMarkCount(0), hasPendingUnpinnedObject(false),
+      hasPendingConcurrentFindRoot(false), queueTrackedObject(false),
+      enableConcurrentMark(false), // Default to non-concurrent
       enableParallelMark(false), enableConcurrentSweep(false), concurrentThread(NULL), concurrentWorkReadyEvent(NULL),
       concurrentWorkDoneEvent(NULL), parallelThread1(this, &Recycler::ParallelWorkFunc<0>),
       parallelThread2(this, &Recycler::ParallelWorkFunc<1>), priorityBoost(false), isAborting(false),
@@ -183,11 +215,11 @@ Recycler::Recycler(AllocationPolicyManager *policyManager, IdleDecommitPageAlloc
 
     // recycler requires at least Recycler::PrimaryMarkStackReservedPageCount to function properly for the main mark
     // context
-    this->markContext.SetMaxPageCount(
-        std::max(maxMarkStackPageCount, static_cast<size_t>(Recycler::PrimaryMarkStackReservedPageCount)));
-    this->parallelMarkContext1.SetMaxPageCount(maxMarkStackPageCount);
-    this->parallelMarkContext2.SetMaxPageCount(maxMarkStackPageCount);
-    this->parallelMarkContext3.SetMaxPageCount(maxMarkStackPageCount);
+    impl_->mark_context_.SetMaxPageCount(
+        std::max(maxMarkStackPageCount, static_cast<size_t>(PrimaryMarkStackReservedPageCount)));
+    impl_->parallel_mark_context1_.SetMaxPageCount(maxMarkStackPageCount);
+    impl_->parallel_mark_context2_.SetMaxPageCount(maxMarkStackPageCount);
+    impl_->parallel_mark_context3_.SetMaxPageCount(maxMarkStackPageCount);
 }
 
 #if DBG
@@ -221,7 +253,7 @@ void Recycler::SetDisableConcurrentThreadExitedCheck() {
 void Recycler::ResetThreadId() {
     autoHeap.ResetThreadId();
     if (this->IsConcurrentEnabled()) {
-        markContext.GetPageAllocator()->ClearConcurrentThreadId();
+        impl_->mark_context_.GetPageAllocator()->ClearConcurrentThreadId();
     }
 #if defined(DBG) && defined(PROFILE_EXEC)
     this->backgroundProfilerPageAllocator.ClearConcurrentThreadId();
@@ -274,10 +306,10 @@ Recycler::~Recycler() {
 
     autoHeap.Close();
 
-    markContext.Release();
-    parallelMarkContext1.Release();
-    parallelMarkContext2.Release();
-    parallelMarkContext3.Release();
+    impl_->mark_context_.Release();
+    impl_->parallel_mark_context1_.Release();
+    impl_->parallel_mark_context2_.Release();
+    impl_->parallel_mark_context3_.Release();
 
     // Clean up the weak reference map so that
     // objects being finalized can safely refer to weak references
@@ -409,7 +441,7 @@ void Recycler::Initialize(const bool forceInThread, JsUtil::ThreadService *threa
     autoHeap.Initialize(this, pageheapmode, captureAllocCallStack, captureFreeCallStack);
 #endif
 
-    markContext.Init(Recycler::PrimaryMarkStackReservedPageCount);
+    impl_->mark_context_.Init(PrimaryMarkStackReservedPageCount);
 
 #if defined(RECYCLER_DUMP_OBJECT_GRAPH)
     isPrimaryMarkContextInitialized = true;
@@ -490,10 +522,10 @@ void Recycler::SetNeedOOMRescan() { this->needOOMRescan = true; }
 
 void Recycler::ClearNeedOOMRescan() {
     this->needOOMRescan = false;
-    markContext.GetPageAllocator()->ResetDisableAllocationOutOfMemory();
-    parallelMarkContext1.GetPageAllocator()->ResetDisableAllocationOutOfMemory();
-    parallelMarkContext2.GetPageAllocator()->ResetDisableAllocationOutOfMemory();
-    parallelMarkContext3.GetPageAllocator()->ResetDisableAllocationOutOfMemory();
+    impl_->mark_context_.GetPageAllocator()->ResetDisableAllocationOutOfMemory();
+    impl_->parallel_mark_context1_.GetPageAllocator()->ResetDisableAllocationOutOfMemory();
+    impl_->parallel_mark_context2_.GetPageAllocator()->ResetDisableAllocationOutOfMemory();
+    impl_->parallel_mark_context3_.GetPageAllocator()->ResetDisableAllocationOutOfMemory();
 }
 
 bool Recycler::IsMemProtectMode() { return this->enableScanImplicitRoots; }
@@ -1388,13 +1420,15 @@ void Recycler::TryExternalMarkNonInterior(void *candidate) {
 void Recycler::TryMarkNonInterior(void *candidate, void *parentReference) {
     Assert(!isHeapEnumInProgress);
     Assert(this->collectionState != CollectionStateParallelMark);
-    markContext.Mark</*parallel */ false, /* interior */ false, /* doSpecialMark */ false>(candidate, parentReference);
+    impl_->mark_context_.Mark</*parallel */ false, /* interior */ false, /* doSpecialMark */ false>(candidate,
+                                                                                                    parentReference);
 }
 
 void Recycler::TryMarkInterior(void *candidate, void *parentReference) {
     Assert(!isHeapEnumInProgress);
     Assert(this->collectionState != CollectionStateParallelMark);
-    markContext.Mark</*parallel */ false, /* interior */ true, /* doSpecialMark */ false>(candidate, parentReference);
+    impl_->mark_context_.Mark</*parallel */ false, /* interior */ true, /* doSpecialMark */ false>(candidate,
+                                                                                                   parentReference);
 }
 
 template <bool parallel, bool interior>
@@ -1437,12 +1471,12 @@ void Recycler::ProcessMarkContext(MarkContext *markContext) {
 void Recycler::ProcessMark(bool background) {
 
     if (this->enableScanInteriorPointers) {
-        this->ProcessMarkContext</* parallel */ false, /* interior */ true>(&markContext);
+        this->ProcessMarkContext</* parallel */ false, /* interior */ true>(&impl_->mark_context_);
     } else {
-        this->ProcessMarkContext</* parallel */ false, /* interior */ false>(&markContext);
+        this->ProcessMarkContext</* parallel */ false, /* interior */ false>(&impl_->mark_context_);
     }
 
-    DebugOnly(this->markContext.VerifyPostMarkState());
+    DebugOnly(impl_->mark_context_.VerifyPostMarkState());
 }
 
 void Recycler::ProcessParallelMark(bool background, MarkContext *markContext) {
@@ -1501,13 +1535,13 @@ void Recycler::ResetCollectionState() {
 void Recycler::ResetMarkCollectionState() {
     // If we aborted after doing a background Rescan, there will be entries in the markContext.
     // Abort these entries and reset the markContext state.
-    markContext.Abort();
+    impl_->mark_context_.Abort();
 
     // If we aborted after doing a background parallel Mark, we wouldn't have cleaned up the
     // parallel markContexts yet. Clean these up now.
     // Note parallelMarkContext1 is not used in background parallel (see DoBackgroundParallelMark)
-    parallelMarkContext2.Cleanup();
-    parallelMarkContext3.Cleanup();
+    impl_->parallel_mark_context2_.Cleanup();
+    impl_->parallel_mark_context3_.Cleanup();
 
     this->ClearNeedOOMRescan();
     DebugOnly(this->isProcessingRescan = false);
@@ -1611,8 +1645,9 @@ void Recycler::DoParallelMark() {
 
     // Split the mark stack into [this->maxParallelism] equal pieces.
     // The actual # of splits is returned, in case the stack was too small to split that many ways.
-    MarkContext *splitContexts[3] = {&parallelMarkContext1, &parallelMarkContext2, &parallelMarkContext3};
-    uint actualSplitCount = markContext.Split(this->maxParallelism - 1, splitContexts);
+    MarkContext *splitContexts[3] = {&impl_->parallel_mark_context1_, &impl_->parallel_mark_context2_,
+                                     &impl_->parallel_mark_context3_};
+    uint actualSplitCount = impl_->mark_context_.Split(this->maxParallelism - 1, splitContexts);
 
     Assert(actualSplitCount <= 3);
 
@@ -1644,28 +1679,28 @@ void Recycler::DoParallelMark() {
     }
 
     // Process our portion of the split.
-    this->ProcessParallelMark(false, &parallelMarkContext1);
+    this->ProcessParallelMark(false, &impl_->parallel_mark_context1_);
 
     // If we successfully launched parallel work, wait for it to complete.
     // If we failed, then process the work in-thread now.
     if (concurrentSuccess) {
         WaitForConcurrentThread(INFINITE, RecyclerWaitReason::DoParallelMark);
     } else {
-        this->ProcessParallelMark(false, &markContext);
+        this->ProcessParallelMark(false, &impl_->mark_context_);
     }
 
     if (actualSplitCount >= 2) {
         if (parallelSuccess1) {
             parallelThread1.WaitForConcurrent();
         } else {
-            this->ProcessParallelMark(false, &parallelMarkContext2);
+            this->ProcessParallelMark(false, &impl_->parallel_mark_context2_);
         }
 
         if (actualSplitCount == 3) {
             if (parallelSuccess2) {
                 parallelThread2.WaitForConcurrent();
             } else {
-                this->ProcessParallelMark(false, &parallelMarkContext3);
+                this->ProcessParallelMark(false, &impl_->parallel_mark_context3_);
             }
         }
     }
@@ -1687,11 +1722,11 @@ void Recycler::DoBackgroundParallelMark() {
     // The actual # of splits is returned, in case the stack was too small to split that many ways.
     // The parallel threads are hardwired to use parallelMarkContext2/3, so we split using those.
     uint actualSplitCount = 0;
-    MarkContext *splitContexts[2] = {&parallelMarkContext2, &parallelMarkContext3};
+    MarkContext *splitContexts[2] = {&impl_->parallel_mark_context2_, &impl_->parallel_mark_context3_};
     if (this->enableParallelMark) {
         Assert(this->maxParallelism > 1 && this->maxParallelism <= 4);
         if (this->maxParallelism > 2) {
-            actualSplitCount = markContext.Split(this->maxParallelism - 2, splitContexts);
+            actualSplitCount = impl_->mark_context_.Split(this->maxParallelism - 2, splitContexts);
         }
     }
 
@@ -1718,21 +1753,21 @@ void Recycler::DoBackgroundParallelMark() {
     }
 
     // Process our portion of the split.
-    this->ProcessParallelMark(true, &markContext);
+    this->ProcessParallelMark(true, &impl_->mark_context_);
 
     // If we successfully launched parallel work, wait for it to complete.
     // If we failed, then process the work in-thread now.
     if (parallelSuccess1) {
         parallelThread1.WaitForConcurrent();
     } else {
-        this->ProcessParallelMark(true, &parallelMarkContext2);
+        this->ProcessParallelMark(true, &impl_->parallel_mark_context2_);
     }
 
     if (actualSplitCount == 2) {
         if (parallelSuccess2) {
             parallelThread2.WaitForConcurrent();
         } else {
-            this->ProcessParallelMark(true, &parallelMarkContext3);
+            this->ProcessParallelMark(true, &impl_->parallel_mark_context3_);
         }
     }
 
@@ -1836,16 +1871,16 @@ bool Recycler::EndMark() {
 
     // Clean up mark contexts, which will release held free pages
     // Do this for all contexts before we decommit, to make sure all pages are freed
-    markContext.Cleanup();
-    parallelMarkContext1.Cleanup();
-    parallelMarkContext2.Cleanup();
-    parallelMarkContext3.Cleanup();
+    impl_->mark_context_.Cleanup();
+    impl_->parallel_mark_context1_.Cleanup();
+    impl_->parallel_mark_context2_.Cleanup();
+    impl_->parallel_mark_context3_.Cleanup();
 
     // Decommit all pages
-    markContext.DecommitPages();
-    parallelMarkContext1.DecommitPages();
-    parallelMarkContext2.DecommitPages();
-    parallelMarkContext3.DecommitPages();
+    impl_->mark_context_.DecommitPages();
+    impl_->parallel_mark_context1_.DecommitPages();
+    impl_->parallel_mark_context2_.DecommitPages();
+    impl_->parallel_mark_context3_.DecommitPages();
 
     return oomRescan;
 }
@@ -1910,10 +1945,10 @@ void Recycler::EndMarkOnLowMemory() {
         iterations++;
     } while (this->NeedOOMRescan());
 
-    Assert(!markContext.GetPageAllocator()->DisableAllocationOutOfMemory());
-    Assert(!parallelMarkContext1.GetPageAllocator()->DisableAllocationOutOfMemory());
-    Assert(!parallelMarkContext2.GetPageAllocator()->DisableAllocationOutOfMemory());
-    Assert(!parallelMarkContext3.GetPageAllocator()->DisableAllocationOutOfMemory());
+    Assert(!impl_->mark_context_.GetPageAllocator()->DisableAllocationOutOfMemory());
+    Assert(!impl_->parallel_mark_context1_.GetPageAllocator()->DisableAllocationOutOfMemory());
+    Assert(!impl_->parallel_mark_context2_.GetPageAllocator()->DisableAllocationOutOfMemory());
+    Assert(!impl_->parallel_mark_context3_.GetPageAllocator()->DisableAllocationOutOfMemory());
     CUSTOM_PHASE_PRINT_TRACE1(GetRecyclerFlagsTable(), Js::RecyclerPhase, u"EndMarkOnLowMemory iterations: %d\n",
                               iterations);
 
@@ -1927,13 +1962,25 @@ void Recycler::EndMarkOnLowMemory() {
 
 #if DBG
 bool Recycler::IsMarkStackEmpty() {
-    return (markContext.IsEmpty() && parallelMarkContext1.IsEmpty() && parallelMarkContext2.IsEmpty() &&
-            parallelMarkContext3.IsEmpty());
+    return (impl_->mark_context_.IsEmpty() && impl_->parallel_mark_context1_.IsEmpty() &&
+            impl_->parallel_mark_context2_.IsEmpty() && impl_->parallel_mark_context3_.IsEmpty());
 }
 #endif
 
+bool Recycler::HasPendingMarkObjects() const {
+    return impl_->mark_context_.HasPendingMarkObjects() || impl_->parallel_mark_context1_.HasPendingMarkObjects() ||
+        impl_->parallel_mark_context2_.HasPendingMarkObjects() ||
+        impl_->parallel_mark_context3_.HasPendingMarkObjects();
+}
+
+bool Recycler::HasPendingTrackObjects() const {
+    return impl_->mark_context_.HasPendingTrackObjects() || impl_->parallel_mark_context1_.HasPendingTrackObjects() ||
+        impl_->parallel_mark_context2_.HasPendingTrackObjects() ||
+        impl_->parallel_mark_context3_.HasPendingTrackObjects();
+}
+
 bool Recycler::QueueTrackedObject(FinalizableObject *trackableObject) {
-    return markContext.AddTrackedObject(trackableObject);
+    return impl_->mark_context_.AddTrackedObject(trackableObject);
 }
 
 bool Recycler::FindImplicitRootObject(void *candidate, RecyclerHeapObjectInfo &heapObject) {
@@ -2852,13 +2899,13 @@ void Recycler::ProcessTrackedObjects() {
     this->queueTrackedObject = false;
     DebugOnly(this->isProcessingTrackedObjects = true);
 
-    markContext.ProcessTracked();
+    impl_->mark_context_.ProcessTracked();
 
     // If we did a parallel mark, we need to process any queued tracked objects from the parallel mark stack as well.
     // If we didn't, this will do nothing.
-    parallelMarkContext1.ProcessTracked();
-    parallelMarkContext2.ProcessTracked();
-    parallelMarkContext3.ProcessTracked();
+    impl_->parallel_mark_context1_.ProcessTracked();
+    impl_->parallel_mark_context2_.ProcessTracked();
+    impl_->parallel_mark_context3_.ProcessTracked();
 
     DebugOnly(this->isProcessingTrackedObjects = false);
 }
@@ -3096,7 +3143,7 @@ bool Recycler::InitializeConcurrent(JsUtil::ThreadService *threadService) {
         }
 
 #if DBG_DUMP
-        markContext.GetPageAllocator()->debugName = u"ConcurrentCollect";
+        impl_->mark_context_.GetPageAllocator()->debugName = u"ConcurrentCollect";
 #endif
         if (!threadService->HasCallback()) {
             concurrentIdleDecommitEvent = CreateEventW(FALSE, FALSE);
@@ -3183,7 +3230,7 @@ bool Recycler::AbortConcurrent(bool restoreState) {
             CleanupPendingUnroot();
 
             // Also need to release any pages held by the mark stack, if we abandoned it
-            markContext.Abort();
+            impl_->mark_context_.Abort();
         }
     }
 
@@ -3863,9 +3910,9 @@ void Recycler::DoBackgroundWork(bool forceForeground) {
     if (this->collectionState == CollectionStateConcurrentWrapperCallback) {
         this->collectionWrapper->ConcurrentCallback();
     } else if (this->collectionState == CollectionStateParallelMark) {
-        this->ProcessParallelMark(false, &this->markContext);
+        this->ProcessParallelMark(false, &impl_->mark_context_);
     } else if (this->IsConcurrentMarkState()) {
-        DebugOnly(this->markContext.GetPageAllocator()->SetConcurrentThreadId(::GetCurrentThreadId()));
+        DebugOnly(impl_->mark_context_.GetPageAllocator()->SetConcurrentThreadId(::GetCurrentThreadId()));
         Assert(this->enableConcurrentMark);
         if (this->collectionState != CollectionStateConcurrentFinishMark) {
             this->StartQueueTrackedObject();
@@ -3899,7 +3946,7 @@ void Recycler::DoBackgroundWork(bool forceForeground) {
         };
 
         this->SetCollectionState(CollectionStateRescanWait);
-        DebugOnly(this->markContext.GetPageAllocator()->ClearConcurrentThreadId());
+        DebugOnly(impl_->mark_context_.GetPageAllocator()->ClearConcurrentThreadId());
     } else {
         Assert(this->enableConcurrentSweep);
 
@@ -4252,7 +4299,7 @@ template <uint parallelId>
 void Recycler::ParallelWorkFunc() {
     Assert(parallelId == 0 || parallelId == 1);
 
-    MarkContext *markContext = (parallelId == 0 ? &this->parallelMarkContext2 : &this->parallelMarkContext3);
+    MarkContext *markContext = (parallelId == 0 ? &impl_->parallel_mark_context2_ : &impl_->parallel_mark_context3_);
 
     switch (this->collectionState) {
     case CollectionStateParallelMark:
@@ -4930,6 +4977,8 @@ void Recycler::VerifyPageHeapFillAfterAlloc(char *memBlock, size_t size, ObjectI
     }
 }
 
+MarkContext &Recycler::GetMarkContext() { return impl_->mark_context_; }
+
 #ifdef RECYCLER_ZERO_MEM_CHECK
 void Recycler::VerifyZeroFill(void *address, size_t size) {
     byte expectedFill = 0;
@@ -5268,8 +5317,8 @@ bool Recycler::VerifyMark(void *objectAddress, void *target) {
 ArenaAllocator *Recycler::CreateGuestArena(char16_t const *name, void (*outOfMemoryFunc)()) {
     // Note, guest arenas use the large block allocator.
     return impl_->guest_arena_list_.PrependNode(&HeapAllocator::Instance, name,
-                                      this->GetDefaultHeapInfo()->GetRecyclerLargeBlockPageAllocator(),
-                                      outOfMemoryFunc);
+                                                this->GetDefaultHeapInfo()->GetRecyclerLargeBlockPageAllocator(),
+                                                outOfMemoryFunc);
 }
 
 void Recycler::DeleteGuestArena(ArenaAllocator *arenaAllocator) {

@@ -405,48 +405,14 @@ private:
     inline bool ShouldCapturePageHeapAllocStack() const { return capturePageHeapAllocStack; }
 
     void VerifyPageHeapFillAfterAlloc(char *memBlock, size_t size, ObjectInfoBits attributes);
+    MarkContext &GetMarkContext();
 
-    // Number of pages to reserve for the primary mark stack
-    // This is the minimum number of pages to guarantee that a single heap block
-    // can be rescanned in the worst possible case where every object in a heap block
-    // in the smallest bucket needs to be rescanned
-    // These many pages being reserved guarantees that in OOM Rescan, we can make progress
-    // on every rescan iteration
-    // We add one because there is a small amount of the page reserved for page pool metadata
-    // so we need to allocate an additional page to be sure
-    // Currently, this works out to 2 pages on 32-bit and 5 pages on 64-bit
-    // NOTE: We have reduced the PageCount for small blocks to 1. This brought down the number of pages reserved for x64
-    // from 5 to 2. This has not shown any adverse impact.
-    static const int PrimaryMarkStackReservedPageCount =
-        ((SmallAllocationBlockAttributes::PageCount * MarkContext::MarkCandidateSize) /
-         SmallAllocationBlockAttributes::MinObjectSize) +
-        1;
-
-    MarkContext markContext;
-
-    // Contexts for parallel marking.
-    // We support up to 4 way parallelism, main context + 3 additional parallel contexts.
-    MarkContext parallelMarkContext1;
-    MarkContext parallelMarkContext2;
-    MarkContext parallelMarkContext3;
-
-    // Page pools for above markContexts
-    PagePool markPagePool;
-    PagePool parallelMarkPagePool1;
-    PagePool parallelMarkPagePool2;
-    PagePool parallelMarkPagePool3;
-
+#if DBG
     bool IsMarkStackEmpty();
+#endif
 
-    bool HasPendingMarkObjects() const {
-        return markContext.HasPendingMarkObjects() || parallelMarkContext1.HasPendingMarkObjects() ||
-            parallelMarkContext2.HasPendingMarkObjects() || parallelMarkContext3.HasPendingMarkObjects();
-    }
-
-    bool HasPendingTrackObjects() const {
-        return markContext.HasPendingTrackObjects() || parallelMarkContext1.HasPendingTrackObjects() ||
-            parallelMarkContext2.HasPendingTrackObjects() || parallelMarkContext3.HasPendingTrackObjects();
-    }
+    bool HasPendingMarkObjects() const;
+    bool HasPendingTrackObjects() const;
 
     RecyclerCollectionWrapper *collectionWrapper;
 
