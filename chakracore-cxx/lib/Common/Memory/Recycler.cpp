@@ -32,7 +32,6 @@
 #include "Interface/arm64.h"
 #endif
 
-#include "Common/ThreadService.h"
 #include "Common/Tick.h"
 
 /// Max size (in MB) in single allocation
@@ -154,7 +153,7 @@ Recycler::Recycler(AllocationPolicyManager *policyManager, IdleDecommitPageAlloc
                              ArenaAllocator{u"BeforeCollect-List", pageAllocator, Js::Throw::OutOfMemory},
                              configFlagsTable)),
       collectionState(CollectionStateNotCollecting, nullptr), recyclerFlagsTable(configFlagsTable),
-      autoHeap(policyManager, configFlagsTable, pageAllocator), threadService(nullptr),
+      autoHeap(policyManager, configFlagsTable, pageAllocator),
       outOfMemoryFunc(outOfMemoryFunc), recyclerSweepManager(nullptr), inEndMarkOnLowMemory(false),
       enableScanInteriorPointers(false), enableScanImplicitRoots(false), disableCollectOnAllocationHeuristics(false),
       skipStack(false), backgroundFinishMarkCount(0), hasPendingUnpinnedObject(false),
@@ -431,7 +430,7 @@ Recycler *Recycler::recyclerList = nullptr;
 std::recursive_mutex Recycler::recyclerListLock;
 #endif
 
-void Recycler::Initialize(const bool forceInThread, JsUtil::ThreadService *threadService, const bool deferThreadStartup,
+void Recycler::Initialize(const bool forceInThread, const bool deferThreadStartup,
                           PageHeapMode pageheapmode, bool captureAllocCallStack, bool captureFreeCallStack) {
     this->disableCollection = CUSTOM_PHASE_OFF1(GetRecyclerFlagsTable(), Js::RecyclerPhase);
     this->skipStack = false;
@@ -500,7 +499,7 @@ void Recycler::Initialize(const bool forceInThread, JsUtil::ThreadService *threa
     } else {
         this->disableConcurrent = false;
 
-        if (deferThreadStartup || EnableConcurrent(threadService, false)) {
+        if (deferThreadStartup || EnableConcurrent(false)) {
         }
     }
 
@@ -3153,7 +3152,7 @@ BOOL Recycler::IsConcurrentState() const { return (collectionState & Collection_
 BOOL Recycler::IsConcurrentFinishedState() const { return (collectionState & Collection_FinishConcurrent); }
 #endif
 
-bool Recycler::InitializeConcurrent(JsUtil::ThreadService *threadService) {
+bool Recycler::InitializeConcurrent() {
     try {
         AUTO_NESTED_HANDLED_EXCEPTION_TYPE(ExceptionType_OutOfMemory);
 
@@ -3165,7 +3164,7 @@ bool Recycler::InitializeConcurrent(JsUtil::ThreadService *threadService) {
 #if DBG_DUMP
         impl_->mark_context_.GetPageAllocator()->debugName = u"ConcurrentCollect";
 #endif
-        if (!threadService->HasCallback()) {
+        {
             concurrentIdleDecommitEvent = CreateEventW(FALSE, FALSE);
             if (concurrentIdleDecommitEvent == nullptr) {
                 throw Js::OutOfMemoryException();
@@ -3202,7 +3201,7 @@ bool Recycler::AbortConcurrent(bool restoreState) {
     HANDLE handle[2] = {concurrentWorkDoneEvent, concurrentThread};
 
     // Note, concurrentThread will be null if we have a threadService.
-    Assert(concurrentThread != NULL || threadService->HasCallback());
+    Assert(concurrentThread != NULL);
     uint32_t handleCount = (concurrentThread == NULL ? 1 : 2);
 
     uint32_t ret = WAIT_OBJECT_0;
@@ -3337,20 +3336,18 @@ void Recycler::FinalizeConcurrent(bool restoreState) {
         this->enableConcurrentSweep = false;
     }
 
-    this->threadService = nullptr;
-
     if (concurrentThread != NULL) {
         CloseHandle(concurrentThread);
         this->concurrentThread = nullptr;
     }
 }
 
-bool Recycler::EnableConcurrent(JsUtil::ThreadService *threadService, bool startAllThreads) {
+bool Recycler::EnableConcurrent(bool startAllThreads) {
     if (this->disableConcurrent) {
         return false;
     }
 
-    if (!this->InitializeConcurrent(threadService)) {
+    if (!this->InitializeConcurrent()) {
         return false;
     }
 
@@ -3363,10 +3360,7 @@ bool Recycler::EnableConcurrent(JsUtil::ThreadService *threadService, bool start
         this->enableParallelMark = false;
     }
 
-    if (threadService->HasCallback()) {
-        this->threadService = threadService;
-        return true;
-    } else {
+    {
         bool startConcurrentThread = true;
         bool startedParallelThread1 = false;
         bool startedParallelThread2 = false;
@@ -3399,7 +3393,6 @@ bool Recycler::EnableConcurrent(JsUtil::ThreadService *threadService, bool start
                 HANDLE handle[2] = {this->concurrentWorkDoneEvent, concurrentThreadWin32Handle};
                 uint32_t ret = WaitForMultipleObjectsEx(2, handle, FALSE, INFINITE, FALSE);
                 if (ret == WAIT_OBJECT_0) {
-                    this->threadService = threadService;
                     this->concurrentThread = concurrentThreadWin32Handle;
                     return true;
                 }
@@ -3439,7 +3432,7 @@ bool Recycler::EnableConcurrent(JsUtil::ThreadService *threadService, bool start
 
 void Recycler::ShutdownThread() {
     if (this->IsConcurrentEnabled()) {
-        Assert(concurrentThread != NULL || threadService->HasCallback());
+        Assert(concurrentThread != NULL);
 
         FinalizeConcurrent(false);
     }
@@ -3447,7 +3440,7 @@ void Recycler::ShutdownThread() {
 
 void Recycler::DisableConcurrent() {
     if (this->IsConcurrentEnabled()) {
-        Assert(concurrentThread != NULL || threadService->HasCallback());
+        Assert(concurrentThread != NULL);
 
         FinalizeConcurrent(true);
         this->SetCollectionState(CollectionStateNotCollecting);
@@ -3461,17 +3454,7 @@ bool Recycler::StartConcurrent(CollectionState const state) {
     CollectionState oldState = this->collectionState;
     this->SetCollectionState(state);
 
-    if (threadService->HasCallback()) {
-        Assert(concurrentThread == NULL);
-        Assert(concurrentWorkReadyEvent == NULL);
-
-        if (!threadService->Invoke(Recycler::StaticBackgroundWorkCallback, this)) {
-            this->SetCollectionState(oldState);
-            return false;
-        }
-
-        return true;
-    } else {
+    {
         Assert(concurrentThread != NULL);
         Assert(concurrentWorkReadyEvent != NULL);
 
@@ -4234,23 +4217,7 @@ bool Recycler::ShouldIdleCollectOnExit() {
 }
 
 bool RecyclerParallelThread::StartConcurrent() {
-    if (this->recycler->threadService->HasCallback()) {
-        // This may be the first time.  If so, initialize by creating the doneEvent.
-        if (this->concurrentWorkDoneEvent == NULL) {
-            this->concurrentWorkDoneEvent = CreateEventW(FALSE, FALSE);
-            if (this->concurrentWorkDoneEvent == nullptr) {
-                return false;
-            }
-        }
-
-        Assert(concurrentThread == NULL);
-        Assert(concurrentWorkReadyEvent == NULL);
-
-        // Invoke thread service to process work
-        if (!this->recycler->threadService->Invoke(RecyclerParallelThread::StaticBackgroundWorkCallback, this)) {
-            return false;
-        }
-    } else {
+    {
         // This may be the first time.  If so, initialize and create thread.
         if (this->concurrentWorkDoneEvent == NULL) {
             return this->EnableConcurrent(false);
@@ -4336,7 +4303,7 @@ void Recycler::ParallelWorkFunc() {
 }
 
 void RecyclerParallelThread::WaitForConcurrent() {
-    Assert(this->concurrentThread != NULL || this->recycler->threadService->HasCallback());
+    Assert(this->concurrentThread != NULL);
     Assert(this->concurrentWorkDoneEvent != NULL);
 
     [[maybe_unused]] uint32_t ret = WaitForSingleObject(concurrentWorkDoneEvent, INFINITE);
@@ -4346,12 +4313,7 @@ void RecyclerParallelThread::WaitForConcurrent() {
 void RecyclerParallelThread::Shutdown() {
     Assert(this->recycler->collectionState == CollectionStateExit);
 
-    if (this->recycler->threadService->HasCallback()) {
-        if (this->concurrentWorkDoneEvent != NULL) {
-            CloseHandle(this->concurrentWorkDoneEvent);
-            this->concurrentWorkDoneEvent = NULL;
-        }
-    } else {
+    {
         if (this->concurrentThread != NULL) {
             HANDLE handles[2] = {concurrentWorkDoneEvent, concurrentThread};
 

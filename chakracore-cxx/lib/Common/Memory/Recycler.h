@@ -28,9 +28,6 @@
 // old includes - end
 
 // new forward declares - start
-namespace JsUtil {
-class ThreadService;
-};
 // new forward declares - end
 
 // old forward declares - start
@@ -59,8 +56,10 @@ template <typename T>
 class RecyclerRootPtr;
 
 class Recycler;
+}
 // old forward declares - end
 
+namespace Memory {
 template <ObjectInfoBits infoBits>
 struct InfoBitsWrapper {};
 
@@ -384,8 +383,6 @@ private:
 
     inline void SetCollectionState(CollectionState newState) { this->collectionState = newState; }
 
-    JsUtil::ThreadService *threadService;
-
     HeapBlockMap &GetHeapBlockMap();
 
     typedef uint PinRecord;
@@ -610,7 +607,7 @@ public:
 
     ~Recycler();
 
-    void Initialize(const bool forceInThread, JsUtil::ThreadService *threadService,
+    void Initialize(const bool forceInThread,
                     const bool deferThreadStartup = false, PageHeapMode pageheapmode = PageHeapMode::PageHeapModeOff,
                     bool captureAllocCallStack = false, bool captureFreeCallStack = false);
 
@@ -657,7 +654,7 @@ public:
     BOOL FinishConcurrent();
     void ShutdownThread();
 
-    bool EnableConcurrent(JsUtil::ThreadService *threadService, bool startAllThreads);
+    bool EnableConcurrent(bool startAllThreads);
     void DisableConcurrent();
 
     void StartQueueTrackedObject();
@@ -1098,7 +1095,7 @@ private:
     BOOL IsConcurrentFinishedState() const;
 #endif // DBG
 
-    bool InitializeConcurrent(JsUtil::ThreadService *threadService);
+    bool InitializeConcurrent();
     bool AbortConcurrent(bool restoreState);
     void FinalizeConcurrent(bool restoreState);
 

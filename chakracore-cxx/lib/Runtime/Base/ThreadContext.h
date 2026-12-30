@@ -306,7 +306,6 @@ private:
 
     AllocationPolicyManager * allocationPolicyManager;
 
-    JsUtil::ThreadService threadService;
 #if ENABLE_NATIVE_CODEGEN
     PreReservedVirtualAllocWrapper preReservedVirtualAllocator;
 #endif
@@ -583,7 +582,7 @@ public:
     ArenaAllocator * GetThreadAlloc();
     static std::recursive_mutex& GetMutex();
 
-    ThreadContext(AllocationPolicyManager * allocationPolicyManager = nullptr, JsUtil::ThreadService::ThreadServiceCallback threadServiceCallback = nullptr, bool enableExperimentalFeatures = false);
+    ThreadContext(AllocationPolicyManager * allocationPolicyManager = nullptr, bool enableExperimentalFeatures = false);
     ThreadContext(std::unique_ptr<AllocationPolicyManager> allocationPolicyManager, bool enableExperimentalFeatures);
     static void Add(ThreadContext *threadContext);
 
@@ -943,8 +942,6 @@ public:
     void SetThreadContextFlag(ThreadContextFlags threadContextFlag);
 
     void SetForceOneIdleCollection();
-
-    bool IsInThreadServiceCallback() const;
 
     const NativeLibraryEntryRecord::Entry* PeekNativeLibraryEntry() const;
     void PushNativeLibraryEntry(_In_ NativeLibraryEntryRecord::Entry* entry);

@@ -208,7 +208,7 @@ void ThreadContext::ShutdownThreads() {
 PlatformAgnostic::DateTime::HiResTimer *ThreadContext::GetHiResTimer() { return &hTimer; }
 ArenaAllocator *ThreadContext::GetThreadAlloc() { return &threadAlloc; }
 std::recursive_mutex &ThreadContext::GetMutex() { return s_csThreadContext; }
-ThreadContext::ThreadContext(AllocationPolicyManager * allocationPolicyManager, JsUtil::ThreadService::ThreadServiceCallback threadServiceCallback, bool enableExperimentalFeatures) :
+ThreadContext::ThreadContext(AllocationPolicyManager * allocationPolicyManager, bool enableExperimentalFeatures) :
     impl_(new ThreadContextImpl(this)),
     currentThreadId(::GetCurrentThreadId()),
     stackLimitForCurrentThread(0),
@@ -221,7 +221,6 @@ ThreadContext::ThreadContext(AllocationPolicyManager * allocationPolicyManager, 
     threadContextFlags(ThreadContextFlagNoFlag),
     JsUtil::DoublyLinkedListElement<ThreadContext>(),
     allocationPolicyManager(allocationPolicyManager),
-    threadService(threadServiceCallback),
     isOptimizedForManyInstances(false),
     bgJit(Js::Configuration::Global.flags.BgJit),
     pageAllocator(allocationPolicyManager, PageAllocatorType_Thread, Js::Configuration::Global.flags, 0, RecyclerHeuristic::Instance.DefaultMaxFreePageCount,
@@ -342,7 +341,7 @@ ThreadContext::ThreadContext(AllocationPolicyManager * allocationPolicyManager, 
 }
 ThreadContext::ThreadContext(std::unique_ptr<AllocationPolicyManager> allocationPolicyManager,
                              bool enableExperimentalFeatures)
-    : ThreadContext(allocationPolicyManager.release(), nullptr, enableExperimentalFeatures) {}
+    : ThreadContext(allocationPolicyManager.release(), enableExperimentalFeatures) {}
 
 ThreadContext::AutoRestoreImplicitFlags::AutoRestoreImplicitFlags(ThreadContext *threadContext,
                                                                   Js::ImplicitCallFlags implicitCallFlags,
@@ -691,7 +690,7 @@ Recycler* ThreadContext::EnsureRecycler()
     if (recycler == nullptr)
     {
         AutoRecyclerPtr newRecycler(HeapNew(Recycler, GetAllocationPolicyManager(), &pageAllocator, Js::Throw::OutOfMemory, Js::Configuration::Global.flags));
-        newRecycler->Initialize(isOptimizedForManyInstances, &threadService); // use in-thread GC when optimizing for many instances
+        newRecycler->Initialize(isOptimizedForManyInstances); // use in-thread GC when optimizing for many instances
         newRecycler->SetCollectionWrapper(this);
 
         impl_->recyclableData.Root(RecyclerNewZ(newRecycler, ThreadContextImpl::RecyclableData, newRecycler), newRecycler);
@@ -1270,7 +1269,7 @@ ThreadContext::GetJobProcessor()
     {
         if(bgJit && !isOptimizedForManyInstances)
         {
-            jobProcessor = HeapNew(JsUtil::BackgroundJobProcessor, GetAllocationPolicyManager(), &threadService, false /*disableParallelThreads*/);
+            jobProcessor = HeapNew(JsUtil::BackgroundJobProcessor, GetAllocationPolicyManager(), false /*disableParallelThreads*/);
         }
         else
         {
@@ -1455,7 +1454,6 @@ ThreadContext::SetForceOneIdleCollection()
     }
 
 }
-bool ThreadContext::IsInThreadServiceCallback() const { return threadService.IsInCallback(); }
 
 void ThreadContext::SetHasUnhandledException() { hasUnhandledException = true; }
 void ThreadContext::ResetHasUnhandledException() { hasUnhandledException = false; }

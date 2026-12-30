@@ -245,12 +245,6 @@ namespace JsUtil
             {
                 PrioritizeManager(manager);
 
-                if (threadService->HasCallback() && AreAllThreadsWaitingForJobs())
-                {
-                    // Thread service denied our background request, so we must process in foreground.
-                    waitForQueuedJobs = false;
-                }
-
                 Assert(!manager->isWaitingForQueuedJobs);
                 manager->isWaitingForQueuedJobs = true;
                 manager->queuedJobsProcessed.Reset();
@@ -360,8 +354,7 @@ namespace JsUtil
             // If isWaitingForJobs is true, then we have failed a thread service request.
             // So we want to force processing in-thread here.
             // Otherwise, ask the manager whether to force it in thread or not.
-            bool forcedInThread = (threadService->HasCallback() && this->parallelThreadData[0]->isWaitingForJobs);
-            if (!forcedInThread && !manager->ShouldProcessInForeground(false, numJobs))
+            if (!manager->ShouldProcessInForeground(false, numJobs))
             {
                 jobs.MoveToBeginning(job);
                 manager->PrioritizedButNotYetProcessed(job);
@@ -432,8 +425,7 @@ namespace JsUtil
                 // If isWaitingForJobs is true, then we have failed a thread service request.
                 // So we want to force processing in-thread here.
                 // Otherwise, ask the manager whether to force it in thread or not.
-                bool forcedInThread = (threadService->HasCallback() && this->parallelThreadData[0]->isWaitingForJobs);
-                if (forcedInThread || manager->ShouldProcessInForeground(true, numJobs))
+                if (manager->ShouldProcessInForeground(true, numJobs))
                 {
                     jobs.Unlink(job);
                     processInForeground = true;
