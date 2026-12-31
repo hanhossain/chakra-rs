@@ -3,6 +3,8 @@
 // Licensed under the MIT license. See LICENSE.txt file in the project root for full license information.
 //-------------------------------------------------------------------------------------------------------
 #include "LargeHeapBlock.h"
+
+#include "Memory/DummyVTableObject.h"
 #include "Memory/Verifier.h"
 
 static_assert(

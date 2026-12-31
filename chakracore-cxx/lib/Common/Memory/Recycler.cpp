@@ -9,6 +9,7 @@
 #include "Memory/Arena/ArenaMemoryBlock.h"
 #include "Memory/AutoRestoreValue.h"
 #include "Memory/DefaultRecyclerCollectionWrapper.h"
+#include "Memory/DummyVTableObject.h"
 #include "Memory/RecyclerCollectionWrapper.h"
 #include "Memory/Verifier.h"
 

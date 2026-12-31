@@ -26,18 +26,6 @@ Recycler::IntegrateBlock(char * blockAddress, PageSegmentBase<VirtualAllocWrappe
     return success;
 }
 
-namespace Memory
-{
-class DummyVTableObject : public FinalizableObject
-{
-public:
-    virtual void Finalize(bool isShutdown) final {}
-    virtual void Dispose(bool isShutdown) final {}
-    virtual void Mark(Recycler * recycler) final {}
-    virtual void Trace(IRecyclerHeapMarkingContext* markingContext) final {}
-};
-}
-
 template <ObjectInfoBits attributes, bool nothrow>
 inline char *
 Recycler::AllocWithAttributesInlined(size_t size)
