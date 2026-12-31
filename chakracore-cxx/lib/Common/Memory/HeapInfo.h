@@ -12,7 +12,6 @@ namespace Memory
 {
 class HeapInfo
 {
-    friend class ::ScriptMemoryDumper;
 public:
     HeapInfo(AllocationPolicyManager * policyManager, Js::ConfigFlagsTable& configFlagsTable, IdleDecommitPageAllocator * leafPageAllocator);
     ~HeapInfo();
@@ -156,13 +155,13 @@ public:
 
     static BOOL IsAlignedAddress(void * address) { return (0 == (reinterpret_cast<size_t>(address) & HeapInfo::ObjectAlignmentMask)); }
     static void * GetAlignedAddress(void * address) { return reinterpret_cast<void*>(reinterpret_cast<uintptr_t>(address) & ~static_cast<uintptr_t>(HeapInfo::ObjectAlignmentMask)); }
-private:
+
     template <ObjectInfoBits attributes>
     typename SmallHeapBlockType<attributes, SmallAllocationBlockAttributes>::BucketType& GetBucket(size_t sizeCat);
-    
+
     template <ObjectInfoBits attributes>
     typename SmallHeapBlockType<attributes, MediumAllocationBlockAttributes>::BucketType& GetMediumBucket(size_t sizeCat);
-
+private:
     LargeHeapBlock * AddLargeHeapBlock(size_t pageCount);
 
     template <typename TBlockType>
