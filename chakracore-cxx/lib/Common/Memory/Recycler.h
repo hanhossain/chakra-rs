@@ -52,6 +52,7 @@ class RecyclerSweepManager;
 template <typename T> class RecyclerWeakReference;
 template <typename T> class RecyclerWeakReferenceRegionItem;
 template <typename T> class RecyclerRootPtr;
+template <typename T> class SmallHeapBlockAllocator;
 }
 // new forward declares - end
 
