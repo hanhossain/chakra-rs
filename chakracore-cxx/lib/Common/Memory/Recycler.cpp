@@ -759,6 +759,21 @@ uint32_t Recycler::GetFreeObjectListOffset(size_t sizeCat) {
         ->GetFreeObjectListOffset();
 }
 
+template <typename T>
+void Recycler::AddSmallAllocator(SmallHeapBlockAllocator<T> *allocator, size_t sizeCat) {
+    this->GetDefaultHeapInfo()->AddSmallAllocator(allocator, sizeCat);
+}
+
+template <typename T>
+void Recycler::RemoveSmallAllocator(SmallHeapBlockAllocator<T> *allocator, size_t sizeCat) {
+    this->GetDefaultHeapInfo()->RemoveSmallAllocator(allocator, sizeCat);
+}
+
+template <ObjectInfoBits attributes, typename T>
+char *Recycler::SmallAllocatorAlloc(SmallHeapBlockAllocator<T> *allocator, size_t sizeCat, size_t size) {
+    return this->GetDefaultHeapInfo()->SmallAllocatorAlloc<attributes>(this, allocator, sizeCat, size);
+}
+
 /*------------------------------------------------------------------------------------------------
  * Idle Decommit
  *------------------------------------------------------------------------------------------------*/
@@ -5585,6 +5600,10 @@ bool Recycler::DoExternalAllocation(size_t size, const std::function<bool()> &ex
 }
 
 template char *Recycler::AllocWithAttributesInlined<static_cast<Memory::ObjectInfoBits>(32), false>(size_t);
+template void Recycler::AddSmallAllocator<SmallLeafHeapBlock>(SmallHeapBlockAllocator<SmallLeafHeapBlock> *,
+                                                              unsigned long);
+template void Recycler::RemoveSmallAllocator<SmallLeafHeapBlock>(SmallHeapBlockAllocator<SmallLeafHeapBlock> *,
+                                                                 unsigned long);
 } // namespace Memory
 
 template _Ret_notnull_ void *operator new<Memory::Recycler>(size_t byteSize, Memory::Recycler *alloc,

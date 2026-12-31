@@ -1372,21 +1372,6 @@ private:
     CollectedRecyclerWeakRefHeapBlock() : HeapBlock(BlockTypeCount) { isPendingConcurrentSweep = false; }
 };
 
-template <typename T>
-void Recycler::AddSmallAllocator(SmallHeapBlockAllocator<T> *allocator, size_t sizeCat) {
-    this->GetDefaultHeapInfo()->AddSmallAllocator(allocator, sizeCat);
-}
-
-template <typename T>
-void Recycler::RemoveSmallAllocator(SmallHeapBlockAllocator<T> *allocator, size_t sizeCat) {
-    this->GetDefaultHeapInfo()->RemoveSmallAllocator(allocator, sizeCat);
-}
-
-template <ObjectInfoBits attributes, typename T>
-char *Recycler::SmallAllocatorAlloc(SmallHeapBlockAllocator<T> *allocator, size_t sizeCat, size_t size) {
-    return this->GetDefaultHeapInfo()->SmallAllocatorAlloc<attributes>(this, allocator, sizeCat, size);
-}
-
 // Dummy recycler allocator policy classes to choose the allocation function
 class _RecyclerLeafPolicy;
 class _RecyclerNonLeafPolicy;
