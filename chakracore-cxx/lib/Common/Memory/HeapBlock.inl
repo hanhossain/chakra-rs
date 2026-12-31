@@ -4,6 +4,7 @@
 //-------------------------------------------------------------------------------------------------------
 
 #pragma once
+#include "Memory/RecyclerHeapObjectInfo.h"
 
 template <class TBlockAttributes>
 void
@@ -98,7 +99,7 @@ void SmallHeapBlockT<TBlockAttributes>::ScanNewImplicitRootsBase(Fn fn)
     }
 
 #if DBG
-    HeapBlockMap& map = this->GetRecycler()->heapBlockMap;
+    HeapBlockMap& map = this->GetRecycler()->GetHeapBlockMap();
     ushort newlyMarkedCountForPage[TBlockAttributes::PageCount];
     for (uint i = 0; i < TBlockAttributes::PageCount; i++)
     {

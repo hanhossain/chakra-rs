@@ -7,7 +7,7 @@ mod ffi {
         type AllocationPolicyManager =
             crate::common::memory::allocation_policy_manager::AllocationPolicyManager;
         #[namespace = "Memory"]
-        type FfiRecycler = crate::common::memory::recycler::FfiRecycler;
+        type Recycler = crate::common::memory::recycler::Recycler;
         #[Self = FfiThreadContext]
         fn FfiNew(
             policyManager: UniquePtr<AllocationPolicyManager>,
@@ -26,7 +26,7 @@ mod ffi {
         fn EnableBgJit(self: Pin<&mut FfiThreadContext>, enableBgJit: bool);
         fn ResetCurrentThread(self: Pin<&mut FfiThreadContext>);
         fn SetJSRTRuntime(self: Pin<&mut FfiThreadContext>, isJsrtRuntime: bool);
-        fn get_recycler(self: &FfiThreadContext) -> UniquePtr<FfiRecycler>;
+        fn get_recycler(self: Pin<&mut FfiThreadContext>) -> Pin<&mut Recycler>;
         fn MarkContextsForClose(self: &FfiThreadContext);
         type ThreadContextFlags;
     }

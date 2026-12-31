@@ -7,7 +7,6 @@
 #include "Base/ThreadContextTlsEntry.h"
 #include "Base/ThreadBoundThreadContextManager.h"
 #include "Base/FfiThreadContext.h"
-#include "Memory/FfiRecycler.h"
 
 JsrtRuntime::JsrtRuntime(FfiThreadContext *thread_context) : thread_context_(thread_context) {}
 

@@ -706,7 +706,7 @@ HeapBlockMap32::Rescan(Recycler * recycler, bool resetWriteWatch)
     {
         Assert(segmentLength % AutoSystemInfo::PageSize == 0);
 
-        if (recycler->autoHeap.IsRecyclerWithBarrierPageAllocator(segmentPageAllocator))
+        if (recycler->GetAutoHeap().IsRecyclerWithBarrierPageAllocator(segmentPageAllocator))
         {
             // Loop through pages for this segment and check write barrier.
             size_t pageCount = segmentLength / AutoSystemInfo::PageSize;
@@ -732,8 +732,8 @@ HeapBlockMap32::Rescan(Recycler * recycler, bool resetWriteWatch)
             }
             return;
         }
-        Assert(recycler->autoHeap.IsRecyclerLeafPageAllocator(segmentPageAllocator) ||
-            recycler->autoHeap.IsRecyclerLargeBlockPageAllocator(segmentPageAllocator));
+        Assert(recycler->GetAutoHeap().IsRecyclerLeafPageAllocator(segmentPageAllocator) ||
+            recycler->GetAutoHeap().IsRecyclerLargeBlockPageAllocator(segmentPageAllocator));
     });
 
     return scannedPageCount;
@@ -752,8 +752,8 @@ HeapBlockMap32::OOMRescan(Recycler * recycler)
 
         // Process Small non-leaf segments (including write barrier blocks).
         // Large blocks have their own separate write watch handling.
-        if (recycler->autoHeap.IsRecyclerPageAllocator(segmentPageAllocator)
-            || recycler->autoHeap.IsRecyclerWithBarrierPageAllocator(segmentPageAllocator)
+        if (recycler->GetAutoHeap().IsRecyclerPageAllocator(segmentPageAllocator)
+            || recycler->GetAutoHeap().IsRecyclerWithBarrierPageAllocator(segmentPageAllocator)
             )
         {
             if (recycler->NeedOOMRescan())
@@ -833,8 +833,8 @@ HeapBlockMap32::OOMRescan(Recycler * recycler)
         }
         else
         {
-            Assert(recycler->autoHeap.IsRecyclerLeafPageAllocator(segmentPageAllocator) ||
-                recycler->autoHeap.IsRecyclerLargeBlockPageAllocator(segmentPageAllocator));
+            Assert(recycler->GetAutoHeap().IsRecyclerLeafPageAllocator(segmentPageAllocator) ||
+                recycler->GetAutoHeap().IsRecyclerLargeBlockPageAllocator(segmentPageAllocator));
         }
     });
 

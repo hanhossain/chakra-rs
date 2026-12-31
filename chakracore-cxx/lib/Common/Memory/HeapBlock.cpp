@@ -191,7 +191,7 @@ SmallHeapBlockT<MediumAllocationBlockAttributes>::RestoreUnusablePages()
         [[maybe_unused]] BOOL ret = ::VirtualProtect(startPage, count * AutoSystemInfo::PageSize, PAGE_READWRITE, &oldProtect);
 
 #if DBG
-        HeapBlock* block = this->heapBucket->heapInfo->recycler->heapBlockMap.GetHeapBlock(this->address);
+        HeapBlock* block = this->heapBucket->heapInfo->recycler->GetHeapBlockMap().GetHeapBlock(this->address);
         // only need to do this after the unusable page is already successfully protected
         // currently we don't have a flag to save that, but it should not fail after it successfully added to blockmap (see SetPage() implementation)
         if (block)
@@ -284,7 +284,7 @@ SmallHeapBlockT<TBlockAttributes>::ReassignPages(Recycler * recycler)
         return FALSE;
     }
 
-    recycler->autoHeap.uncollectedNewPageCount += this->GetPageCount();
+    recycler->GetAutoHeap().uncollectedNewPageCount += this->GetPageCount();
 #ifdef RECYCLER_ZERO_MEM_CHECK
     if (!this->IsLeafBlock()
 #ifdef RECYCLER_WRITE_BARRIER_ALLOC_THREAD_PAGE
@@ -335,14 +335,14 @@ SmallHeapBlockT<TBlockAttributes>::SetPage(__in_ecount_pagesize char * baseAddre
 
     // We use the block type directly here, without the getter so that we can tell on the heap block map,
     // whether the block is a medium block or not
-    if (!recycler->heapBlockMap.SetHeapBlock(this->address, this->GetPageCount() - this->GetUnusablePageCount(), this, this->heapBlockType, static_cast<byte>(this->bucketIndex)))
+    if (!recycler->GetHeapBlockMap().SetHeapBlock(this->address, this->GetPageCount() - this->GetUnusablePageCount(), this, this->heapBlockType, static_cast<byte>(this->bucketIndex)))
     {
         return FALSE;
     }
 
     // Retrieve pointer to mark bits for this block and store it locally.
     // Note, mark bits aren't guaranteed to exist until after we register with HBM.
-    this->markBits = recycler->heapBlockMap.GetMarkBitVectorForPages<TBlockAttributes::BitVectorCount>(this->address);
+    this->markBits = recycler->GetHeapBlockMap().GetMarkBitVectorForPages<TBlockAttributes::BitVectorCount>(this->address);
     Assert(this->markBits);
 
 #if defined(_M_ARM32_OR_ARM64)
@@ -394,7 +394,7 @@ template <class TBlockAttributes>
 void
 SmallHeapBlockT<TBlockAttributes>::BackgroundReleasePagesSweep(Recycler* recycler)
 {
-    recycler->heapBlockMap.ClearHeapBlock(address, this->GetPageCount() - this->GetUnusablePageCount());
+    recycler->GetHeapBlockMap().ClearHeapBlock(address, this->GetPageCount() - this->GetUnusablePageCount());
     char* address = this->address;
 
     if (this->GetUnusablePageCount() > 0)
@@ -433,7 +433,7 @@ template <class TBlockAttributes>
 void
 SmallHeapBlockT<TBlockAttributes>::RemoveFromHeapBlockMap(Recycler* recycler)
 {
-    recycler->heapBlockMap.ClearHeapBlock(address, this->GetPageCount() - this->GetUnusablePageCount());
+    recycler->GetHeapBlockMap().ClearHeapBlock(address, this->GetPageCount() - this->GetUnusablePageCount());
 }
 
 template <class TBlockAttributes>
@@ -681,7 +681,7 @@ template <class TBlockAttributes>
 void
 SmallHeapBlockT<TBlockAttributes>::VerifyMarkBitVector()
 {
-    this->GetRecycler()->heapBlockMap.template VerifyMarkCountForPages<TBlockAttributes::BitVectorCount>(this->address, TBlockAttributes::PageCount);
+    this->GetRecycler()->GetHeapBlockMap().template VerifyMarkCountForPages<TBlockAttributes::BitVectorCount>(this->address, TBlockAttributes::PageCount);
 }
 
 template <class TBlockAttributes>
@@ -846,7 +846,7 @@ SmallHeapBlockT<TBlockAttributes>::VerifyMark(void * objectAddress, void * targe
     // somewhere that we have scanned before this new block is allocated
     // so the object will not be marked even though it looks like a reference
     // Can't verify when the block is new
-    if (this->heapBucket->GetRecycler()->heapBlockMap.IsAddressInNewChunk(target))
+    if (this->heapBucket->GetRecycler()->GetHeapBlockMap().IsAddressInNewChunk(target))
     {
         return false;
     }
@@ -1124,7 +1124,7 @@ SmallHeapBlockT<TBlockAttributes>::GetMarkCountOnHeapBlockMap() const
     uint heapBlockMapMarkCount = 0;
     char* startPage = this->GetAddress();
     char* endPage = this->GetEndAddress();
-    const HeapBlockMap& blockMap = this->GetRecycler()->heapBlockMap;
+    const HeapBlockMap& blockMap = this->GetRecycler()->GetHeapBlockMap();
     for (char* page = startPage; page < endPage; page += AutoSystemInfo::PageSize)
     {
         heapBlockMapMarkCount += blockMap.GetPageMarkCount(page);
@@ -1564,7 +1564,7 @@ SmallHeapBlockT<TBlockAttributes>::MarkImplicitRoots()
     Assert(mark->Count() == localMarkCount);
     this->markCount = static_cast<ushort>(localMarkCount);
 #if DBG
-    HeapBlockMap& map = this->GetRecycler()->heapBlockMap;
+    HeapBlockMap& map = this->GetRecycler()->GetHeapBlockMap();
 
     for (uint i = 0; i < TBlockAttributes::PageCount; i++)
     {

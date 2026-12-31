@@ -3,6 +3,8 @@
 #include <functional>
 
 namespace Memory {
+class RecyclerScanMemoryCallback;
+
 class RecyclerCollectionWrapper {
 public:
     RecyclerCollectionWrapper() : _isScriptContextCloseGCPending(FALSE) {}

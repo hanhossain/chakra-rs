@@ -7,6 +7,8 @@
 #include "HeapBlock.h"
 #include "Recycler.h"
 #include "Memory/Arena/ArenaAllocator.h"
+#include "Memory/MarkContext.h"
+#include "Memory/RecyclerWeakReferenceRegion.h"
 
 template <ObjectInfoBits attributes>
 bool
@@ -22,20 +24,8 @@ Recycler::IntegrateBlock(char * blockAddress, PageSegmentBase<VirtualAllocWrappe
     // This should only happen during a pre-collection callback.
     Assert(this->collectionState == Collection_PreCollection);
 
-    bool success = this->GetHeapInfoForAllocation<attributes>()->IntegrateBlock<attributes>(blockAddress, segment, this, allocSize);
+    bool success = this->GetHeapInfo()->IntegrateBlock<attributes>(blockAddress, segment, this, allocSize);
     return success;
-}
-
-namespace Memory
-{
-class DummyVTableObject : public FinalizableObject
-{
-public:
-    virtual void Finalize(bool isShutdown) final {}
-    virtual void Dispose(bool isShutdown) final {}
-    virtual void Mark(Recycler * recycler) final {}
-    virtual void Trace(IRecyclerHeapMarkingContext* markingContext) final {}
-};
 }
 
 template <ObjectInfoBits attributes, bool nothrow>
@@ -78,7 +68,7 @@ Recycler::AllocWithAttributesInlined(size_t size)
 #endif
 
     char* memBlock = nullptr;
-    HeapInfo * heapInfo = this->GetHeapInfoForAllocation<attributes>();
+    HeapInfo * heapInfo = this->GetHeapInfo();
     if ((attributes & InternalObjectInfoBitMask) != LeafBit)
     {
         // none leaf allocation or Finalizable Leaf allocation,  adding WithBarrierBit
@@ -284,7 +274,7 @@ inline RecyclerWeakReference<T>* Recycler::CreateWeakReferenceHandle(T* pStrongR
 {
     // Return the weak reference that calling Add on the WR map returns
     // The entry returned is recycler-allocated memory
-    RecyclerWeakReference<T>* weakRef = (RecyclerWeakReference<T>*) this->weakReferenceMap.Add((char*) pStrongReference, this);
+    RecyclerWeakReference<T>* weakRef = (RecyclerWeakReference<T>*) GetWeakReferenceMap().Add((char*) pStrongReference, this);
 #if DBG
     if (weakRef->typeInfo == nullptr)
     {
@@ -299,7 +289,7 @@ inline bool Recycler::FindOrCreateWeakReferenceHandle(T* pStrongReference, Recyc
 {
     // Ensure that the given strong ref has a weak ref in the map.
     // Return a result to indicate whether a new weak ref was created.
-    bool ret = this->weakReferenceMap.FindOrAdd((char*) pStrongReference, this, (RecyclerWeakReferenceBase**)ppWeakRef);
+    bool ret = GetWeakReferenceMap().FindOrAdd((char*) pStrongReference, this, (RecyclerWeakReferenceBase**)ppWeakRef);
 #if DBG
     if (!ret)
     {
@@ -312,7 +302,7 @@ inline bool Recycler::FindOrCreateWeakReferenceHandle(T* pStrongReference, Recyc
 template<typename T>
 inline bool Recycler::TryGetWeakReferenceHandle(T* pStrongReference, RecyclerWeakReference<T> **weakReference)
 {
-    return this->weakReferenceMap.TryGetValue((char*) pStrongReference, (RecyclerWeakReferenceBase**)weakReference);
+    return GetWeakReferenceMap().TryGetValue((char*) pStrongReference, (RecyclerWeakReferenceBase**)weakReference);
 }
 
 template<typename T>
@@ -323,25 +313,8 @@ inline RecyclerWeakReferenceRegionItem<T>* Recycler::CreateWeakReferenceRegion(s
     region.ptr = reinterpret_cast<RecyclerWeakReferenceRegionItem<void*>*>(regionArray);
     region.count = count;
     region.arrayHeapBlock = this->FindHeapBlock(regionArray);
-    this->weakReferenceRegionList.Push(region);
+    GetWeakReferenceRegionList().Push(region);
     return regionArray;
-}
-
-
-
-inline HeapBlock*
-Recycler::FindHeapBlock(void* candidate)
-{
-    if ((size_t)candidate < 0x10000)
-    {
-        return nullptr;
-    }
-
-    if (!HeapInfo::IsAlignedAddress(candidate))
-    {
-        return nullptr;
-    }
-    return heapBlockMap.GetHeapBlock(candidate);
 }
 
 inline void
@@ -355,7 +328,7 @@ Recycler::ScanObjectInline(void ** obj, size_t byteCount)
     }
     else
     {
-        markContext.ScanObject<false, false>(obj, byteCount);
+        GetMarkContext().ScanObject<false, false>(obj, byteCount);
     }
 }
 
@@ -365,7 +338,7 @@ Recycler::ScanObjectInlineInterior(void ** obj, size_t byteCount)
     // This is never called during parallel marking
     Assert(this->collectionState != CollectionStateParallelMark);
     Assert(this->enableScanInteriorPointers);
-    markContext.ScanObject<false, true>(obj, byteCount);
+    GetMarkContext().ScanObject<false, true>(obj, byteCount);
 }
 
 template <bool doSpecialMark, bool forceInterior>
@@ -382,12 +355,12 @@ Recycler::ScanMemoryInline(void ** obj, size_t byteCount)
 
     if (this->enableScanInteriorPointers || forceInterior)
     {
-        markContext.ScanMemory<false, true, doSpecialMark>(
+        GetMarkContext().ScanMemory<false, true, doSpecialMark>(
                 obj, byteCount);
     }
     else
     {
-        markContext.ScanMemory<false, false, doSpecialMark>(
+        GetMarkContext().ScanMemory<false, false, doSpecialMark>(
                 obj, byteCount);
     }
 }
@@ -397,7 +370,7 @@ Recycler::AddMark(void * candidate, size_t byteCount) throw()
 {
     // This is never called during parallel marking
     Assert(this->collectionState != CollectionStateParallelMark);
-    return markContext.AddMarkedObject(candidate, byteCount);
+    return GetMarkContext().AddMarkedObject(candidate, byteCount);
 }
 
 template <typename T>

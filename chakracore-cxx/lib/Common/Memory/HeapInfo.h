@@ -12,7 +12,6 @@ namespace Memory
 {
 class HeapInfo
 {
-    friend class ::ScriptMemoryDumper;
 public:
     HeapInfo(AllocationPolicyManager * policyManager, Js::ConfigFlagsTable& configFlagsTable, IdleDecommitPageAllocator * leafPageAllocator);
     ~HeapInfo();
@@ -74,10 +73,10 @@ public:
     char * RealAlloc(Recycler * recycler, size_t sizeCat, size_t size);
     template <ObjectInfoBits attributes>
     bool IntegrateBlock(char * blockAddress, PageSegmentBase<VirtualAllocWrapper> * segment, Recycler * recycler, size_t sizeCat);
-    template <typename SmallHeapBlockAllocatorType>
-    void AddSmallAllocator(SmallHeapBlockAllocatorType * allocator, size_t sizeCat);
-    template <typename SmallHeapBlockAllocatorType>
-    void RemoveSmallAllocator(SmallHeapBlockAllocatorType * allocator, size_t sizeCat);
+    template <typename T>
+    void AddSmallAllocator(SmallHeapBlockAllocator<T> * allocator, size_t sizeCat);
+    template <typename T>
+    void RemoveSmallAllocator(SmallHeapBlockAllocator<T> * allocator, size_t sizeCat);
     template <ObjectInfoBits attributes, typename SmallHeapBlockAllocatorType>
     char * SmallAllocatorAlloc(Recycler * recycler, SmallHeapBlockAllocatorType * allocator, size_t sizeCat, size_t size);
 
@@ -156,13 +155,13 @@ public:
 
     static BOOL IsAlignedAddress(void * address) { return (0 == (reinterpret_cast<size_t>(address) & HeapInfo::ObjectAlignmentMask)); }
     static void * GetAlignedAddress(void * address) { return reinterpret_cast<void*>(reinterpret_cast<uintptr_t>(address) & ~static_cast<uintptr_t>(HeapInfo::ObjectAlignmentMask)); }
-private:
+
     template <ObjectInfoBits attributes>
     typename SmallHeapBlockType<attributes, SmallAllocationBlockAttributes>::BucketType& GetBucket(size_t sizeCat);
-    
+
     template <ObjectInfoBits attributes>
     typename SmallHeapBlockType<attributes, MediumAllocationBlockAttributes>::BucketType& GetMediumBucket(size_t sizeCat);
-
+private:
     LargeHeapBlock * AddLargeHeapBlock(size_t pageCount);
 
     template <typename TBlockType>
@@ -516,20 +515,20 @@ HeapInfo::IntegrateBlock(char * blockAddress, PageSegmentBase<VirtualAllocWrappe
     return this->GetBucket<static_cast<ObjectInfoBits>(attributes & GetBlockTypeBitMask)>(sizeCat).IntegrateBlock(blockAddress, segment, recycler);
 }
 
-template <typename SmallHeapBlockAllocatorType>
+template <typename T>
 void
-HeapInfo::AddSmallAllocator(SmallHeapBlockAllocatorType * allocator, size_t sizeCat)
+HeapInfo::AddSmallAllocator(SmallHeapBlockAllocator<T> * allocator, size_t sizeCat)
 {
     Assert(HeapInfo::IsAlignedSmallObjectSize(sizeCat));
-    this->GetBucket<SmallHeapBlockAllocatorType::BlockType::RequiredAttributes>(sizeCat).AddAllocator(allocator);
+    this->GetBucket<SmallHeapBlockAllocator<T>::BlockType::RequiredAttributes>(sizeCat).AddAllocator(allocator);
 }
 
-template <typename SmallHeapBlockAllocatorType>
+template <typename T>
 void
-HeapInfo::RemoveSmallAllocator(SmallHeapBlockAllocatorType * allocator, size_t sizeCat)
+HeapInfo::RemoveSmallAllocator(SmallHeapBlockAllocator<T> * allocator, size_t sizeCat)
 {
     Assert(HeapInfo::IsAlignedSmallObjectSize(sizeCat));
-    this->GetBucket<SmallHeapBlockAllocatorType::BlockType::RequiredAttributes>(sizeCat).RemoveAllocator(allocator);
+    this->GetBucket<SmallHeapBlockAllocator<T>::BlockType::RequiredAttributes>(sizeCat).RemoveAllocator(allocator);
 }
 
 template <ObjectInfoBits attributes, typename SmallHeapBlockAllocatorType>

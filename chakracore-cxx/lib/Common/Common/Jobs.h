@@ -9,7 +9,6 @@
 #include "DataStructures/DoublyLinkedListElement.h"
 #include "DataStructures/DoublyLinkedList.h"
 #include "Common/Event.h"
-#include "Common/ThreadService.h"
 #include "Memory/PageAllocatorBase.h"
 
 // Undefine name #define in OS headers
@@ -454,7 +453,6 @@ namespace JsUtil
         Event wakeAllBackgroundThreads; //This is a manual reset event.
         unsigned int numJobs;
         ThreadContextId threadId;
-        ThreadService *threadService;
 
         unsigned int threadCount;
         unsigned int maxThreadCount;
@@ -465,7 +463,7 @@ namespace JsUtil
 #endif
 
     public:
-        BackgroundJobProcessor(AllocationPolicyManager* policyManager, ThreadService *threadService, bool disableParallelThreads);
+        BackgroundJobProcessor(AllocationPolicyManager* policyManager, bool disableParallelThreads);
         ~BackgroundJobProcessor();
 
     private:

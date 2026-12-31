@@ -20,7 +20,6 @@
 
 #include "Core/ConfigFlagsTable.h"
 #include "Common/Event.h"
-#include "Common/ThreadService.h"
 #include "Common/Jobs.h"
 #include "Common/Jobs.inl"
 #include "Memory/RecyclerWriteBarrierManager.h"
@@ -625,25 +624,17 @@ namespace JsUtil
         return;
     }
 
-    BackgroundJobProcessor::BackgroundJobProcessor(AllocationPolicyManager* policyManager, JsUtil::ThreadService *threadService, bool disableParallelThreads)
+    BackgroundJobProcessor::BackgroundJobProcessor(AllocationPolicyManager* policyManager, bool disableParallelThreads)
         : JobProcessor(true),
         jobReady(true),
         wakeAllBackgroundThreads(false),
         numJobs(0),
         threadId(GetCurrentThreadContextId()),
-        threadService(threadService),
         threadCount(0),
         maxThreadCount(0)
     {
-        if (!threadService->HasCallback())
-        {
-            // We don't have a thread service, so create a dedicated thread to handle background jobs.
-            InitializeParallelThreadData(policyManager, disableParallelThreads);
-        }
-        else
-        {
-            InitializeParallelThreadDataForThreadServiceCallBack(policyManager);
-        }
+        // We don't have a thread service, so create a dedicated thread to handle background jobs.
+        InitializeParallelThreadData(policyManager, disableParallelThreads);
     }
 
     BackgroundJobProcessor::~BackgroundJobProcessor()
@@ -732,10 +723,6 @@ namespace JsUtil
 
         // If we have a thread service, then only wait on the event, not the actual thread handle.
         uint32_t handleCount = 2;
-        if (threadService->HasCallback())
-        {
-            handleCount = 1;
-        }
 
         const unsigned int result = WaitForMultipleObjectsEx(handleCount, handles, false, milliseconds, false);
 
@@ -781,30 +768,8 @@ namespace JsUtil
     {
         if(NumberOfThreadsWaitingForJobs ())
         {
-            if (threadService->HasCallback())
-            {
-                Assert(this->threadCount == 1);
-                this->parallelThreadData[0]->isWaitingForJobs = false;
-
-                // Reset the thread event, so we can wait for it on shutdown.
-                this->parallelThreadData[0]->threadStartedOrClosing.Reset();
-
-                // Submit a request to the thread service.
-                bool success = threadService->Invoke(ThreadServiceCallback, this);
-                if (!success)
-                {
-                    // The thread service denied our request.
-                    // Leave the job in the queue.  If it's needed, it will be processed
-                    // in-thread during PrioritizeJob.  Or alternatively, if a subsequent
-                    // thread service request succeeds, this job will be processed then.
-                    this->parallelThreadData[0]->isWaitingForJobs = true;
-                }
-            }
-            else
-            {
-                // Signal the background thread to wake up and process jobs.
-                jobReady.Set();
-            }
+            // Signal the background thread to wake up and process jobs.
+            jobReady.Set();
         }
     }
 
@@ -1068,13 +1033,6 @@ namespace JsUtil
                     threadData->isWaitingForJobs = true;
                     criticalSection.unlock();
 
-                    if (threadService->HasCallback())
-                    {
-                        // We have a thread service, so simply return the thread back now.
-                        // When new jobs are submitted, we will be called to process again.
-                        return;
-                    }
-
                     WaitForJobReadyOrShutdown(threadData);
 
                     criticalSection.lock();
@@ -1182,15 +1140,8 @@ namespace JsUtil
 
             JobProcessor::Close();
 
-            if (threadService->HasCallback())
             {
-                Assert(this->threadCount == 1);
-                // If there are no outstanding jobs, then we don't currently have a thread, so there's no reason to wait for it.
-                waitForThread = !this->parallelThreadData[0]->isWaitingForJobs;
-            }
-            else
-            {
-                threadsWaitingForJobs = NumberOfThreadsWaitingForJobs ();
+                threadsWaitingForJobs = NumberOfThreadsWaitingForJobs();
             }
         }
 
@@ -1210,7 +1161,6 @@ namespace JsUtil
         }
 
 #if DBG
-        if (!threadService->HasCallback())
         {
             std::unique_lock lock(criticalSection);
             Assert(!NumberOfThreadsWaitingForJobs());
@@ -1224,16 +1174,9 @@ namespace JsUtil
         }
 #endif
 
-        if (threadService->HasCallback())
-        {
-            Assert(this->threadCount == 1 && (this->parallelThreadData[0]->threadHandle == 0));
-            return;
-        }
-        else
         {
             // Close all the handles
-            this->IterateBackgroundThreads([&](ParallelThreadData *threadData)
-            {
+            this->IterateBackgroundThreads([&](ParallelThreadData *threadData) {
                 CloseHandle(threadData->threadHandle);
                 threadData->threadHandle = 0;
                 return false;

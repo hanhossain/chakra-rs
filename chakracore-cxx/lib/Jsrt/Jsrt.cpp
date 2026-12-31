@@ -92,10 +92,6 @@ JsErrorCode CheckContext(JsrtContext *currentContext, bool verifyRuntimeState,
         {
             return JsErrorInProfileCallback;
         }
-        else if (threadContext->IsInThreadServiceCallback())
-        {
-            return JsErrorInThreadServiceCallback;
-        }
 
         // Make sure we don't have an outstanding exception.
         if (scriptContext->GetThreadContext()->GetRecordedException() != nullptr)
@@ -249,10 +245,6 @@ JsErrorCode chakracore::jsrt::JsSetCurrentContext(_In_opt_ JsrtContext *newConte
         if (currentContext && recycler->IsHeapEnumInProgress())
         {
             return JsErrorHeapEnumInProgress;
-        }
-        else if (currentContext && currentContext->GetRuntime()->GetThreadContext()->IsInThreadServiceCallback())
-        {
-            return JsErrorInThreadServiceCallback;
         }
 
         if (!JsrtContext::TrySetCurrent(newContext))
@@ -2420,10 +2412,6 @@ JsErrorCode chakracore::jsrt::JsHasException(_Out_ bool *hasException)
     {
         return JsErrorHeapEnumInProgress;
     }
-    else if (threadContext->IsInThreadServiceCallback())
-    {
-        return JsErrorInThreadServiceCallback;
-    }
 
     if (threadContext->IsExecutionDisabled())
     {
@@ -2453,10 +2441,6 @@ JsErrorCode chakracore::jsrt::JsGetAndClearException(_Out_ JsValueRef *exception
     if (scriptContext->GetRecycler() && scriptContext->GetRecycler()->IsHeapEnumInProgress())
     {
         return JsErrorHeapEnumInProgress;
-    }
-    else if (scriptContext->GetThreadContext()->IsInThreadServiceCallback())
-    {
-        return JsErrorInThreadServiceCallback;
     }
 
     if (scriptContext->GetThreadContext()->IsExecutionDisabled())

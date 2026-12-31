@@ -1130,10 +1130,6 @@ JsErrorCode chakracore::jsrt::JsGetAndClearExceptionWithMetadata(_Out_ JsValueRe
     {
         return JsErrorHeapEnumInProgress;
     }
-    else if (scriptContext->GetThreadContext()->IsInThreadServiceCallback())
-    {
-        return JsErrorInThreadServiceCallback;
-    }
 
     if (scriptContext->GetThreadContext()->IsExecutionDisabled())
     {

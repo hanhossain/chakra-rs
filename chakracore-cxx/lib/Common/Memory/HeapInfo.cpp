@@ -762,7 +762,6 @@ HeapInfo::Finalize(RecyclerSweep& recyclerSweep)
 
     recyclerSweep.MergePendingNewHeapBlockList<SmallFinalizableWithBarrierHeapBlock>();
     recyclerSweep.MergePendingNewMediumHeapBlockList<MediumFinalizableWithBarrierHeapBlock>();
-    RECYCLER_PROFILE_EXEC_BEGIN(recycler, Js::FinalizePhase);
 
     largeObjectBucket.Finalize();
 
@@ -777,13 +776,11 @@ HeapInfo::Finalize(RecyclerSweep& recyclerSweep)
         mediumHeapBuckets[i].SweepFinalizableObjects(recyclerSweep);
     }
 
-    RECYCLER_PROFILE_EXEC_END(recycler, Js::FinalizePhase);
 }
 
 void
 HeapInfo::Sweep(RecyclerSweep& recyclerSweep, bool concurrent)
 {
-    RECYCLER_PROFILE_EXEC_BEGIN(recyclerSweep.GetRecycler(), Js::SweepSmallPhase);
 
     if (concurrent)
     {
@@ -800,11 +797,8 @@ HeapInfo::Sweep(RecyclerSweep& recyclerSweep, bool concurrent)
         this->SweepSmallNonFinalizable(recyclerSweep);
     }
 
-    RECYCLER_PROFILE_EXEC_CHANGE(recyclerSweep.GetRecycler(), Js::SweepSmallPhase, Js::SweepLargePhase);
-
     largeObjectBucket.Sweep(recyclerSweep);
 
-    RECYCLER_PROFILE_EXEC_END(recyclerSweep.GetRecycler(), Js::SweepLargePhase);
 
     RECYCLER_SLOW_CHECK(VerifyLargeHeapBlockCount());
     RECYCLER_SLOW_CHECK(Assert(this->newFinalizableObjectCount == 0));
@@ -885,7 +879,6 @@ HeapInfo::Rescan(RescanFlags flags)
 void
 HeapInfo::SweepPartialReusePages(RecyclerSweep& recyclerSweep)
 {
-    RECYCLER_PROFILE_EXEC_THREAD_BEGIN(recyclerSweep.IsBackground(), recyclerSweep.GetRecycler(), Js::SweepPartialReusePhase);
 
     for (uint i = 0; i < HeapConstants::BucketCount; i++)
     {
@@ -897,7 +890,6 @@ HeapInfo::SweepPartialReusePages(RecyclerSweep& recyclerSweep)
         mediumHeapBuckets[i].SweepPartialReusePages(recyclerSweep);
     }
 
-    RECYCLER_PROFILE_EXEC_THREAD_END(recyclerSweep.IsBackground(), recyclerSweep.GetRecycler(), Js::SweepPartialReusePhase);
 
     // GC-TODO: LargeHeapBlock don't reuse object, so we don't need to keep
     // pages with low free space from being reused.
@@ -906,7 +898,7 @@ HeapInfo::SweepPartialReusePages(RecyclerSweep& recyclerSweep)
     // This will increase the GC pressure and make partial less and less likely.
     if (recyclerSweep.GetManager()->InPartialCollect())
     {
-        recyclerSweep.GetRecycler()->autoHeap.unusedPartialCollectFreeBytes += recyclerSweep.GetManager()->GetPartialUnusedFreeByteCount();
+        recyclerSweep.GetRecycler()->GetAutoHeap().unusedPartialCollectFreeBytes += recyclerSweep.GetManager()->GetPartialUnusedFreeByteCount();
     }
 }
 

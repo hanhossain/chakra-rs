@@ -4,7 +4,7 @@
 //-------------------------------------------------------------------------------------------------------
 #pragma once
 
-#include "Memory/ArenaAllocator.h"
+#include "Memory/Arena/ArenaAllocator.h"
 
 namespace JsUtil
 {

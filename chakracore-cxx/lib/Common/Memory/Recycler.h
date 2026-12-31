@@ -5,63 +5,45 @@
 #pragma once
 
 #include "Common/ObservableValue.h"
+#include "DataStructures/SList.h"
 #include "Memory/AutoBooleanToggle.h"
 #include "Memory/CollectionFlags.h"
 #include "Memory/CollectionState.h"
 #include "Memory/HeapBlock.h"
 #include "Memory/ObjectInfoBits.h"
 #include "Memory/RecyclerHeuristic.h"
-#include "Memory/RecyclerWeakReferenceRegionItem.h"
-#include "Memory/RecyclerWeakReferenceRegion.h"
+#include "Memory/RecyclerWaitReason.h"
 
-// old includes - start
+#include <cstddef>
+#include <memory>
 #include <string_view>
 
-#include "RecyclerWaitReason.h"
-#include "Memory/ArenaAllocator.h"
-#include "DataStructures/SimpleHashTable.h"
-#include "Memory/RecyclerWriteBarrierManager.h"
-#include "Memory/MarkContextWrapper.h"
-#include "DataStructures/BaseDictionary.h"
+class AllocationPolicyManager;
+class FinalizableObject;
+struct PrimePolicy;
 
-#include <functional>
-#include <memory>
-// old includes - end
-
-// new forward declares - start
-namespace JsUtil {
-class ThreadService;
-};
-// new forward declares - end
-
-// old forward declares - start
 namespace Js {
 class Profiler;
-enum Phase : unsigned short;
-}; // namespace Js
-
-
-#ifdef STACK_BACK_TRACE
-class StackBackTraceNode;
-#endif
-class ScriptEngineBase;
-class JavascriptThreadService;
-
-class ThreadContext;
+}
 
 namespace Memory {
-class RecyclerScanMemoryCallback;
-struct BigBlock;
-struct ArenaMemoryBlock;
 class ArenaData;
+struct ArenaMemoryBlock;
+struct BigBlock;
+class HeapInfoManager;
+struct HeapAllocator;
+class RecyclerWeakReferenceRegion;
+using HeapBlockMap = class HeapBlockMap64;
+template <typename T> class WeakReferenceHashTable;
 class RecyclerCollectionWrapper;
+class RecyclerSweepManager;
+template <typename T> class RecyclerWeakReference;
+template <typename T> class RecyclerWeakReferenceRegionItem;
+template <typename T> class RecyclerRootPtr;
+template <typename T> class SmallHeapBlockAllocator;
+}
 
-template <typename T>
-class RecyclerRootPtr;
-
-class Recycler;
-// old forward declares - end
-
+namespace Memory {
 template <ObjectInfoBits infoBits>
 struct InfoBitsWrapper {};
 
@@ -375,83 +357,25 @@ public:
 
     uint Cookie;
 
-    class AutoEnterExternalStackSkippingGCMode {
-    public:
-        AutoEnterExternalStackSkippingGCMode(Recycler *recycler)
-#if DBG
-            : _recycler(recycler)
-#endif
-        {
-            // Setting this in a re-entrant mode is not allowed
-            Assert(!recycler->isExternalStackSkippingGC);
-
-#if DBG
-            _recycler->isExternalStackSkippingGC = true;
-#endif
-        }
-
-        ~AutoEnterExternalStackSkippingGCMode() {
-#if DBG
-            _recycler->isExternalStackSkippingGC = false;
-#endif
-        }
-
-    private:
-#if DBG
-        Recycler *_recycler;
-#endif
-    };
-
 private:
     class RecyclerImpl;
     std::shared_ptr<RecyclerImpl> impl_;
 
-    class AutoSwitchCollectionStates {
-    public:
-        AutoSwitchCollectionStates(Recycler *recycler, CollectionState entryState, CollectionState exitState)
-            : _recycler(recycler), _exitState(exitState) {
-            _recycler->SetCollectionState(entryState);
-        }
+    class AutoSwitchCollectionStates;
 
-        ~AutoSwitchCollectionStates() { _recycler->SetCollectionState(_exitState); }
-
-    private:
-        Recycler *_recycler;
-        CollectionState _exitState;
-    };
-
-    class CollectionStateChangedObserver : public ObservableValueObserver<CollectionState> {
-    private:
-        Recycler *recycler;
-
-    public:
-        CollectionStateChangedObserver(Recycler *recycler) { this->recycler = recycler; }
-
-        virtual void ValueChanged(const CollectionState &newVal, const CollectionState &oldVal) {}
-    };
-
-    CollectionStateChangedObserver collectionStateChangedObserver;
     ObservableValue<CollectionState> collectionState;
 
     inline void SetCollectionState(CollectionState newState) { this->collectionState = newState; }
 
-    JsUtil::ThreadService *threadService;
-
-    HeapBlockMap heapBlockMap;
+    HeapBlockMap &GetHeapBlockMap();
 
     typedef uint PinRecord;
 
-    typedef SimpleHashTable<void *, PinRecord, HeapAllocator, DefaultComparer, true, PrimePolicy> PinnedObjectHashTable;
-    PinnedObjectHashTable pinnedObjectMap;
-
-    WeakReferenceHashTable<PrimePolicy> weakReferenceMap;
+    WeakReferenceHashTable<PrimePolicy> &GetWeakReferenceMap();
     uint weakReferenceCleanupId;
-    SList<RecyclerWeakReferenceRegion, HeapAllocator> weakReferenceRegionList;
+    SList<RecyclerWeakReferenceRegion, HeapAllocator> &GetWeakReferenceRegionList();
 
     void *transientPinnedObject;
-    struct GuestArenaAllocator;
-    DListBase<GuestArenaAllocator> guestArenaList;
-    DListBase<ArenaData *> externalGuestArenaList; // guest arenas are scanned for roots
 
     bool isPageHeapEnabled;
     bool capturePageHeapAllocStack;
@@ -462,76 +386,16 @@ private:
     inline bool ShouldCapturePageHeapAllocStack() const { return capturePageHeapAllocStack; }
 
     void VerifyPageHeapFillAfterAlloc(char *memBlock, size_t size, ObjectInfoBits attributes);
+    MarkContext &GetMarkContext();
 
-    // Number of pages to reserve for the primary mark stack
-    // This is the minimum number of pages to guarantee that a single heap block
-    // can be rescanned in the worst possible case where every object in a heap block
-    // in the smallest bucket needs to be rescanned
-    // These many pages being reserved guarantees that in OOM Rescan, we can make progress
-    // on every rescan iteration
-    // We add one because there is a small amount of the page reserved for page pool metadata
-    // so we need to allocate an additional page to be sure
-    // Currently, this works out to 2 pages on 32-bit and 5 pages on 64-bit
-    // NOTE: We have reduced the PageCount for small blocks to 1. This brought down the number of pages reserved for x64
-    // from 5 to 2. This has not shown any adverse impact.
-    static const int PrimaryMarkStackReservedPageCount =
-        ((SmallAllocationBlockAttributes::PageCount * MarkContext::MarkCandidateSize) /
-         SmallAllocationBlockAttributes::MinObjectSize) +
-        1;
-
-    MarkContext markContext;
-
-    // Contexts for parallel marking.
-    // We support up to 4 way parallelism, main context + 3 additional parallel contexts.
-    MarkContext parallelMarkContext1;
-    MarkContext parallelMarkContext2;
-    MarkContext parallelMarkContext3;
-
-    // Page pools for above markContexts
-    PagePool markPagePool;
-    PagePool parallelMarkPagePool1;
-    PagePool parallelMarkPagePool2;
-    PagePool parallelMarkPagePool3;
-
+#if DBG
     bool IsMarkStackEmpty();
-
-    bool HasPendingMarkObjects() const {
-        return markContext.HasPendingMarkObjects() || parallelMarkContext1.HasPendingMarkObjects() ||
-            parallelMarkContext2.HasPendingMarkObjects() || parallelMarkContext3.HasPendingMarkObjects();
-    }
-
-    bool HasPendingTrackObjects() const {
-        return markContext.HasPendingTrackObjects() || parallelMarkContext1.HasPendingTrackObjects() ||
-            parallelMarkContext2.HasPendingTrackObjects() || parallelMarkContext3.HasPendingTrackObjects();
-    }
-
-    RecyclerCollectionWrapper *collectionWrapper;
-
-    class SavedRegisterState {
-    public:
-#if _M_ARM
-        static const int NumRegistersToSave = 13;
-#elif _M_ARM64
-        static const int NumRegistersToSave = 27;
-#elif _M_AMD64
-        static const int NumRegistersToSave = 16;
 #endif
 
-        SavedRegisterState() { memset(registers, 0, sizeof(void *) * NumRegistersToSave); }
+    bool HasPendingMarkObjects() const;
+    bool HasPendingTrackObjects() const;
 
-        void **GetRegisters() { return registers; }
-
-        void *GetStackTop() {
-            // By convention, our register-saving routine will always
-            // save the stack pointer as the first item in the array
-            return registers[0];
-        }
-
-    private:
-        void *registers[NumRegistersToSave];
-    };
-
-    SavedRegisterState savedThreadContext;
+    RecyclerCollectionWrapper *collectionWrapper;
 
 #if __has_feature(address_sanitizer)
     void *savedAsanFakeStack;
@@ -636,7 +500,6 @@ private:
 #endif
 
     Js::ConfigFlagsTable &recyclerFlagsTable;
-    RecyclerSweepManager recyclerSweepManagerInstance;
     RecyclerSweepManager *recyclerSweepManager;
 
     static const uint tickDiffToNextCollect = 300;
@@ -660,24 +523,9 @@ private:
 #ifdef PROFILE_EXEC
     Js::Profiler *profiler;
     Js::Profiler *backgroundProfiler;
-    PageAllocatorBase<VirtualAllocWrapper> backgroundProfilerPageAllocator;
-    DListBase<ArenaAllocator> backgroundProfilerArena;
 #endif
-
-    // destruct autoHeap after backgroundProfilerPageAllocator;
-    HeapInfoManager autoHeap;
-
-    template <ObjectInfoBits attributes>
-    HeapInfo *GetHeapInfoForAllocation() {
-        return this->GetHeapInfo<attributes>();
-    }
-
-    template <ObjectInfoBits attributes>
-    HeapInfo *GetHeapInfo() {
-        return this->autoHeap.GetDefaultHeap();
-    }
-
-    HeapInfo *GetHeapInfo() { return this->autoHeap.GetDefaultHeap(); }
+    HeapInfoManager &GetAutoHeap();
+    HeapInfo *GetHeapInfo();
 
     ThreadContextId mainThreadId;
 
@@ -727,7 +575,7 @@ public:
 
     ~Recycler();
 
-    void Initialize(const bool forceInThread, JsUtil::ThreadService *threadService,
+    void Initialize(const bool forceInThread,
                     const bool deferThreadStartup = false, PageHeapMode pageheapmode = PageHeapMode::PageHeapModeOff,
                     bool captureAllocCallStack = false, bool captureFreeCallStack = false);
 
@@ -739,7 +587,7 @@ public:
     void LogMemProtectHeapSize(bool fromGC);
     char *Realloc(void *buffer, size_t existingBytes, size_t requestedBytes, bool truncate = true);
 
-    uint GetPinnedObjectCount() const { return this->pinnedObjectMap.Count(); }
+    uint GetPinnedObjectCount() const;
 
     void Prime();
 
@@ -774,7 +622,7 @@ public:
     BOOL FinishConcurrent();
     void ShutdownThread();
 
-    bool EnableConcurrent(JsUtil::ThreadService *threadService, bool startAllThreads);
+    bool EnableConcurrent(bool startAllThreads);
     void DisableConcurrent();
 
     void StartQueueTrackedObject();
@@ -801,34 +649,15 @@ public:
 
     ArenaAllocator *CreateGuestArena(char16_t const *name, void (*outOfMemoryFunc)());
     void DeleteGuestArena(ArenaAllocator *arenaAllocator);
-
-    ArenaData **RegisterExternalGuestArena(ArenaData *guestArena) {
-        return externalGuestArenaList.PrependNode(&NoThrowHeapAllocator::Instance, guestArena);
-    }
-
-    void UnregisterExternalGuestArena(ArenaData *guestArena) {
-        externalGuestArenaList.Remove(&NoThrowHeapAllocator::Instance, guestArena);
-
-        // Any time a root is removed during a GC, it indicates that an exhaustive
-        // collection is likely going to have work to do so trigger an exhaustive
-        // candidate GC to indicate this fact
-        this->CollectNow<CollectExhaustiveCandidate>();
-    }
-
-    void UnregisterExternalGuestArena(ArenaData **guestArena) {
-        externalGuestArenaList.RemoveElement(&NoThrowHeapAllocator::Instance, guestArena);
-
-        // Any time a root is removed during a GC, it indicates that an exhaustive
-        // collection is likely going to have work to do so trigger an exhaustive
-        // candidate GC to indicate this fact
-        this->CollectNow<CollectExhaustiveCandidate>();
-    }
+    ArenaData **RegisterExternalGuestArena(ArenaData *guestArena);
+    void UnregisterExternalGuestArena(ArenaData *guestArena);
+    void UnregisterExternalGuestArena(ArenaData **guestArena);
 
     void SetCollectionWrapper(RecyclerCollectionWrapper *wrapper);
 
-    static size_t GetAlignedSize(size_t size) { return HeapInfo::GetAlignedSize(size); }
+    static size_t GetAlignedSize(size_t size);
 
-    HeapInfo *GetDefaultHeapInfo() { return autoHeap.GetDefaultHeap(); }
+    HeapInfo *GetDefaultHeapInfo();
 
     template <CollectionFlags flags>
     BOOL CollectNow();
@@ -843,8 +672,7 @@ public:
     void ReportExternalMemoryFailure(size_t size);
     void ReportExternalMemoryFree(size_t size);
     // ExternalAllocFunc returns true when allocation succeeds
-    template <typename ExternalAllocFunc>
-    bool DoExternalAllocation(size_t size, ExternalAllocFunc externalAllocFunc);
+    bool DoExternalAllocation(size_t size, const std::function<bool()> &externalAllocFunc);
 
     char *Alloc(size_t size);
     char *AllocInlined(size_t size);
@@ -916,31 +744,13 @@ public:
     bool TryGetWeakReferenceHandle(T *pStrongReference, RecyclerWeakReference<T> **weakReference);
 
     template <ObjectInfoBits attributes>
-    char *GetAddressOfAllocator(size_t sizeCat) {
-        Assert(HeapInfo::IsAlignedSmallObjectSize(sizeCat));
-        return reinterpret_cast<char *>(
-            this->GetHeapInfo<attributes>()
-                ->template GetBucket<static_cast<ObjectInfoBits>(attributes & GetBlockTypeBitMask)>(sizeCat)
-                .GetAllocator());
-    }
+    char *GetAddressOfAllocator(size_t sizeCat);
 
     template <ObjectInfoBits attributes>
-    uint32_t GetEndAddressOffset(size_t sizeCat) {
-        Assert(HeapInfo::IsAlignedSmallObjectSize(sizeCat));
-        return this->GetHeapInfo<attributes>()
-            ->template GetBucket<static_cast<ObjectInfoBits>(attributes & GetBlockTypeBitMask)>(sizeCat)
-            .GetAllocator()
-            ->GetEndAddressOffset();
-    }
+    uint32_t GetEndAddressOffset(size_t sizeCat);
 
     template <ObjectInfoBits attributes>
-    uint32_t GetFreeObjectListOffset(size_t sizeCat) {
-        Assert(HeapInfo::IsAlignedSmallObjectSize(sizeCat));
-        return this->GetHeapInfo<attributes>()
-            ->template GetBucket<static_cast<ObjectInfoBits>(attributes & GetBlockTypeBitMask)>(sizeCat)
-            .GetAllocator()
-            ->GetFreeObjectListOffset();
-    }
+    uint32_t GetFreeObjectListOffset(size_t sizeCat);
 
     void GetNormalHeapBlockAllocatorInfoForNativeAllocation(size_t sizeCat, void *&allocatorAddress,
                                                             uint32_t &endAddressOffset, uint32_t &freeListOffset,
@@ -968,8 +778,6 @@ public:
     void SetExplicitFreeBitOnSmallBlock(HeapBlock *heapBlock, size_t sizeCat, void *buffer, ObjectInfoBits attributes);
 
     char *HeapAllocR(HeapInfo *eHeap, size_t size) { return RealAlloc<LeafBit, /* nothrow = */ false>(eHeap, size); }
-
-    void HeapFree(HeapInfo *eHeap, void *candidate);
 
     void EnumerateObjects(ObjectInfoBits infoBits, void (*CallBackFunction)(void *address, size_t size));
 
@@ -1069,12 +877,12 @@ private:
     static size_t const InvalidScanRootBytes = static_cast<size_t>(-1);
 
     // Small Allocator
-    template <typename SmallHeapBlockAllocatorType>
-    void AddSmallAllocator(SmallHeapBlockAllocatorType *allocator, size_t sizeCat);
-    template <typename SmallHeapBlockAllocatorType>
-    void RemoveSmallAllocator(SmallHeapBlockAllocatorType *allocator, size_t sizeCat);
-    template <ObjectInfoBits attributes, typename SmallHeapBlockAllocatorType>
-    char *SmallAllocatorAlloc(SmallHeapBlockAllocatorType *allocator, size_t sizeCat, size_t size);
+    template <typename T>
+    void AddSmallAllocator(SmallHeapBlockAllocator<T> *allocator, size_t sizeCat);
+    template <typename T>
+    void RemoveSmallAllocator(SmallHeapBlockAllocator<T> *allocator, size_t sizeCat);
+    template <ObjectInfoBits attributes, typename T>
+    char *SmallAllocatorAlloc(SmallHeapBlockAllocator<T> *allocator, size_t sizeCat, size_t size);
 
     // Allocation
     template <ObjectInfoBits attributes, bool nothrow>
@@ -1149,7 +957,7 @@ private:
     void ProcessMarkContext(MarkContext *markContext);
 
 public:
-    bool IsObjectMarked(void *candidate) { return this->heapBlockMap.IsMarked(candidate); }
+    bool IsObjectMarked(void *candidate) const;
 #ifdef RECYCLER_STRESS
     bool StressCollectNow();
 #endif
@@ -1201,11 +1009,6 @@ private:
     BOOL IsFindRootsState() const;
     BOOL IsInThreadFindRootsState() const;
 
-    template <Js::Phase phase>
-    void CollectionBegin();
-    template <Js::Phase phase>
-    void CollectionEnd();
-
     void ProcessClientTrackedObjects();
     bool PartialCollect(bool concurrent);
     void FinishPartialCollect(RecyclerSweepManager *recyclerSweep = nullptr);
@@ -1242,7 +1045,7 @@ private:
     BOOL IsConcurrentFinishedState() const;
 #endif // DBG
 
-    bool InitializeConcurrent(JsUtil::ThreadService *threadService);
+    bool InitializeConcurrent();
     bool AbortConcurrent(bool restoreState);
     void FinalizeConcurrent(bool restoreState);
 
@@ -1449,13 +1252,6 @@ private:
 
     bool ProcessObjectBeforeCollectCallbacks(bool atShutdown = false);
 
-private:
-    typedef JsUtil::BaseDictionary<void *, size_t, HeapAllocator, PrimeSizePolicy, RecyclerPointerComparer,
-                                   JsUtil::SimpleDictionaryEntry, JsUtil::AsymetricResizeLock>
-        PendingWriteBarrierBlockMap;
-
-    PendingWriteBarrierBlockMap pendingWriteBarrierBlockMap;
-
 public:
     void RegisterPendingWriteBarrierBlock(void *address, size_t bytes);
     void UnRegisterPendingWriteBarrierBlock(void *address);
@@ -1475,137 +1271,6 @@ public:
 #ifdef RECYCLER_FINALIZE_CHECK
     void VerifyFinalize();
 #endif
-};
-
-class RecyclerHeapObjectInfo {
-    void *m_address;
-    Recycler *m_recycler;
-    HeapBlock *m_heapBlock;
-
-    union {
-        byte *m_attributes;
-        LargeObjectHeader *m_largeHeapBlockHeader;
-    };
-
-    bool isUsingLargeHeapBlock = false;
-
-public:
-    RecyclerHeapObjectInfo() : m_address(NULL), m_recycler(NULL), m_heapBlock(NULL), m_attributes(NULL) {}
-
-    RecyclerHeapObjectInfo(void *address, Recycler *recycler, HeapBlock *heapBlock, byte *attributes)
-        : m_address(address), m_recycler(recycler), m_heapBlock(heapBlock), m_attributes(attributes) {}
-
-    void *GetObjectAddress() const { return m_address; }
-
-    bool IsPageHeapAlloc() const {
-        return isUsingLargeHeapBlock && static_cast<LargeHeapBlock *>(m_heapBlock)->InPageHeapMode();
-    }
-
-    void PageHeapLockPages() const {
-        Assert(IsPageHeapAlloc());
-        static_cast<LargeHeapBlock *>(m_heapBlock)->PageHeapLockPages();
-    }
-
-    bool IsLeaf() const {
-        if (isUsingLargeHeapBlock) {
-            return (m_largeHeapBlockHeader->GetAttributes(m_recycler->Cookie) & LeafBit) != 0;
-        }
-        return ((*m_attributes & LeafBit) != 0 || this->m_heapBlock->IsLeafBlock());
-    }
-
-    bool IsImplicitRoot() const {
-        if (isUsingLargeHeapBlock) {
-            return (m_largeHeapBlockHeader->GetAttributes(m_recycler->Cookie) & ImplicitRootBit) != 0;
-        }
-        return (*m_attributes & ImplicitRootBit) != 0;
-    }
-
-    bool IsObjectMarked() const {
-        Assert(m_recycler);
-        return m_recycler->heapBlockMap.IsMarked(m_address);
-    }
-
-    void SetObjectMarked() {
-        Assert(m_recycler);
-        m_recycler->heapBlockMap.SetMark(m_address);
-    }
-
-    ObjectInfoBits GetAttributes() const {
-        if (isUsingLargeHeapBlock) {
-            return static_cast<ObjectInfoBits>(m_largeHeapBlockHeader->GetAttributes(m_recycler->Cookie));
-        }
-        return static_cast<ObjectInfoBits>(*m_attributes);
-    }
-
-    size_t GetSize() const;
-
-    void SetLargeHeapBlockHeader(LargeObjectHeader *largeHeapBlockHeader) {
-        m_largeHeapBlockHeader = largeHeapBlockHeader;
-        isUsingLargeHeapBlock = true;
-    }
-
-    bool SetMemoryProfilerHasEnumerated() {
-        Assert(m_heapBlock);
-        if (isUsingLargeHeapBlock) {
-            return SetMemoryProfilerHasEnumeratedForLargeHeapBlock();
-        }
-        bool wasMemoryProfilerOldObject = (*m_attributes & MemoryProfilerOldObjectBit) != 0;
-        *m_attributes |= MemoryProfilerOldObjectBit;
-        return wasMemoryProfilerOldObject;
-    }
-
-    bool ClearImplicitRootBit() {
-        // This can only be called on the main thread for non-finalizable block
-        // As finalizable block requires that the bit not be change during concurrent mark
-        // since the background thread change the NewTrackBit
-        Assert(!m_heapBlock->IsAnyFinalizableBlock());
-
-        Recycler *recycler = this->m_recycler;
-        if (recycler->IsPageHeapEnabled() && recycler->ShouldCapturePageHeapFreeStack()) {
-#ifdef STACK_BACK_TRACE
-            if (this->isUsingLargeHeapBlock) {
-                LargeHeapBlock *largeHeapBlock = static_cast<LargeHeapBlock *>(this->m_heapBlock);
-                if (largeHeapBlock->InPageHeapMode()) {
-                    largeHeapBlock->CapturePageHeapFreeStack();
-                }
-            }
-#endif
-        }
-
-        if (isUsingLargeHeapBlock) {
-            return ClearImplicitRootBitsForLargeHeapBlock();
-        }
-        Assert(m_attributes);
-        bool wasImplicitRoot = (*m_attributes & ImplicitRootBit) != 0;
-        *m_attributes &= ~ImplicitRootBit;
-
-        return wasImplicitRoot;
-    }
-
-    void ExplicitFree() {
-        if (*m_attributes == ObjectInfoBits::LeafBit) {
-            m_recycler->ExplicitFreeLeaf(m_address, GetSize());
-        } else {
-            Assert(*m_attributes == ObjectInfoBits::NoBit);
-            m_recycler->ExplicitFreeNonLeaf(m_address, GetSize());
-        }
-    }
-
-    bool ClearImplicitRootBitsForLargeHeapBlock() {
-        Assert(m_largeHeapBlockHeader);
-        byte attributes = m_largeHeapBlockHeader->GetAttributes(m_recycler->Cookie);
-        bool wasImplicitRoot = (attributes & ImplicitRootBit) != 0;
-        m_largeHeapBlockHeader->SetAttributes(m_recycler->Cookie, attributes & ~ImplicitRootBit);
-        return wasImplicitRoot;
-    }
-
-    bool SetMemoryProfilerHasEnumeratedForLargeHeapBlock() {
-        Assert(m_largeHeapBlockHeader);
-        byte attributes = m_largeHeapBlockHeader->GetAttributes(m_recycler->Cookie);
-        bool wasMemoryProfilerOldObject = (attributes & MemoryProfilerOldObjectBit) != 0;
-        m_largeHeapBlockHeader->SetAttributes(m_recycler->Cookie, attributes | MemoryProfilerOldObjectBit);
-        return wasMemoryProfilerOldObject;
-    }
 };
 
 // A fake heap block to replace the original heap block where the strong ref is when it has been collected
@@ -1673,31 +1338,6 @@ public:
 private:
     CollectedRecyclerWeakRefHeapBlock() : HeapBlock(BlockTypeCount) { isPendingConcurrentSweep = false; }
 };
-
-class AutoIdleDecommit {
-public:
-    AutoIdleDecommit(Recycler *recycler) : recycler(recycler) { recycler->EnterIdleDecommit(); }
-
-    ~AutoIdleDecommit() { recycler->LeaveIdleDecommit(); }
-
-private:
-    Recycler *recycler;
-};
-
-template <typename SmallHeapBlockAllocatorType>
-void Recycler::AddSmallAllocator(SmallHeapBlockAllocatorType *allocator, size_t sizeCat) {
-    this->GetDefaultHeapInfo()->AddSmallAllocator(allocator, sizeCat);
-}
-
-template <typename SmallHeapBlockAllocatorType>
-void Recycler::RemoveSmallAllocator(SmallHeapBlockAllocatorType *allocator, size_t sizeCat) {
-    this->GetDefaultHeapInfo()->RemoveSmallAllocator(allocator, sizeCat);
-}
-
-template <ObjectInfoBits attributes, typename SmallHeapBlockAllocatorType>
-char *Recycler::SmallAllocatorAlloc(SmallHeapBlockAllocatorType *allocator, size_t sizeCat, size_t size) {
-    return this->GetDefaultHeapInfo()->SmallAllocatorAlloc<attributes>(this, allocator, sizeCat, size);
-}
 
 // Dummy recycler allocator policy classes to choose the allocation function
 class _RecyclerLeafPolicy;
@@ -1861,74 +1501,11 @@ template <>
 struct ForceLeafAllocator<RecyclerNonLeafAllocator> {
     typedef RecyclerLeafAllocator AllocatorType;
 };
-
-// TODO: enable -profile for GC phases.
-// access the same profiler object from multiple GC threads which shares one recycler object,
-// but profiler object is not thread safe
-#if defined(PROFILE_EXEC) && 0
-#define RECYCLER_PROFILE_EXEC_BEGIN(recycler, phase)                                                                   \
-    if (recycler->profiler != nullptr) {                                                                               \
-        recycler->profiler->Begin(phase);                                                                              \
-    }
-#define RECYCLER_PROFILE_EXEC_END(recycler, phase)                                                                     \
-    if (recycler->profiler != nullptr) {                                                                               \
-        recycler->profiler->End(phase);                                                                                \
-    }
-
-#define RECYCLER_PROFILE_EXEC_BEGIN2(recycler, phase1, phase2)                                                         \
-    if (recycler->profiler != nullptr) {                                                                               \
-        recycler->profiler->Begin(phase1);                                                                             \
-        recycler->profiler->Begin(phase2);                                                                             \
-    }
-#define RECYCLER_PROFILE_EXEC_END2(recycler, phase1, phase2)                                                           \
-    if (recycler->profiler != nullptr) {                                                                               \
-        recycler->profiler->End(phase1);                                                                               \
-        recycler->profiler->End(phase2);                                                                               \
-    }
-#define RECYCLER_PROFILE_EXEC_CHANGE(recycler, phase1, phase2)                                                         \
-    if (recycler->profiler != nullptr) {                                                                               \
-        recycler->profiler->End(phase1);                                                                               \
-        recycler->profiler->Begin(phase2);                                                                             \
-    }
-#define RECYCLER_PROFILE_EXEC_BACKGROUND_BEGIN(recycler, phase)                                                        \
-    if (recycler->backgroundProfiler != nullptr) {                                                                     \
-        recycler->backgroundProfiler->Begin(phase);                                                                    \
-    }
-#define RECYCLER_PROFILE_EXEC_BACKGROUND_END(recycler, phase)                                                          \
-    if (recycler->backgroundProfiler != nullptr) {                                                                     \
-        recycler->backgroundProfiler->End(phase);                                                                      \
-    }
-
-#define RECYCLER_PROFILE_EXEC_THREAD_BEGIN(background, recycler, phase)                                                \
-    if (background) {                                                                                                  \
-        RECYCLER_PROFILE_EXEC_BACKGROUND_BEGIN(recycler, phase);                                                       \
-    } else {                                                                                                           \
-        RECYCLER_PROFILE_EXEC_BEGIN(recycler, phase);                                                                  \
-    }
-#define RECYCLER_PROFILE_EXEC_THREAD_END(background, recycler, phase)                                                  \
-    if (background) {                                                                                                  \
-        RECYCLER_PROFILE_EXEC_BACKGROUND_END(recycler, phase);                                                         \
-    } else {                                                                                                           \
-        RECYCLER_PROFILE_EXEC_END(recycler, phase);                                                                    \
-    }
-#else
-#define RECYCLER_PROFILE_EXEC_BEGIN(recycler, phase)
-#define RECYCLER_PROFILE_EXEC_END(recycler, phase)
-#define RECYCLER_PROFILE_EXEC_BEGIN2(recycler, phase1, phase2)
-#define RECYCLER_PROFILE_EXEC_END2(recycler, phase1, phase2)
-#define RECYCLER_PROFILE_EXEC_CHANGE(recycler, phase1, phase2)
-#define RECYCLER_PROFILE_EXEC_BACKGROUND_BEGIN(recycler, phase)
-#define RECYCLER_PROFILE_EXEC_BACKGROUND_END(recycler, phase)
-#define RECYCLER_PROFILE_EXEC_THREAD_BEGIN(background, recycler, phase)
-#define RECYCLER_PROFILE_EXEC_THREAD_END(background, recycler, phase)
-#endif
 } // namespace Memory
 
 _Ret_notnull_ inline void *operator new(size_t byteSize, Recycler *alloc, HeapInfo *heapInfo) {
     return alloc->HeapAllocR(heapInfo, byteSize);
 }
-
-inline void operator delete(void *obj, Recycler *alloc, HeapInfo *heapInfo) { alloc->HeapFree(heapInfo, obj); }
 
 template <ObjectInfoBits infoBits>
 _Ret_notnull_ void *operator new(size_t byteSize, Recycler *recycler, const InfoBitsWrapper<infoBits> &) {
@@ -1957,36 +1534,3 @@ private:                                                                        
 #define DECLARE_RECYCLER_VERIFY_MARK_FRIEND()
 #define IMPLEMENT_STUB_IsLikelyRuntimeFalseReference()
 #endif
-
-template <typename ExternalAllocFunc>
-bool Recycler::DoExternalAllocation(size_t size, ExternalAllocFunc externalAllocFunc) {
-    // Request external memory allocation
-    if (!RequestExternalMemoryAllocation(size)) {
-        // Attempt to free some memory then try again
-        CollectNow<CollectOnTypedArrayAllocation>();
-        if (!RequestExternalMemoryAllocation(size)) {
-            return false;
-        }
-    }
-
-    struct AutoExternalAllocation {
-        bool allocationSucceeded = false;
-        Recycler *recycler;
-        size_t size;
-
-        AutoExternalAllocation(Recycler *recycler, size_t size) : recycler(recycler), size(size) {}
-
-        // In case the externalAllocFunc throws or fails, the destructor will report the failure
-        ~AutoExternalAllocation() {
-            if (!allocationSucceeded)
-                recycler->ReportExternalMemoryFailure(size);
-        }
-    };
-
-    AutoExternalAllocation externalAllocation(this, size);
-    if (externalAllocFunc()) {
-        externalAllocation.allocationSucceeded = true;
-        return true;
-    }
-    return false;
-}

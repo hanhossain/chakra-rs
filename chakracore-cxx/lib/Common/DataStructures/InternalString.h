@@ -4,7 +4,6 @@
 //-------------------------------------------------------------------------------------------------------
 #pragma once
 #include "DataStructures/CharacterBuffer.h"
-#include "Memory/ArenaAllocator.h"
 
 #include <string_view>
 

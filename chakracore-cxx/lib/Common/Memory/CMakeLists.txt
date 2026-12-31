@@ -14,7 +14,6 @@ set (CCM_SOURCE_FILES ${CCM_SOURCE_FILES}
     AutoBooleanToggle.cpp
     CustomHeap.cpp
     DefaultRecyclerCollectionWrapper.cpp
-    FfiRecycler.cpp
     ForcedMemoryConstraints.cpp
     HeapAllocator.cpp
     HeapBlock.cpp
@@ -32,6 +31,7 @@ set (CCM_SOURCE_FILES ${CCM_SOURCE_FILES}
     PagePool.cpp
     PageSegmentBase.cpp
     Recycler.cpp
+    RecyclerHeapObjectInfo.cpp
     RecyclerHeuristic.cpp
     RecyclerObjectGraphDumper.cpp
     RecyclerPageAllocator.cpp

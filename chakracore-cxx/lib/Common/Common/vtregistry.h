@@ -5,7 +5,6 @@
 #pragma once
 
 #include "DataStructures/BaseDictionary.h"
-#include "Memory/ArenaAllocator.h"
 
 #if DBG
 typedef JsUtil::BaseDictionary<long, const char *, ArenaAllocator> VtableHashMap;
