@@ -7,6 +7,8 @@
 #include "HeapBlock.h"
 #include "Recycler.h"
 #include "Memory/Arena/ArenaAllocator.h"
+#include "Memory/MarkContext.h"
+#include "Memory/RecyclerWeakReferenceRegion.h"
 
 template <ObjectInfoBits attributes>
 bool

@@ -4,7 +4,9 @@
 //-------------------------------------------------------------------------------------------------------
 #pragma once
 
+#include "DataStructures/BaseDictionary.h"
 #include "DataStructures/DictionaryEntry.h"
+#include "DataStructures/SizePolicy.h"
 #include "Memory/RecyclerWeakReference.h"
 #include "Memory/RecyclerWeakReferenceRegionItem.h"
 #include "Memory/Recycler.h"

@@ -18,17 +18,6 @@
 #include <memory>
 #include <string_view>
 
-// old includes - start
-#include "Memory/RecyclerWeakReferenceRegionItem.h"
-#include "Memory/RecyclerWeakReferenceRegion.h"
-#include "DataStructures/SimpleHashTable.h"
-#include "Memory/RecyclerWriteBarrierManager.h"
-#include "Memory/MarkContextWrapper.h"
-#include "DataStructures/BaseDictionary.h"
-
-#include <functional>
-// old includes - end
-
 // new forward declares - start
 class AllocationPolicyManager;
 class FinalizableObject;

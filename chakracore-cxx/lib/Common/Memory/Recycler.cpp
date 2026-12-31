@@ -4,6 +4,7 @@
 //-------------------------------------------------------------------------------------------------------
 #include "Recycler.h"
 
+#include "DataStructures/SimpleHashTable.h"
 #include "Memory/AllocationPolicyManager.h"
 #include "Memory/Arena/ArenaAllocator.h"
 #include "Memory/Arena/ArenaMemoryBlock.h"
@@ -12,6 +13,7 @@
 #include "Memory/DummyVTableObject.h"
 #include "Memory/RecyclerCollectionWrapper.h"
 #include "Memory/Verifier.h"
+#include "RecyclerWeakReferenceRegion.h"
 
 #include <print>
 
