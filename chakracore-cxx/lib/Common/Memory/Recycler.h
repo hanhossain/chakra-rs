@@ -18,7 +18,6 @@
 #include <memory>
 #include <string_view>
 
-// new forward declares - start
 class AllocationPolicyManager;
 class FinalizableObject;
 struct PrimePolicy;
@@ -43,28 +42,6 @@ template <typename T> class RecyclerWeakReferenceRegionItem;
 template <typename T> class RecyclerRootPtr;
 template <typename T> class SmallHeapBlockAllocator;
 }
-// new forward declares - end
-
-// old forward declares - start
-namespace Js {
-enum Phase : unsigned short;
-}; // namespace Js
-
-
-#ifdef STACK_BACK_TRACE
-class StackBackTraceNode;
-#endif
-class ScriptEngineBase;
-class JavascriptThreadService;
-
-class ThreadContext;
-
-namespace Memory {
-class RecyclerScanMemoryCallback;
-
-class Recycler;
-}
-// old forward declares - end
 
 namespace Memory {
 template <ObjectInfoBits infoBits>
