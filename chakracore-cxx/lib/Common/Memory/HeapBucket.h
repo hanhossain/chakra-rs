@@ -119,8 +119,6 @@ public:
 template <typename TBlockType>
 class HeapBucketT : public HeapBucket
 {
-    typedef SmallHeapBlockAllocator<TBlockType> TBlockAllocatorType;
-
 public:
     HeapBucketT();
     ~HeapBucketT();
@@ -134,7 +132,7 @@ public:
 
     void ExplicitFree(void* object, size_t sizeCat);
 
-    char * SnailAlloc(Recycler * recycler, TBlockAllocatorType * allocator, size_t sizeCat, size_t size, ObjectInfoBits attributes, bool nothrow);
+    char * SnailAlloc(Recycler * recycler, SmallHeapBlockAllocator<TBlockType> *allocator, size_t sizeCat, size_t size, ObjectInfoBits attributes, bool nothrow);
 
     void ResetMarks(ResetMarkFlags flags);
     void ScanNewImplicitRoots(Recycler * recycler);
@@ -151,7 +149,7 @@ public:
             || IsFinalizableWriteBarrierBucket;
     }
 
-    TBlockAllocatorType * GetAllocator() { return &allocatorHead;}
+    SmallHeapBlockAllocator<TBlockType> *GetAllocator() { return &allocatorHead;}
 
     static unsigned int GetAllocatorHeadOffset() { return offsetof(HeapBucketT<TBlockType>, allocatorHead); }
 
@@ -172,14 +170,14 @@ protected:
     // Small allocators
     void UpdateAllocators();
     void ClearAllocators();
-    void AddAllocator(TBlockAllocatorType * allocator);
-    void RemoveAllocator(TBlockAllocatorType * allocator);
-    static void ClearAllocator(TBlockAllocatorType * allocator);
+    void AddAllocator(SmallHeapBlockAllocator<TBlockType> *allocator);
+    void RemoveAllocator(SmallHeapBlockAllocator<TBlockType> *allocator);
+    static void ClearAllocator(SmallHeapBlockAllocator<TBlockType> *allocator);
     template <class Fn> void ForEachAllocator(Fn fn);
 
     // Allocations
-    char * TryAllocFromNewHeapBlock(Recycler * recycler, TBlockAllocatorType * allocator, size_t sizeCat, size_t size, ObjectInfoBits attributes);
-    char * TryAlloc(Recycler * recycler, TBlockAllocatorType * allocator, size_t sizeCat, ObjectInfoBits attributes);
+    char * TryAllocFromNewHeapBlock(Recycler * recycler, SmallHeapBlockAllocator<TBlockType> *allocator, size_t sizeCat, size_t size, ObjectInfoBits attributes);
+    char * TryAlloc(Recycler * recycler, SmallHeapBlockAllocator<TBlockType> *allocator, size_t sizeCat, ObjectInfoBits attributes);
     TBlockType * CreateHeapBlock(Recycler * recycler);
     TBlockType * GetUnusedHeapBlock();
 
@@ -226,7 +224,7 @@ protected:
 #ifdef RECYCLER_VERIFY_MARK
     void VerifyMark();
 #endif
-    TBlockAllocatorType allocatorHead;
+    SmallHeapBlockAllocator<TBlockType> allocatorHead;
     TBlockType * nextAllocableBlockHead;
     TBlockType * emptyBlockList;     // list of blocks that is empty and has it's page freed
 
@@ -234,7 +232,7 @@ protected:
     TBlockType * heapBlockList;      // list of blocks that has free objects
 
     FreeObject* explicitFreeList; // List of objects that have been explicitly freed
-    TBlockAllocatorType * lastExplicitFreeListAllocator;
+    SmallHeapBlockAllocator<TBlockType> *lastExplicitFreeListAllocator;
     SmallHeapBlock* explicitFreeLockBlockList; // List of heap blocks which have been locked upon explicit free
 
     bool isAllocationStopped;                 // whether the bucket has it's allocations stopped

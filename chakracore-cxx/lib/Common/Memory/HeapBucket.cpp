@@ -130,7 +130,7 @@ template <class Fn>
 void
 HeapBucketT<TBlockType>::ForEachAllocator(Fn fn)
 {
-    TBlockAllocatorType * current = &allocatorHead;
+    SmallHeapBlockAllocator<TBlockType> *current = &allocatorHead;
     do
     {
         fn(current);
@@ -143,14 +143,14 @@ template <typename TBlockType>
 void
 HeapBucketT<TBlockType>::UpdateAllocators()
 {
-    ForEachAllocator([](TBlockAllocatorType * allocator) { allocator->UpdateHeapBlock(); });
+    ForEachAllocator([](SmallHeapBlockAllocator<TBlockType> *allocator) { allocator->UpdateHeapBlock(); });
 }
 
 template <typename TBlockType>
 void
 HeapBucketT<TBlockType>::ClearAllocators()
 {
-    ForEachAllocator([](TBlockAllocatorType * allocator) { ClearAllocator(allocator); });
+    ForEachAllocator([](SmallHeapBlockAllocator<TBlockType> *allocator) { ClearAllocator(allocator); });
 
 #ifdef RECYCLER_MEMORY_VERIFY
     FreeObject* freeObject = this->explicitFreeList;
@@ -184,7 +184,7 @@ HeapBucketT<TBlockType>::PrepareSweep()
 
 template <typename TBlockType>
 void
-HeapBucketT<TBlockType>::AddAllocator(TBlockAllocatorType * allocator)
+HeapBucketT<TBlockType>::AddAllocator(SmallHeapBlockAllocator<TBlockType> *allocator)
 {
     Assert(allocator != &this->allocatorHead);
     allocator->Initialize();
@@ -199,7 +199,7 @@ HeapBucketT<TBlockType>::AddAllocator(TBlockAllocatorType * allocator)
 
 template <typename TBlockType>
 void
-HeapBucketT<TBlockType>::RemoveAllocator(TBlockAllocatorType * allocator)
+HeapBucketT<TBlockType>::RemoveAllocator(SmallHeapBlockAllocator<TBlockType> *allocator)
 {
     Assert(allocator != &this->allocatorHead);
     ClearAllocator(allocator);
@@ -215,7 +215,7 @@ HeapBucketT<TBlockType>::RemoveAllocator(TBlockAllocatorType * allocator)
 
 template <typename TBlockType>
 void
-HeapBucketT<TBlockType>::ClearAllocator(TBlockAllocatorType * allocator)
+HeapBucketT<TBlockType>::ClearAllocator(SmallHeapBlockAllocator<TBlockType> *allocator)
 {
     allocator->Clear();
 }
@@ -259,7 +259,7 @@ template <typename TBlockType>
 bool
 HeapBucketT<TBlockType>::AllocatorsAreEmpty() const
 {
-    TBlockAllocatorType const * current = &allocatorHead;
+    SmallHeapBlockAllocator<TBlockType> const *current = &allocatorHead;
     do
     {
         if (current->GetHeapBlock() != nullptr || current->GetExplicitFreeList() != nullptr)
@@ -326,7 +326,7 @@ HeapBucketT<TBlockType>::GetEmptyHeapBlockCount() const
 
 template <typename TBlockType>
 char *
-HeapBucketT<TBlockType>::TryAlloc(Recycler * recycler, TBlockAllocatorType * allocator, size_t sizeCat, ObjectInfoBits attributes)
+HeapBucketT<TBlockType>::TryAlloc(Recycler * recycler, SmallHeapBlockAllocator<TBlockType> *allocator, size_t sizeCat, ObjectInfoBits attributes)
 {
     AUTO_NO_EXCEPTION_REGION;
 
@@ -364,7 +364,8 @@ HeapBucketT<TBlockType>::TryAlloc(Recycler * recycler, TBlockAllocatorType * all
 
 template <typename TBlockType>
 char *
-HeapBucketT<TBlockType>::TryAllocFromNewHeapBlock(Recycler * recycler, TBlockAllocatorType * allocator, size_t sizeCat, size_t size, ObjectInfoBits attributes)
+HeapBucketT<TBlockType>::TryAllocFromNewHeapBlock(Recycler * recycler,
+                                                        SmallHeapBlockAllocator<TBlockType> *allocator, size_t sizeCat, size_t size, ObjectInfoBits attributes)
 {
     AUTO_NO_EXCEPTION_REGION;
 
@@ -418,7 +419,7 @@ HeapBucketT<TBlockType>::PageHeapAlloc(Recycler * recycler, size_t sizeCat, size
 
 template <typename TBlockType>
 char *
-HeapBucketT<TBlockType>::SnailAlloc(Recycler * recycler, TBlockAllocatorType * allocator, size_t sizeCat, size_t size, ObjectInfoBits attributes, bool nothrow)
+HeapBucketT<TBlockType>::SnailAlloc(Recycler * recycler, SmallHeapBlockAllocator<TBlockType> *allocator, size_t sizeCat, size_t size, ObjectInfoBits attributes, bool nothrow)
 {
     ;
 
@@ -1149,7 +1150,7 @@ HeapBucketT<TBlockType>::Verify()
     {
         DebugOnly(VerifyBlockConsistencyInList(heapBlock, recyclerVerifyListConsistencyData));
         char * bumpAllocateAddress = nullptr;
-        this->ForEachAllocator([heapBlock, &bumpAllocateAddress](TBlockAllocatorType * allocator)
+        this->ForEachAllocator([heapBlock, &bumpAllocateAddress](SmallHeapBlockAllocator<TBlockType> *allocator)
         {
             if (allocator->GetHeapBlock() == heapBlock && allocator->GetEndAddress() != nullptr)
             {

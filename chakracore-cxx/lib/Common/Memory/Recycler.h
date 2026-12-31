@@ -910,12 +910,12 @@ private:
     static size_t const InvalidScanRootBytes = static_cast<size_t>(-1);
 
     // Small Allocator
-    template <typename SmallHeapBlockAllocatorType>
-    void AddSmallAllocator(SmallHeapBlockAllocatorType *allocator, size_t sizeCat);
-    template <typename SmallHeapBlockAllocatorType>
-    void RemoveSmallAllocator(SmallHeapBlockAllocatorType *allocator, size_t sizeCat);
-    template <ObjectInfoBits attributes, typename SmallHeapBlockAllocatorType>
-    char *SmallAllocatorAlloc(SmallHeapBlockAllocatorType *allocator, size_t sizeCat, size_t size);
+    template <typename T>
+    void AddSmallAllocator(SmallHeapBlockAllocator<T> *allocator, size_t sizeCat);
+    template <typename T>
+    void RemoveSmallAllocator(SmallHeapBlockAllocator<T> *allocator, size_t sizeCat);
+    template <ObjectInfoBits attributes, typename T>
+    char *SmallAllocatorAlloc(SmallHeapBlockAllocator<T> *allocator, size_t sizeCat, size_t size);
 
     // Allocation
     template <ObjectInfoBits attributes, bool nothrow>
@@ -1372,18 +1372,18 @@ private:
     CollectedRecyclerWeakRefHeapBlock() : HeapBlock(BlockTypeCount) { isPendingConcurrentSweep = false; }
 };
 
-template <typename SmallHeapBlockAllocatorType>
-void Recycler::AddSmallAllocator(SmallHeapBlockAllocatorType *allocator, size_t sizeCat) {
+template <typename T>
+void Recycler::AddSmallAllocator(SmallHeapBlockAllocator<T> *allocator, size_t sizeCat) {
     this->GetDefaultHeapInfo()->AddSmallAllocator(allocator, sizeCat);
 }
 
-template <typename SmallHeapBlockAllocatorType>
-void Recycler::RemoveSmallAllocator(SmallHeapBlockAllocatorType *allocator, size_t sizeCat) {
+template <typename T>
+void Recycler::RemoveSmallAllocator(SmallHeapBlockAllocator<T> *allocator, size_t sizeCat) {
     this->GetDefaultHeapInfo()->RemoveSmallAllocator(allocator, sizeCat);
 }
 
-template <ObjectInfoBits attributes, typename SmallHeapBlockAllocatorType>
-char *Recycler::SmallAllocatorAlloc(SmallHeapBlockAllocatorType *allocator, size_t sizeCat, size_t size) {
+template <ObjectInfoBits attributes, typename T>
+char *Recycler::SmallAllocatorAlloc(SmallHeapBlockAllocator<T> *allocator, size_t sizeCat, size_t size) {
     return this->GetDefaultHeapInfo()->SmallAllocatorAlloc<attributes>(this, allocator, sizeCat, size);
 }
 
