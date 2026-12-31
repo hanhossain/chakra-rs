@@ -2,7 +2,7 @@
 
 #include "Base/ThreadContextFlags.h"
 #include "Memory/AllocationPolicyManager.h"
-#include "Memory/FfiRecycler.h"
+#include "Memory/Recycler.h"
 
 #include <memory>
 
@@ -22,7 +22,7 @@ public:
     void ResetCurrentThread();
     void SetThreadContextFlag(ThreadContextFlags threadContextFlag);
     void OptimizeForManyInstances(bool optimizeForManyInstances);
-    std::unique_ptr<Memory::FfiRecycler> get_recycler() const;
+    Memory::Recycler &get_recycler();
     void MarkContextsForClose() const;
 
 #if ENABLE_NATIVE_CODEGEN

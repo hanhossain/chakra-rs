@@ -1,6 +1,5 @@
 #include "FfiThreadContext.h"
 
-#include "Memory/FfiRecycler.h"
 #include "ThreadContext.h"
 
 FfiThreadContext::FfiThreadContext(std::unique_ptr<AllocationPolicyManager> policyManager,
@@ -22,8 +21,8 @@ void FfiThreadContext::SetThreadContextFlag(ThreadContextFlags threadContextFlag
 void FfiThreadContext::OptimizeForManyInstances(bool optimizeForManyInstances) {
     thread_context_->OptimizeForManyInstances(optimizeForManyInstances);
 }
-std::unique_ptr<Memory::FfiRecycler> FfiThreadContext::get_recycler() const {
-    return std::make_unique<Memory::FfiRecycler>(thread_context_->GetRecycler());
+Memory::Recycler &FfiThreadContext::get_recycler() {
+    return *thread_context_->GetRecycler();
 }
 void FfiThreadContext::MarkContextsForClose() const { thread_context_->MarkContextsForClose(); }
 

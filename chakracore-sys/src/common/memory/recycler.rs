@@ -1,14 +1,12 @@
-pub use ffi::FfiRecycler;
+pub use ffi::Recycler;
 
 #[cxx::bridge]
 mod ffi {
+    #[namespace = "Memory"]
     unsafe extern "C++" {
-        include!("Memory/FfiRecycler.h");
-        #[namespace = "Memory"]
-        type FfiRecycler;
+        include!("Memory/Recycler.h");
+        type Recycler;
 
-        fn ClearObjectBeforeCollectCallbacks(self: &FfiRecycler);
+        fn ClearObjectBeforeCollectCallbacks(self: Pin<&mut Recycler>);
     }
-
-    impl UniquePtr<FfiRecycler> {}
 }
